@@ -8,8 +8,9 @@ import {
   type SystemConfigDto,
 } from '@/features/system-settings/api/system-settings.api';
 import { sanitizeBrandLogoSrc } from '@/features/system-settings/utils/logo';
+import { DEFAULT_SITE_NAME, resolveDocumentTitle } from '@/lib/seo';
 
-const DEFAULT_CENTER_NAME = 'Trung Tâm TD Hán Ngữ';
+const DEFAULT_CENTER_NAME = DEFAULT_SITE_NAME;
 const REVALIDATE_COOLDOWN_MS = 500;
 
 export interface BrandConfig {
@@ -37,7 +38,7 @@ function toBrandConfig(cfg: SystemConfigDto | null | undefined): BrandConfig {
 function broadcastBrand(next: BrandConfig): void {
   cachedBrand = next;
   if (typeof document !== 'undefined') {
-    document.title = `${next.centerName} — Hệ Thống Quản Trị Học Tập`;
+    document.title = resolveDocumentTitle(window.location.pathname, next.centerName);
   }
   subscribers.forEach((listener) => listener());
 }
@@ -118,7 +119,7 @@ export function useBrandConfig(): BrandConfig {
 
   useEffect(() => {
     if (typeof document !== 'undefined' && lastFetchedAt > 0) {
-      document.title = `${brand.centerName} — Hệ Thống Quản Trị Học Tập`;
+      document.title = resolveDocumentTitle(pathname, brand.centerName);
     }
     void refreshSharedBrandConfig(false);
   }, [pathname, brand.centerName]);

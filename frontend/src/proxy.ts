@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { X_ROBOTS_NOINDEX_HEADER } from '@/lib/seo';
 
 const AUTH_COOKIE_NAME = 'webedu_access_token';
 
@@ -38,10 +39,14 @@ export function proxy(request: NextRequest): NextResponse {
 
   if (!isTokenStructurallyValid(token)) {
     const loginUrl = new URL('/login', request.url);
-    return NextResponse.redirect(loginUrl);
+    const redirectResponse = NextResponse.redirect(loginUrl);
+    redirectResponse.headers.set('X-Robots-Tag', X_ROBOTS_NOINDEX_HEADER);
+    return redirectResponse;
   }
 
-  return NextResponse.next();
+  const response = NextResponse.next();
+  response.headers.set('X-Robots-Tag', X_ROBOTS_NOINDEX_HEADER);
+  return response;
 }
 
 export const config = {

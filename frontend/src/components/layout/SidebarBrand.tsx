@@ -5,12 +5,21 @@ import Link from 'next/link';
 import React from 'react';
 import { useBrandConfig } from '@/features/system-settings/hooks/useBrandConfig';
 
-export function SidebarBrand() {
+interface SidebarBrandProps {
+  homeHref?: string;
+  onNavigate?: () => void;
+}
+
+export function SidebarBrand({ homeHref = '/login', onNavigate }: SidebarBrandProps) {
   const { centerName, centerLogo } = useBrandConfig();
 
   return (
     <div className="px-3 pt-4 pb-2 border-b border-[var(--line)]">
-      <Link href="/" className="flex items-center gap-2.5 focus:outline-none group">
+      <Link
+        href={homeHref}
+        onClick={onNavigate}
+        className="flex items-center gap-2.5 focus:outline-none group"
+      >
         {centerLogo ? (
           <Image
             src={centerLogo}

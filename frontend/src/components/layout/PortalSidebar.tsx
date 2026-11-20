@@ -3,6 +3,7 @@
 import { usePathname } from 'next/navigation';
 import React from 'react';
 import type { AuthUserDto } from '@/features/auth/api/auth.api';
+import { getDefaultRouteForRole } from '@/features/auth/roles';
 import { SidebarBrand } from './SidebarBrand';
 import { SidebarNav } from './SidebarNav';
 import { SidebarFooter } from './SidebarFooter';
@@ -39,7 +40,7 @@ export function PortalSidebar({
       className="hidden lg:flex w-[252px] h-screen sticky top-0 flex-col bg-[var(--surface)] border-r border-[var(--line)] z-30"
       aria-label="Điều hướng thanh bên"
     >
-      <SidebarBrand />
+      <SidebarBrand homeHref={activeRoleView ? getDefaultRouteForRole(activeRoleView) : '/login'} />
       <SidebarNav groups={groups} />
       <SidebarFooter
         user={user}

@@ -105,7 +105,7 @@ function LoginFormContent() {
         <div className="w-full max-w-[420px]">
           {/* Mobile-only Branding Header */}
           <div data-bamboo-clear className="lg:hidden flex flex-col items-center text-center mb-3">
-            <Link href="/" aria-label={`Trang chủ ${centerName}`} className="flex items-center gap-2 mb-2">
+            <Link href="/login" aria-label={`Đăng nhập ${centerName}`} className="flex items-center gap-2 mb-2">
               {centerLogo ? (
                 <Image
                   src={centerLogo}

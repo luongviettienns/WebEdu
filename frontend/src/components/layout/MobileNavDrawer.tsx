@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation';
 import React, { useRef } from 'react';
 import { useDialogFocusTrap } from '@/features/common/components/BaseDialog';
 import type { AuthUserDto } from '@/features/auth/api/auth.api';
+import { getDefaultRouteForRole } from '@/features/auth/roles';
 import { SidebarBrand } from './SidebarBrand';
 import { SidebarNav } from './SidebarNav';
 import { SidebarFooter } from './SidebarFooter';
@@ -64,7 +65,10 @@ export function MobileNavDrawer({
       >
         <div className="flex items-center justify-between pr-2">
           <div className="flex-1">
-            <SidebarBrand />
+            <SidebarBrand
+              homeHref={activeRoleView ? getDefaultRouteForRole(activeRoleView) : '/login'}
+              onNavigate={onClose}
+            />
           </div>
           <button
             type="button"

@@ -29,6 +29,12 @@ export function configureAppSecurityAndPipes(
     }),
   );
 
+  // Prevent direct backend/API origin indexing if exposed on its own domain.
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    next();
+  });
+
   const standardJsonParser = express.json({ limit: DEFAULT_JSON_BODY_LIMIT });
   const logoUploadJsonParser = express.json({ limit: LOGO_UPLOAD_JSON_BODY_LIMIT });
   app.use((req: Request, res: Response, next: NextFunction) => {
