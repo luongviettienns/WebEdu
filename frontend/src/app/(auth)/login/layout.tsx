@@ -4,6 +4,7 @@ import {
   buildOrganizationJsonLd,
   buildPublicSocialMetadata,
   getPublicRobots,
+  getSiteUrl,
 } from '@/lib/seo';
 
 const LOGIN_DESCRIPTION =
@@ -13,9 +14,9 @@ export const metadata: Metadata = {
   title: 'Đăng nhập',
   description: LOGIN_DESCRIPTION,
   robots: getPublicRobots(),
-  alternates: {
+  alternates: getSiteUrl() ? {
     canonical: '/login',
-  },
+  } : undefined,
   ...buildPublicSocialMetadata({
     path: '/login',
     title: 'Đăng nhập',

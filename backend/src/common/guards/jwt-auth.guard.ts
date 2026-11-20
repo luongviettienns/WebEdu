@@ -44,6 +44,7 @@ export class JwtAuthGuard implements CanActivate {
       return true;
     }
 
+    response?.setHeader('Cache-Control', 'private, no-store');
     const extracted = extractAuthToken(request);
     if (!extracted) {
       throw new UnauthorizedException('Vui lòng đăng nhập để tiếp tục');

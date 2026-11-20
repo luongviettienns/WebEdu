@@ -136,15 +136,26 @@ test.describe('UI Browser Bugfixes Verification (M1-M9)', () => {
     await loginThroughUi(studentPage, 'active.student@webedu.vn');
 
     await page.locator('#cfg-center-name').fill('Trung Tâm QA Đồng Bộ');
+    await page.locator('#cfg-center-logo').setInputFiles({
+      name: 'logo.png',
+      mimeType: 'image/png',
+      buffer: MINIMAL_PNG,
+    });
+    await expect(page.getByAltText('Xem trước logo trung tâm')).toBeVisible();
     await page.getByRole('button', { name: 'Lưu cấu hình hệ thống' }).click();
     await expect(page.getByText('Lưu cấu hình hệ thống thành công')).toBeVisible();
 
     const cfgRes = await studentPage.request.get(`${API_BASE_URL}/system-settings/config`);
     expect(cfgRes.headers()['cache-control']).toContain('no-store');
+    const config = await cfgRes.json();
+    const logo = `data:image/png;base64,${MINIMAL_PNG.toString('base64')}`;
+    expect(config.centerLogoUrl).toBe(logo);
+    expect(config).not.toHaveProperty('centerLogoBase64');
 
     await studentPage.waitForTimeout(600);
     await studentPage.getByRole('link', { name: 'Lịch học' }).first().click();
     await expect(studentPage.locator('header')).toContainText('Trung Tâm QA Đồng Bộ');
+    await expect(studentPage.locator('aside img').first()).toHaveAttribute('src', logo);
     await expect(studentPage).toHaveTitle(/Trung Tâm QA Đồng Bộ/);
     // Rapid SPA hop (<500ms cooldown) must retain document.title
     await studentPage.getByRole('link', { name: 'Kết quả học tập' }).first().click();

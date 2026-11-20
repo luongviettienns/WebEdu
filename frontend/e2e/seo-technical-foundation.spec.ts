@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { AxeBuilder } from '@axe-core/playwright';
 
 const BACKEND_HEALTH_URL = 'http://localhost:3001/api/v1/health';
 
@@ -19,18 +20,23 @@ test.describe('SEO Technical Foundation', () => {
       '/profile',
       '/api/',
       '/templates/',
-      '/forgot-password',
-      '/reset-password',
     ]) {
       expect(robotsTxt).toContain(`Disallow: ${blocked}`);
     }
-    expect(robotsTxt).toMatch(/Sitemap:\s*https?:\/\/.+\/sitemap\.xml/i);
+    expect(robotsTxt).not.toContain('Disallow: /forgot-password');
+    expect(robotsTxt).not.toContain('Disallow: /reset-password');
 
     const sitemapRes = await request.get('/sitemap.xml');
     expect(sitemapRes.status()).toBe(200);
     const sitemapXml = await sitemapRes.text();
-    expect(sitemapXml).toMatch(/<loc>https?:\/\/.+\/login<\/loc>/);
-    expect(sitemapXml).toMatch(/<loc>https?:\/\/.+\/register<\/loc>/);
+    if (robotsTxt.includes('Sitemap:')) {
+      expect(robotsTxt).toMatch(/Sitemap:\s*https:\/\/.+\/sitemap\.xml/i);
+      expect(sitemapXml).toMatch(/<loc>https:\/\/.+\/login<\/loc>/);
+      expect(sitemapXml).toMatch(/<loc>https:\/\/.+\/register<\/loc>/);
+    } else {
+      expect(sitemapXml).not.toContain('<loc>');
+    }
+    expect(sitemapXml).not.toContain('localhost');
     expect(sitemapXml).not.toContain('/admin/');
     expect(sitemapXml).not.toContain('/reset-password');
     expect(sitemapXml).not.toMatch(/<loc>https?:\/\/[^<]+\/<\/loc>/);
@@ -71,8 +77,13 @@ test.describe('SEO Technical Foundation', () => {
 
     await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
     await expect(page).toHaveTitle(/^Đăng nhập \| /);
-    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/login$/);
-    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /index,\s*follow/);
+    const indexable = (await (await request.get('/robots.txt')).text()).includes('Sitemap:');
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+      'content', indexable ? /^index,\s*follow/ : /noindex/,
+    );
+    if (indexable) {
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /^https:\/\/.+\/login$/);
+    }
     await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
       'content',
       /opengraph-image\.png/,
@@ -85,14 +96,19 @@ test.describe('SEO Technical Foundation', () => {
     expect(jsonLdRaw).toBeTruthy();
     const jsonLd = JSON.parse(jsonLdRaw ?? '{}') as Record<string, string>;
     expect(jsonLd['@type']).toBe('EducationalOrganization');
-    expect(jsonLd.url).toMatch(/\/login$/);
+    if (indexable) expect(jsonLd.url).toMatch(/^https:\/\/.+\/login$/);
 
     // No redundant "/" redirect link on /login.
     expect(await page.locator('a[href="/"]').count()).toBe(0);
 
     await page.goto('/register');
     await expect(page).toHaveTitle(/^Đăng ký tài khoản học viên \| /);
-    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/register$/);
+    if (indexable) {
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /^https:\/\/.+\/register$/);
+    }
+    expect((await page.locator('#reg-submit-btn').boundingBox())?.height).toBeGreaterThanOrEqual(48);
+    const contrast = await new AxeBuilder({ page }).withRules(['color-contrast-enhanced']).analyze();
+    expect(contrast.violations).toEqual([]);
 
     const forgotRes = await page.goto('/forgot-password');
     expect(forgotRes?.headers()['x-robots-tag']).toBe('noindex, nofollow, noarchive');
@@ -106,6 +122,20 @@ test.describe('SEO Technical Foundation', () => {
     await page.goto('/reset-password?token=demo-token');
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
     await expect(page).toHaveTitle(/^Đặt lại mật khẩu \| /);
+  });
+
+  test('login title, form and links are visible without JavaScript', async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
+    try {
+      const page = await context.newPage();
+      await page.goto('/login');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await expect(page.getByLabel(/Email đăng nhập/)).toBeVisible();
+      await expect(page.getByRole('link', { name: /quên mật khẩu/i })).toBeVisible();
+      await expect(page.locator('a[href="/register"]')).toBeVisible();
+    } finally {
+      await context.close();
+    }
   });
 
   test('authenticated portal pages enforce noindex + per-route titles + role home logo, and 404 renders Vietnamese noindex page', async ({

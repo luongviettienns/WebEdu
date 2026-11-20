@@ -6,8 +6,6 @@ import {
   DEFAULT_SITE_NAME,
   DEFAULT_SITE_TITLE,
   getSiteUrl,
-  isSiteIndexingEnabled,
-  NOINDEX_ROBOTS,
 } from '@/lib/seo';
 import './globals.css';
 
@@ -26,8 +24,6 @@ export const metadata: Metadata = {
     template: `%s | ${DEFAULT_SITE_NAME}`,
   },
   description: DEFAULT_SITE_DESCRIPTION,
-  // Emit root robots only when site-wide indexing is disabled so 404 pages keep Next's single auto-injected noindex tag.
-  ...(isSiteIndexingEnabled() ? {} : { robots: NOINDEX_ROBOTS }),
   openGraph: {
     type: 'website',
     locale: 'vi_VN',

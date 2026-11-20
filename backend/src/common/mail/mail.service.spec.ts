@@ -1,12 +1,36 @@
 import { describe, it, expect, vi } from 'vitest';
 import { ConfigService } from '@nestjs/config';
 import { ServiceUnavailableException } from '@nestjs/common';
+import nodemailer, { type Transporter } from 'nodemailer';
 import { MailService } from './mail.service.js';
 import { SmtpEmailProvider } from './smtp-email.provider.js';
 import type { EmailProvider, SendEmailPayload } from './mail.types.js';
 import { resolvePagination } from '../utils/pagination.util.js';
 
 describe('MailService & SmtpEmailProvider (FUNC-005)', () => {
+  it('requires STARTTLS in production and permits plain SMTP on the dev test relay', async () => {
+    const sendMail = vi.fn(async () => ({}));
+    const transport = vi.spyOn(nodemailer, 'createTransport')
+      .mockReturnValue({ sendMail } as unknown as Transporter);
+    try {
+      for (const [mode, port, secure, requireTLS] of [
+        ['production', 587, false, true],
+        ['production', 465, true, false],
+        ['test', 1025, false, false],
+      ] as const) {
+        const config = new ConfigService({
+          NODE_ENV: mode, SMTP_HOST: 'localhost', SMTP_PORT: port, SMTP_SECURE: 'false',
+        });
+        await new SmtpEmailProvider(config).sendEmail({
+          to: 'student@example.com', subject: 'Test', text: 'Body', html: '<p>Body</p>',
+        });
+        expect(transport).toHaveBeenLastCalledWith(expect.objectContaining({ secure, requireTLS }));
+      }
+    } finally {
+      transport.mockRestore();
+    }
+  });
+
   it('builds URL-encoded reset link from FRONTEND_APP_URL and escapes HTML entities', async () => {
     const sentPayloads: SendEmailPayload[] = [];
     const fakeProvider: EmailProvider = {

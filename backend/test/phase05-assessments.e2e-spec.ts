@@ -266,6 +266,7 @@ describe('Phase 5 assessments hardening (real PostgreSQL, HTTP)', () => {
     const media = await owner.get(`/api/v1/assessments/${copyId}/media/${copyMedia[0]!.id}`).expect(200);
     expect(media.headers['content-type']).toContain('audio/mpeg');
     const original = await owner.get(`/api/v1/assessments/${copyId}/original`).expect(200);
+    expect(original.headers['cache-control']).toBe('private, no-store');
     expect(String(original.headers['content-disposition'])).toContain('sample-questions.docx');
   });
 

@@ -91,7 +91,10 @@ export function RegisterEmailOtpFields({
         <div className="flex gap-2">
           <input
             id="reg-verification-code"
+            name="verificationCode"
             type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
             maxLength={6}
             required
             value={verificationCode}
@@ -112,7 +115,7 @@ export function RegisterEmailOtpFields({
             type="button"
             onClick={onSendVerificationCode}
             disabled={isSendingCode || codeCooldown > 0}
-            className="shrink-0 rounded-lg border border-[var(--blue)]/30 bg-[var(--blue-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--blue)] hover:bg-[var(--blue-soft)]/80 disabled:opacity-50 transition-colors"
+            className="min-h-12 shrink-0 rounded-lg border border-[var(--blue)]/30 bg-[var(--blue-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--blue)] hover:bg-[var(--blue-soft)]/80 disabled:opacity-50 transition-colors"
           >
             {isSendingCode
               ? 'Đang gửi...'

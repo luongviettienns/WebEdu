@@ -14,10 +14,11 @@ export class SmtpEmailProvider implements EmailProvider {
     host: string;
     port: number;
     secure: boolean;
+    requireTLS: boolean;
     smtpUser: string;
     smtpPass: string;
   }): Transporter {
-    const key = `${config.host}|${config.port}|${config.secure}|${config.smtpUser}|${config.smtpPass}`;
+    const key = `${config.host}|${config.port}|${config.secure}|${config.requireTLS}|${config.smtpUser}|${config.smtpPass}`;
     if (this.cachedTransporter && this.cachedKey === key) {
       return this.cachedTransporter;
     }
@@ -26,6 +27,7 @@ export class SmtpEmailProvider implements EmailProvider {
       host: config.host,
       port: config.port,
       secure: config.secure,
+      requireTLS: config.requireTLS,
       ...(config.smtpUser && config.smtpPass
         ? {
             auth: {
@@ -100,6 +102,7 @@ export class SmtpEmailProvider implements EmailProvider {
       host,
       port,
       secure,
+      requireTLS: !secure && this.configService.get<string>('NODE_ENV') === 'production',
       smtpUser,
       smtpPass,
     });

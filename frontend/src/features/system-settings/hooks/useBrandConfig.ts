@@ -31,7 +31,7 @@ const subscribers = new Set<() => void>();
 function toBrandConfig(cfg: SystemConfigDto | null | undefined): BrandConfig {
   return {
     centerName: cfg?.centerName?.trim() || DEFAULT_CENTER_NAME,
-    centerLogo: sanitizeBrandLogoSrc(cfg?.centerLogoBase64 ?? cfg?.centerLogoUrl),
+    centerLogo: sanitizeBrandLogoSrc(cfg?.centerLogoUrl ?? cfg?.centerLogoBase64),
   };
 }
 

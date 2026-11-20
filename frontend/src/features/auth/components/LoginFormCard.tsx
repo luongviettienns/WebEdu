@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import React from 'react';
+import { useSearchParams } from 'next/navigation';
+import React, { Suspense } from 'react';
 import { PasswordInput } from '@/components/ui/PasswordInput';
 
 interface LoginFormCardProps {
@@ -17,32 +18,17 @@ interface LoginFormCardProps {
   setPasswordError: (val: string) => void;
   serverError: string;
   submitting: boolean;
-  registeredSuccess: boolean;
-  resetSuccess: boolean;
-  idleTimeout: boolean;
   onSubmit: (e: React.FormEvent<HTMLFormElement>) => void;
 }
 
-export function LoginFormCard({
-  email,
-  setEmail,
-  password,
-  setPassword,
-  rememberMe,
-  setRememberMe,
-  emailError,
-  setEmailError,
-  passwordError,
-  setPasswordError,
-  serverError,
-  submitting,
-  registeredSuccess,
-  resetSuccess,
-  idleTimeout,
-  onSubmit,
-}: LoginFormCardProps) {
+function LoginStatusBanners() {
+  const searchParams = useSearchParams();
+  const registeredSuccess = searchParams.get('registered') === '1';
+  const resetSuccess = searchParams.get('reset') === '1';
+  const idleTimeout = searchParams.get('reason') === 'idle_timeout';
+
   return (
-    <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-6 py-6 shadow-xs sm:px-7 sm:py-6">
+    <>
       {registeredSuccess && (
         <div
           role="status"
@@ -71,6 +57,30 @@ export function LoginFormCard({
           Vui lòng đăng nhập lại.
         </div>
       )}
+    </>
+  );
+}
+
+export function LoginFormCard({
+  email,
+  setEmail,
+  password,
+  setPassword,
+  rememberMe,
+  setRememberMe,
+  emailError,
+  setEmailError,
+  passwordError,
+  setPasswordError,
+  serverError,
+  submitting,
+  onSubmit,
+}: LoginFormCardProps) {
+  return (
+    <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-6 py-6 shadow-xs sm:px-7 sm:py-6">
+      <Suspense fallback={null}>
+        <LoginStatusBanners />
+      </Suspense>
 
       {serverError && (
         <div
@@ -152,7 +162,7 @@ export function LoginFormCard({
         <button
           type="submit"
           disabled={submitting}
-          className="flex w-full justify-center rounded-lg bg-[var(--red)] px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-[var(--red-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--red)]/30 disabled:opacity-60 transition-colors active:scale-[0.98]"
+          className="flex min-h-12 w-full items-center justify-center rounded-lg bg-[var(--red)] px-4 py-2.5 text-sm font-semibold text-white shadow-xs hover:bg-[var(--red-ink)] focus:outline-none focus:ring-2 focus:ring-[var(--red)]/30 disabled:opacity-60 transition-colors active:scale-[0.98]"
         >
           {submitting ? 'Đang xử lý...' : 'Đăng nhập'}
         </button>

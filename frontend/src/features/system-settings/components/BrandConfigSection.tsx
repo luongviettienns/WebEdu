@@ -102,12 +102,12 @@ export function BrandConfigSection({
     try {
       const updated = await updateSystemConfig({
         centerName: trimmedCenterName,
-        centerLogoBase64: centerLogoBase64,
+        centerLogoUrl: centerLogoBase64,
       });
       onCenterNameChange(updated.centerName);
       onCenterLogoChange(
         normalizeAndVerifyLogoDataUrl(
-          updated.centerLogoBase64 ?? updated.centerLogoUrl,
+          updated.centerLogoUrl ?? updated.centerLogoBase64,
         ),
       );
       if (logoInputRef.current) {

@@ -241,7 +241,7 @@ describe('AiGradingConfigService, AES-256-GCM & SSRF Guard (Slice 7.2 — DEC-03
       });
 
       const publicCfg = await sysService.getSystemConfig();
-      expect(Object.keys(publicCfg)).toEqual(['centerName', 'centerLogoUrl', 'centerLogoBase64']);
+      expect(Object.keys(publicCfg)).toEqual(['centerName', 'centerLogoUrl']);
       expect(JSON.stringify(publicCfg)).not.toContain('sk-super-secret');
       expect(JSON.stringify(publicCfg)).not.toContain('OPENAI');
     });

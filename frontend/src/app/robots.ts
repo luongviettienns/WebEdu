@@ -2,16 +2,7 @@ import type { MetadataRoute } from 'next';
 import { getSiteUrl, isSiteIndexingEnabled } from '@/lib/seo';
 
 export default function robots(): MetadataRoute.Robots {
-  if (!isSiteIndexingEnabled()) {
-    return {
-      rules: {
-        userAgent: '*',
-        disallow: '/',
-      },
-    };
-  }
-
-  const siteOrigin = getSiteUrl().origin;
+  const siteUrl = getSiteUrl();
 
   return {
     rules: {
@@ -25,10 +16,10 @@ export default function robots(): MetadataRoute.Robots {
         '/profile',
         '/api/',
         '/templates/',
-        '/forgot-password',
-        '/reset-password',
       ],
     },
-    sitemap: `${siteOrigin}/sitemap.xml`,
+    sitemap: siteUrl && isSiteIndexingEnabled(undefined, siteUrl)
+      ? new URL('/sitemap.xml', siteUrl).href
+      : undefined,
   };
 }

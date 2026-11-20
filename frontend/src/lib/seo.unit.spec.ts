@@ -12,23 +12,23 @@ import {
 } from './seo';
 
 test.describe('SEO Technical Foundation helpers', () => {
-  test('getSiteUrl normalizes valid http/https origins and safely falls back on invalid values', () => {
-    expect(getSiteUrl('https://tdhanngu.edu.vn/subpath/?q=1').origin).toBe(
+  test('getSiteUrl normalizes public HTTPS origins and rejects invalid or local values', () => {
+    expect(getSiteUrl('https://tdhanngu.edu.vn/subpath/?q=1')?.origin).toBe(
       'https://tdhanngu.edu.vn',
     );
-    expect(getSiteUrl('http://localhost:3005/').origin).toBe('http://localhost:3005');
-    expect(getSiteUrl('not-a-valid-url').origin).toBe('http://localhost:3000');
-    expect(getSiteUrl('javascript:alert(1)').origin).toBe('http://localhost:3000');
-    expect(getSiteUrl('').origin).toBe('http://localhost:3000');
+    for (const value of [
+      'http://website.example', 'https://localhost:3005/', 'https://127.0.0.1',
+      'https://[::1]', 'https://user@website.example', 'not-a-valid-url', '',
+    ]) {
+      expect(getSiteUrl(value)).toBeUndefined();
+    }
   });
 
   test('isSiteIndexingEnabled and getPublicRobots respect NEXT_PUBLIC_ALLOW_INDEXING', () => {
-    expect(isSiteIndexingEnabled(undefined)).toBe(true);
-    expect(isSiteIndexingEnabled('true')).toBe(true);
-    expect(isSiteIndexingEnabled('false')).toBe(false);
-    expect(isSiteIndexingEnabled(' FALSE ')).toBe(false);
-    expect(getPublicRobots('true')).toEqual(INDEXABLE_ROBOTS);
-    expect(getPublicRobots('false')).toEqual(NOINDEX_ROBOTS);
+    const siteUrl = getSiteUrl('https://tdhanngu.edu.vn');
+    expect(isSiteIndexingEnabled('', siteUrl)).toBe(false);
+    expect(isSiteIndexingEnabled('yes', siteUrl)).toBe(false);
+    expect(isSiteIndexingEnabled(' TRUE ', siteUrl)).toBe(true);
   });
 
   test('resolveDocumentTitle preserves per-route titles while applying dynamic centerName', () => {
@@ -57,7 +57,7 @@ test.describe('SEO Technical Foundation helpers', () => {
     expect(parsed.url).toBe('https://tdhanngu.edu.vn/login');
   });
 
-  test('robots() and sitemap() allow public auth entries and block all internal/sensitive paths', () => {
+  test('robots() lets crawlers read noindex on recovery pages and sitemap requires explicit opt-in', () => {
     const prevSiteUrl = process.env.NEXT_PUBLIC_SITE_URL;
     const prevAllow = process.env.NEXT_PUBLIC_ALLOW_INDEXING;
     try {
@@ -76,10 +76,11 @@ test.describe('SEO Technical Foundation helpers', () => {
           '/profile',
           '/api/',
           '/templates/',
-          '/forgot-password',
-          '/reset-password',
         ]),
       );
+      expect(rule?.disallow).not.toContain('/forgot-password');
+      expect(rule?.disallow).not.toContain('/reset-password');
+      expect(getPublicRobots()).toEqual(INDEXABLE_ROBOTS);
 
       const publicSitemap = sitemap();
       expect(publicSitemap.map((item) => item.url)).toEqual([
@@ -92,8 +93,15 @@ test.describe('SEO Technical Foundation helpers', () => {
       const lockedRule = Array.isArray(lockedRobots.rules)
         ? lockedRobots.rules[0]
         : lockedRobots.rules;
-      expect(lockedRule?.disallow).toBe('/');
+      expect(lockedRule?.disallow).toEqual(rule?.disallow);
       expect(lockedRobots.sitemap).toBeUndefined();
+      expect(getPublicRobots()).toEqual(NOINDEX_ROBOTS);
+      expect(sitemap()).toEqual([]);
+
+      process.env.NEXT_PUBLIC_SITE_URL = 'https://localhost:3000';
+      process.env.NEXT_PUBLIC_ALLOW_INDEXING = 'true';
+      expect(robots().sitemap).toBeUndefined();
+      expect(getPublicRobots()).toEqual(NOINDEX_ROBOTS);
       expect(sitemap()).toEqual([]);
     } finally {
       if (prevSiteUrl === undefined) delete process.env.NEXT_PUBLIC_SITE_URL;

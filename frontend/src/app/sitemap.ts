@@ -2,11 +2,12 @@ import type { MetadataRoute } from 'next';
 import { getSiteUrl, isSiteIndexingEnabled } from '@/lib/seo';
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  if (!isSiteIndexingEnabled()) {
+  const siteUrl = getSiteUrl();
+  if (!siteUrl || !isSiteIndexingEnabled(undefined, siteUrl)) {
     return [];
   }
 
-  const siteOrigin = getSiteUrl().origin;
+  const siteOrigin = siteUrl.origin;
 
   // Include only canonical, indexable HTTP 200 entry pages (root `/` redirects to `/login`).
   return [

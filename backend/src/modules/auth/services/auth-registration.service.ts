@@ -7,8 +7,8 @@ import {
 import { Role, UserStatus } from '@prisma/client';
 import { assertRateLimitNotExceeded } from '../../../common/auth/auth-rate-limit.util.js';
 import {
+  checkEmailVerificationCode,
   issueEmailVerificationOtp,
-  verifyEmailVerificationCodeOrThrow,
 } from '../../../common/auth/email-otp.util.js';
 import {
   assertPasswordWithinLimit,
@@ -70,10 +70,6 @@ export class AuthRegistrationService {
     });
   }
 
-  async verifyCodeOrThrow(email: string, code?: string): Promise<void> {
-    return verifyEmailVerificationCodeOrThrow(this.prisma, email, code);
-  }
-
   async register(
     dto: RegisterDto,
     meta?: RequestClientMeta,
@@ -132,29 +128,26 @@ export class AuthRegistrationService {
       throw new BadRequestException('Vui lòng xác nhận đã có sự đồng ý của cha mẹ');
     }
 
-    await this.verifyCodeOrThrow(email, dto.verificationCode);
-
-    const existing = await this.prisma.user.findFirst({
-      where: {
-        OR: [{ email }, { phone }],
-      },
-    });
-    if (existing) {
-      if (existing.email === email && existing.phone === phone) {
-        throw new ConflictException('Email và số điện thoại này đã được sử dụng');
-      }
-      if (existing.email === email) {
-        throw new ConflictException(
-          'Email này đã được sử dụng. Vui lòng đăng nhập hoặc sử dụng email khác',
-        );
-      }
-      throw new ConflictException('Số điện thoại này đã được đăng ký');
-    }
-
-    const passwordHash = await hashPassword(password);
-
     try {
       const createdUser = await this.prisma.$transaction(async (tx) => {
+        const verificationError = await checkEmailVerificationCode(tx, email, dto.verificationCode);
+        // Trả lỗi ra ngoài giao dịch để số lần nhập sai vẫn được ghi nhận.
+        if (verificationError) return { verificationError };
+
+        const existing = await tx.user.findFirst({ where: { OR: [{ email }, { phone }] } });
+        if (existing) {
+          if (existing.email === email && existing.phone === phone) {
+            throw new ConflictException('Email và số điện thoại này đã được sử dụng');
+          }
+          if (existing.email === email) {
+            throw new ConflictException(
+              'Email này đã được sử dụng. Vui lòng đăng nhập hoặc sử dụng email khác',
+            );
+          }
+          throw new ConflictException('Số điện thoại này đã được đăng ký');
+        }
+
+        const passwordHash = await hashPassword(password);
         const user = await tx.user.create({
           data: {
             email,
@@ -196,6 +189,7 @@ export class AuthRegistrationService {
         return { user, studentProfile };
       });
 
+      if (createdUser.verificationError) throw createdUser.verificationError;
       return {
         message: 'Đăng ký thành công, đang chờ xếp lớp',
         user: this.sessionService.toAuthUserDto({

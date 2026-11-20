@@ -118,6 +118,7 @@ export function StudentRegisterForm({
           <input
             id="reg-fullname"
             type="text"
+            autoComplete="name"
             required
             value={fullName}
             onChange={(e) => {
@@ -148,6 +149,7 @@ export function StudentRegisterForm({
             <input
               id="reg-dob"
               type="date"
+              autoComplete="bday"
               required
               value={dateOfBirth}
               onChange={(e) =>
@@ -186,6 +188,7 @@ export function StudentRegisterForm({
             <input
               id="reg-phone"
               type="tel"
+              autoComplete="tel"
               required
               value={phone}
               onChange={(e) => {
@@ -273,7 +276,7 @@ export function StudentRegisterForm({
           id="reg-submit-btn"
           type="submit"
           disabled={submitting || isUnder12}
-          className="w-full mt-2 rounded-xl bg-[var(--red)] py-2.5 text-center text-sm font-semibold text-white shadow-xs hover:bg-[var(--red-hover)] focus:outline-none focus:ring-2 focus:ring-[var(--red)]/30 disabled:cursor-not-allowed disabled:opacity-50 transition-colors"
+          className="min-h-12 w-full mt-2 rounded-xl bg-[var(--red)] py-2.5 text-center text-sm font-semibold text-white shadow-xs hover:bg-[var(--red-hover)] focus:outline-none focus:ring-2 focus:ring-[var(--red)]/30 disabled:cursor-not-allowed disabled:opacity-50 transition-colors"
         >
           {submitting ? 'Đang xử lý đăng ký...' : 'Đăng Ký Tài Khoản'}
         </button>

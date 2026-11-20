@@ -21,6 +21,17 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
   const [preferredRoleView, setPreferredRoleView] = useState<'ADMIN' | 'TEACHER'>('ADMIN');
   const loggingOutRef = useRef(false);
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const desktop = window.matchMedia('(min-width: 64rem)');
+    const closeOnDesktop = () => {
+      if (desktop.matches) setMobileMenuOpen(false);
+    };
+    desktop.addEventListener('change', closeOnDesktop);
+    closeOnDesktop();
+    return () => desktop.removeEventListener('change', closeOnDesktop);
+  }, [mobileMenuOpen]);
+
   const executeLogout = useCallback(
     async (redirectUrl: string) => {
       if (loggingOutRef.current) return;

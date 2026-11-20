@@ -38,6 +38,7 @@ export function PersonalInfoSection({
       <input
         id="profile-phone"
         type="tel"
+        autoComplete="tel"
         maxLength={10}
         required
         value={form.phone}
@@ -58,6 +59,7 @@ export function PersonalInfoSection({
       <input
         id="profile-email"
         type="email"
+        autoComplete="email"
         required
         disabled={form.isUnder16EmailLocked}
         value={form.email}
@@ -123,6 +125,7 @@ export function PersonalInfoSection({
           <input
             id="profile-fullname"
             type="text"
+            autoComplete="name"
             maxLength={100}
             required
             value={form.fullName}

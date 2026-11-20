@@ -139,10 +139,20 @@ export async function verifyEmailVerificationCodeOrThrow(
   code?: string,
   accountId?: string,
 ): Promise<void> {
+  const error = await checkEmailVerificationCode(prisma, email, code, accountId);
+  if (error) throw error;
+}
+
+export async function checkEmailVerificationCode(
+  prisma: Pick<Prisma.TransactionClient, '$queryRaw'>,
+  email: string,
+  code?: string,
+  accountId?: string,
+): Promise<BadRequestException | null> {
   const normalizedEmail = normalizeEmail(email ?? '');
   const trimmedCode = (code ?? '').trim();
   if (!trimmedCode) {
-    throw new BadRequestException('Vui lòng nhập mã xác thực đã gửi tới email');
+    return new BadRequestException('Vui lòng nhập mã xác thực đã gửi tới email');
   }
 
   const now = new Date();
@@ -167,14 +177,15 @@ export async function verifyEmailVerificationCodeOrThrow(
 
   const updated = updatedRows[0];
   if (!updated) {
-    throw new BadRequestException(
+    return new BadRequestException(
       'Mã xác thực không tồn tại, đã hết hạn hoặc đã nhập sai quá số lần cho phép. Vui lòng yêu cầu mã mới',
     );
   }
 
   if (updated.verified_at === null) {
-    throw new BadRequestException('Mã xác thực không chính xác');
+    return new BadRequestException('Mã xác thực không chính xác');
   }
+  return null;
 }
 
 function verificationScope(accountId?: string): string {

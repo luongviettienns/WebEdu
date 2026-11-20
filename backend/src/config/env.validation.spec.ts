@@ -63,14 +63,19 @@ describe('validateEnv', () => {
       JWT_SECRET: 'test-super-secret-key-1234567890123456',
       MAIL_PROVIDER: 'smtp',
       CORS_ORIGIN: 'https://webedu.vn',
+      FRONTEND_APP_URL: 'https://webedu.vn',
     };
     expect(() => validateEnv(prodWithoutSmtp)).toThrow(/SMTP_HOST/);
 
-    const prodWithSmtp = validateEnv({
+    const prodWithSmtp = {
       ...prodWithoutSmtp,
       SMTP_HOST: 'smtp.webedu.vn',
-    });
-    expect(prodWithSmtp.SMTP_HOST).toBe('smtp.webedu.vn');
+    };
+    expect(validateEnv(prodWithSmtp).SMTP_HOST).toBe('smtp.webedu.vn');
+    expect(() => validateEnv({ ...prodWithSmtp, MAIL_PROVIDER: ' NoOp ' })).toThrow(/MAIL_PROVIDER/);
+    for (const invalidUrl of [undefined, 'http://localhost:3000', 'https://', 'https://webedu.vn?next=/']) {
+      expect(() => validateEnv({ ...prodWithSmtp, FRONTEND_APP_URL: invalidUrl })).toThrow(/FRONTEND_APP_URL/);
+    }
   });
 
   it('rejects the example JWT signing key in production', () => {
@@ -89,6 +94,7 @@ describe('validateEnv', () => {
       DATABASE_URL: 'postgresql://postgres:postgrespassword@localhost:5432/webedu?schema=public',
       JWT_SECRET: 'test-super-secret-key-1234567890123456',
       SMTP_HOST: 'smtp.webedu.vn',
+      FRONTEND_APP_URL: 'https://webedu.vn',
     };
     expect(() => validateEnv(prodWithoutCors)).toThrow(/CORS_ORIGIN/);
 

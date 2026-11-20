@@ -73,7 +73,7 @@ export function MobileNavDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 text-[var(--ink-3)] hover:text-[var(--ink)] focus:outline-none"
+            className="flex size-12 shrink-0 items-center justify-center text-[var(--ink-3)] hover:text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-[var(--red)]"
             aria-label="Đóng menu"
             data-dialog-close
           >

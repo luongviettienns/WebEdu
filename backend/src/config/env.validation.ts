@@ -68,12 +68,8 @@ export class EnvironmentVariables {
   @IsOptional()
   MAIL_PROVIDER: string = 'smtp';
 
-  @ValidateIf(
-    (o: EnvironmentVariables) =>
-      o.NODE_ENV === Environment.Production && o.MAIL_PROVIDER === 'smtp',
-  )
   @IsString()
-  @IsNotEmpty()
+  @IsOptional()
   SMTP_HOST?: string;
 
   @IsNumber()
@@ -134,6 +130,23 @@ export function validateEnv(config: Record<string, unknown>): EnvironmentVariabl
     validatedConfig.JWT_SECRET.trim() === 'replace_this_with_a_secure_random_key_min_32_characters'
   ) {
     throw new Error('JWT_SECRET must be replaced with a randomly generated secret in production');
+  }
+  if (validatedConfig.NODE_ENV === Environment.Production) {
+    const frontendUrl = validatedConfig.FRONTEND_APP_URL?.trim() ?? '';
+    const parsed = URL.parse(frontendUrl);
+    if (
+      !/^https:\/\//i.test(frontendUrl) ||
+      !parsed || parsed.protocol !== 'https:' ||
+      parsed.username || parsed.password || /[?#\\]/.test(frontendUrl)
+    ) {
+      throw new Error('FRONTEND_APP_URL must be a valid HTTPS URL in production');
+    }
+    if (validatedConfig.MAIL_PROVIDER.trim().toLowerCase() !== 'smtp') {
+      throw new Error('MAIL_PROVIDER must be smtp in production');
+    }
+    if (!validatedConfig.SMTP_HOST?.trim()) {
+      throw new Error('SMTP_HOST must be configured in production');
+    }
   }
   return validatedConfig;
 }

@@ -18,7 +18,6 @@ import {
 export interface SystemConfigResponseDto {
   centerName: string;
   centerLogoUrl: string | null;
-  centerLogoBase64: string | null;
 }
 
 const SYSTEM_CONFIG_CACHE_TTL_MS = 60_000;
@@ -60,7 +59,6 @@ export class SystemConfigService {
     const result: SystemConfigResponseDto = {
       centerName,
       centerLogoUrl: logoValue,
-      centerLogoBase64: logoValue,
     };
     if (cacheTtlMs > 0) {
       this.cachedConfig = { value: result, expiresAt: now + cacheTtlMs };

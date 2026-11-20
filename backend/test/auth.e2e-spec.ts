@@ -73,6 +73,27 @@ describe('Authentication Flows (e2e — Real PostgreSQL & SMTP FUNC-001..005, FU
     await harness.resetState();
   });
 
+  it('keeps the OTP usable after a duplicate phone and consumes it when registration commits', async () => {
+    const server = harness.app.getHttpServer();
+    const student = {
+      fullName: 'Học viên thử OTP',
+      dateOfBirth: `${vnYear - 25}-01-01`,
+      phone: '0901110001',
+      email: 'first-otp@example.com',
+      password: 'Password@123',
+    };
+    const initial = await registerStudentViaHttpWithOtp(harness.app, harness.smtpServer, student);
+    expect(initial.status).toBe(201);
+
+    const email = 'retry-otp@example.com';
+    const verificationCode = await obtainVerificationCodeViaHttp(harness.app, harness.smtpServer, email);
+    const payload = { ...student, email, verificationCode };
+    await request(server).post('/api/v1/auth/register/student').send(payload).expect(409);
+    const corrected = { ...payload, phone: '0901110002' };
+    await request(server).post('/api/v1/auth/register/student').send(corrected).expect(201);
+    await request(server).post('/api/v1/auth/register/student').send(corrected).expect(400);
+  });
+
   it('rejects student registration when age < 12 with 400 ProblemDetails and password > 72 chars (FUNC-001)', async () => {
     const res = await request(harness.app.getHttpServer())
       .post('/api/v1/auth/register/student')
@@ -285,6 +306,7 @@ describe('Authentication Flows (e2e — Real PostgreSQL & SMTP FUNC-001..005, FU
     await request(harness.app.getHttpServer())
       .get('/api/v1/profile/me')
       .set('Cookie', cookiePair)
+      .expect('Cache-Control', 'private, no-store')
       .expect(200);
 
     await request(harness.app.getHttpServer())

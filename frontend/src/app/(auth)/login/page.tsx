@@ -3,8 +3,8 @@
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
-import React, { Suspense, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import React, { useState } from 'react';
 import { loginWithEmail } from '@/features/auth/api/auth.api';
 import { AuthArtSide } from '@/features/auth/components/AuthArtSide';
 import { LoginFormCard } from '@/features/auth/components/LoginFormCard';
@@ -17,9 +17,8 @@ const BambooLeavesBackground = dynamic(
   { ssr: false },
 );
 
-function LoginFormContent() {
+export default function LoginPage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
 
   const { centerName, centerLogo } = useBrandConfig();
 
@@ -31,10 +30,6 @@ function LoginFormContent() {
   const [passwordError, setPasswordError] = useState<string>('');
   const [serverError, setServerError] = useState<string>('');
   const [submitting, setSubmitting] = useState<boolean>(false);
-
-  const registeredSuccess = searchParams.get('registered') === '1';
-  const resetSuccess = searchParams.get('reset') === '1';
-  const idleTimeout = searchParams.get('reason') === 'idle_timeout';
 
   const validateForm = (): boolean => {
     let valid = true;
@@ -155,27 +150,10 @@ function LoginFormContent() {
             setPasswordError={setPasswordError}
             serverError={serverError}
             submitting={submitting}
-            registeredSuccess={registeredSuccess}
-            resetSuccess={resetSuccess}
-            idleTimeout={idleTimeout}
             onSubmit={(e) => void handleSubmit(e)}
           />
         </div>
       </main>
     </div>
-  );
-}
-
-export default function LoginPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[var(--paper)] text-sm text-[var(--ink-3)]">
-          Đang tải trang đăng nhập...
-        </div>
-      }
-    >
-      <LoginFormContent />
-    </Suspense>
   );
 }

@@ -23,28 +23,22 @@ export const INDEXABLE_ROBOTS: NonNullable<Metadata['robots']> = {
   follow: true,
 };
 
-const FALLBACK_SITE_URL = 'http://localhost:3000';
-
-export function getSiteUrl(rawUrl = process.env.NEXT_PUBLIC_SITE_URL): URL {
-  const candidate = rawUrl?.trim();
-  if (!candidate) {
-    return new URL(FALLBACK_SITE_URL);
-  }
-  try {
-    const parsed = new URL(candidate);
-    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-      return new URL(parsed.origin);
-    }
-  } catch {
-    // Fallback safely so misconfigured env never breaks production build.
-  }
-  return new URL(FALLBACK_SITE_URL);
+export function getSiteUrl(rawUrl = process.env.NEXT_PUBLIC_SITE_URL): URL | undefined {
+  const candidate = rawUrl?.trim() ?? '';
+  if (!/^https:\/\//i.test(candidate)) return;
+  const parsed = URL.parse(candidate);
+  if (
+    !parsed || parsed.protocol !== 'https:' || parsed.username || parsed.password ||
+    /(^|\.)localhost\.?$|^127\.|^\[::1\]$|^0\.0\.0\.0$/.test(parsed.hostname)
+  ) return;
+  return new URL(parsed.origin);
 }
 
 export function isSiteIndexingEnabled(
   rawFlag = process.env.NEXT_PUBLIC_ALLOW_INDEXING,
+  siteUrl = getSiteUrl(),
 ): boolean {
-  return rawFlag?.trim().toLowerCase() !== 'false';
+  return rawFlag?.trim().toLowerCase() === 'true' && Boolean(siteUrl);
 }
 
 export const DEFAULT_OG_IMAGE = {
@@ -140,12 +134,12 @@ export function resolveDocumentTitle(
 }
 
 export function buildOrganizationJsonLd(rawUrl = process.env.NEXT_PUBLIC_SITE_URL): string {
-  const siteUrl = getSiteUrl(rawUrl).origin;
+  const siteUrl = getSiteUrl(rawUrl);
   const schema = {
     '@context': 'https://schema.org',
     '@type': 'EducationalOrganization',
     name: DEFAULT_SITE_NAME,
-    url: `${siteUrl}/login`,
+    url: siteUrl ? new URL('/login', siteUrl).href : undefined,
     description: DEFAULT_SITE_DESCRIPTION,
   };
   return JSON.stringify(schema).replace(/</g, '\\u003c');

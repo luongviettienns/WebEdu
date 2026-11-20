@@ -110,7 +110,7 @@ export function PortalTopbar({
         <button
           type="button"
           onClick={onOpenMobileMenu}
-          className="lg:hidden p-1.5 rounded-md text-[var(--ink-2)] hover:bg-[var(--hover)] hover:text-[var(--ink)] focus:outline-none"
+          className="flex size-12 shrink-0 items-center justify-center rounded-md lg:hidden text-[var(--ink-2)] hover:bg-[var(--hover)] hover:text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-[var(--red)]"
           aria-label="Mở menu"
         >
           <svg
@@ -180,7 +180,7 @@ export function PortalTopbar({
             href="/profile"
             title="Hồ sơ cá nhân"
             aria-label="Hồ sơ cá nhân"
-            className="flex h-8 w-8 flex-none items-center justify-center rounded-full border border-[var(--red)]/25 bg-[var(--red-soft)] text-xs font-bold text-[var(--red-ink)] transition-colors hover:bg-[var(--red)] hover:text-white"
+            className="flex size-12 flex-none items-center justify-center rounded-full border border-[var(--red)]/25 bg-[var(--red-soft)] text-xs font-bold text-[var(--red-ink)] transition-colors hover:bg-[var(--red)] hover:text-white"
           >
             <span aria-hidden="true">{getUserInitials(user.fullName)}</span>
           </Link>

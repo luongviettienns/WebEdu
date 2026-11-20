@@ -53,7 +53,7 @@ describe('JwtAuthGuard', () => {
       headers: options.headers ?? {},
       cookies: options.cookies ?? {},
     };
-    const response = { clearCookie };
+    const response = { clearCookie, setHeader: vi.fn() };
     const context = {
       getHandler: () => handlerDummy,
       getClass: () => classDummy,

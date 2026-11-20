@@ -87,6 +87,7 @@ test.describe('Phase 3 Browser QA — Courses, Classes, Enrollments, Multi-Role 
     await expect(page.getByRole('heading', { name: 'Quản lý danh mục khóa học HSK' })).toBeVisible();
     expect(sessionRequests).toBe(1);
     const opener = page.getByRole('button', { name: 'Mở menu' });
+    expect(await opener.boundingBox()).toMatchObject({ width: 48, height: 48 });
     await opener.focus();
     await page.keyboard.press('Enter');
     const menu = page.getByRole('dialog', { name: 'Menu điều hướng di động' });
@@ -95,6 +96,13 @@ test.describe('Phase 3 Browser QA — Courses, Classes, Enrollments, Multi-Role 
     await page.keyboard.press('Escape');
     await expect(menu).toHaveCount(0);
     await expect(opener).toBeFocused();
+    await opener.click();
+    await expect(menu.getByRole('button', { name: 'Đóng menu' })).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(menu).toHaveCount(0);
+    await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden');
+    await page.keyboard.press('Tab');
+    await expect(page.locator('body :focus')).toBeVisible();
   });
 
   test('P3-E2E-1: HSK Courses CRUD, filter-empty clear, deactivate ConfirmDialog & reactivate', async ({

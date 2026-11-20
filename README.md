@@ -49,6 +49,10 @@ Phục vụ frontend và `/api/v1` qua cùng hostname HTTPS. Trong production, c
 
 Next.js có sẵn rewrite dùng trong phát triển và kiểm thử. Đặt `BACKEND_ORIGIN` trước khi build nếu địa chỉ NestJS khác `http://127.0.0.1:3001`.
 
+Production yêu cầu `FRONTEND_APP_URL` là URL HTTPS và `MAIL_PROVIDER=smtp` với `SMTP_HOST`. Cổng 465 dùng TLS ngay khi kết nối. Với SMTP qua cổng 587, ứng dụng yêu cầu STARTTLS.
+
+Đặt `NEXT_PUBLIC_SITE_URL` thành URL HTTPS chính thức trước khi build. Chỉ đặt `NEXT_PUBLIC_ALLOW_INDEXING=true` cho bản dựng được phép xuất hiện trên công cụ tìm kiếm.
+
 Khi nâng cấp, chạy migration trước và phát hành backend cùng frontend. Trình làm bài mới gửi phiên bản bản nháp mỗi lần lưu hoặc nộp. Mã OTP đang chờ xác minh cần được yêu cầu lại sau migration phân luồng mã.
 
 ## 🧪 Lệnh kiểm thử & kiểm soát chất lượng
