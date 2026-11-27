@@ -185,7 +185,7 @@ export function dialogFieldProps(id: string, issue: DialogFieldIssue | null, des
 
 export function DialogFieldError({ field, issue }: { field: string; issue: DialogFieldIssue | null }) {
   if (issue?.field !== field) return null;
-  return <p id={field + '-error'} role="alert" className="text-xs font-medium text-[var(--red-ink)]">{issue.message}</p>;
+  return <p id={field + '-error'} role="alert" className="pt-2 text-xs leading-relaxed font-medium text-[var(--red-ink)]">{issue.message}</p>;
 }
 
 export function focusDialogField(container: HTMLElement, field: string) {
