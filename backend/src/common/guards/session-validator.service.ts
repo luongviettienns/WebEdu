@@ -50,10 +50,40 @@ export class SessionValidatorService {
     }
 
     if (userRecord.status === UserStatus.INACTIVE) {
-      throw new ForbiddenException('Tài khoản đã bị khóa, vui lòng liên hệ trung tâm');
+      throw new ForbiddenException({
+        message: 'Tài khoản đã bị khóa, vui lòng liên hệ trung tâm',
+        code: 'ACCOUNT_INACTIVE',
+      });
     }
 
     if (userRecord.tokenVersion !== payload.tokenVersion) {
+      const recentRoleChange = await this.prisma.systemAuditLog?.findFirst({
+        where: {
+          targetType: 'User',
+          targetId: userRecord.id,
+          action: 'UPDATE_USER_ROLES_STATUS',
+          ...(payload.iat ? { createdAt: { gte: new Date(payload.iat * 1000) } } : {}),
+        },
+        orderBy: { createdAt: 'desc' },
+        select: { id: true, metadata: true },
+      });
+      const loggedNewVersion =
+        recentRoleChange?.metadata &&
+        typeof recentRoleChange.metadata === 'object' &&
+        !Array.isArray(recentRoleChange.metadata) &&
+        typeof (recentRoleChange.metadata as Record<string, unknown>).newRevision === 'number'
+          ? ((recentRoleChange.metadata as Record<string, unknown>).newRevision as number)
+          : undefined;
+      if (
+        recentRoleChange &&
+        (loggedNewVersion === undefined || loggedNewVersion > payload.tokenVersion)
+      ) {
+        throw new UnauthorizedException({
+          message:
+            'Phiên đăng nhập đã hết hiệu lực do phân quyền hoặc trạng thái tài khoản vừa thay đổi, vui lòng đăng nhập lại',
+          code: 'ROLE_OR_STATUS_CHANGED',
+        });
+      }
       throw new UnauthorizedException('Phiên đăng nhập đã hết hiệu lực, vui lòng đăng nhập lại');
     }
 

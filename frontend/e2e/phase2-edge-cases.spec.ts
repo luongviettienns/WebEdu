@@ -193,4 +193,92 @@ test.describe('Phase 2 Edge Cases & Form Ergonomics Verification', () => {
 
     expect(pageErrors).toEqual([]);
   });
+
+  test('EC-6: Role Change End-to-End — PENDING_CLASS display, live session kick banner, in-app bell notification & Superadmin self-role preservation', async ({
+    browser,
+    page,
+    request,
+  }, testInfo) => {
+    test.setTimeout(90_000);
+    const isMobile = testInfo.project.name.includes('mobile');
+    const { pageErrors } = attachErrorGuards(page);
+    const teacherContext = await browser.newContext({
+      viewport: page.viewportSize() ?? { width: 1440, height: 900 },
+    });
+    const teacherPage = await teacherContext.newPage();
+
+    try {
+      // 1. Logged-in teacher stays active on /teacher/classes
+      await loginThroughUi(teacherPage, 'teacher.idle@webedu.vn', 'Password@123');
+      await expect(teacherPage).toHaveURL(/\/teacher\/classes/);
+
+      // 2. Superadmin opens System Settings
+      await loginThroughUi(page, 'superadmin@webedu.vn', 'Password@123');
+      await page.goto('/superadmin/settings');
+
+      // 2a. Verify PENDING_CLASS student renders 'PENDING_CLASS' in status select instead of falling back to ACTIVE
+      const searchInput = page.getByLabel('Tìm kiếm tài khoản');
+      await searchInput.fill('pending.desktop@webedu.vn');
+      const pendingRow = page.locator('tr', { hasText: 'pending.desktop@webedu.vn' });
+      await expect(pendingRow).toBeVisible();
+      await pendingRow.getByRole('button', { name: 'Phân quyền & Trạng thái' }).click();
+      const pendingModal = page.locator('[role="dialog"]');
+      await expect(pendingModal.locator('#edit-sys-status')).toHaveValue('PENDING_CLASS');
+      await pendingModal.getByRole('button', { name: 'Hủy' }).click();
+      await expect(pendingModal).toHaveCount(0);
+
+      // 2b. Superadmin grants ADMIN to logged-in teacher -> sees logout warning
+      await searchInput.fill('teacher.idle@webedu.vn');
+      const teacherRow = page.locator('tr', { hasText: 'teacher.idle@webedu.vn' });
+      await expect(teacherRow).toBeVisible();
+      await teacherRow.getByRole('button', { name: 'Phân quyền & Trạng thái' }).click();
+      const teacherModal = page.locator('[role="dialog"]');
+      await teacherModal.getByRole('checkbox', { name: 'Admin', exact: true }).check();
+      await expect(
+        teacherModal.getByText(/Lưu thay đổi sẽ đăng xuất tài khoản này/i),
+      ).toBeVisible();
+      await teacherModal.getByRole('button', { name: 'Lưu phân quyền' }).click();
+      await expect(teacherModal).toHaveCount(0);
+
+      // 3. Logged-in teacher triggers navigation/API check -> redirected to /login?reason=role_changed with clear banner
+      await teacherPage.reload();
+      await expect(teacherPage).toHaveURL(/\/login\?reason=role_changed/);
+      await expect(
+        teacherPage.getByText(/Phân quyền hoặc trạng thái tài khoản của bạn vừa được cập nhật/i),
+      ).toBeVisible();
+
+      // 4. Teacher logs back in -> effectiveRole is ADMIN, sees USER_ROLES_UPDATED notification pointing to /profile
+      await loginThroughUi(teacherPage, 'teacher.idle@webedu.vn', 'Password@123');
+      await expect(teacherPage).toHaveURL(/\/admin\/students/);
+      await expect(teacherPage.getByTestId('notification-unread-badge')).toHaveText('1');
+      await teacherPage.getByTestId('notification-bell-button').click();
+      const popover = teacherPage.getByTestId('notification-popover');
+      await expect(popover).toContainText('Phân quyền tài khoản đã thay đổi');
+      await popover.getByTestId('notification-item').first().click();
+      await expect(teacherPage).toHaveURL(/\/profile/);
+      const teacherMain = teacherPage.getByRole('main');
+      await expect(teacherMain.getByText('Admin', { exact: true })).toBeVisible();
+      await expect(teacherMain.getByText('Giáo viên', { exact: true })).toBeVisible();
+
+      // 5. Superadmin adds ADMIN role to self -> stays logged in (NO /login kick) and nav updates immediately
+      await searchInput.fill('superadmin@webedu.vn');
+      const selfRow = page.locator('tr', { hasText: 'superadmin@webedu.vn' });
+      await expect(selfRow).toBeVisible();
+      await selfRow.getByRole('button', { name: 'Phân quyền & Trạng thái' }).click();
+      const selfModal = page.locator('[role="dialog"]');
+      await selfModal.getByRole('checkbox', { name: 'Admin', exact: true }).check();
+      await selfModal.getByRole('button', { name: 'Lưu phân quyền' }).click();
+      await expect(selfModal).toHaveCount(0);
+      await expect(page).toHaveURL(/\/superadmin\/settings/);
+      if (isMobile) {
+        await page.getByRole('button', { name: 'Mở menu' }).click();
+      }
+      await expect(page.locator('a[href="/admin/classes"]:visible')).toBeVisible();
+
+      expect(pageErrors).toEqual([]);
+    } finally {
+      await teacherContext.close();
+      await request.post(`${INSPECTOR_URL}/reseed`);
+    }
+  });
 });

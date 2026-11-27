@@ -3,7 +3,7 @@ import {
   ConflictException,
   Injectable,
 } from '@nestjs/common';
-import { Prisma, Role, UserStatus } from '@prisma/client';
+import { EnrollmentStatus, Prisma, Role, UserStatus } from '@prisma/client';
 import { hashPassword } from '../../../common/auth/password-hash.util.js';
 import {
   assertActorMayModifyAccount,
@@ -59,7 +59,14 @@ export class SystemUsersService {
     const [users, total] = await Promise.all([
       this.prisma.user.findMany({
         where,
-        include: { studentProfile: { select: { userId: true } } },
+        include: {
+          studentProfile: { select: { userId: true, currentClassId: true } },
+          enrollments: {
+            where: { status: { in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.COMPLETED] } },
+            select: { id: true },
+            take: 1,
+          },
+        },
         orderBy: { createdAt: 'desc' },
         skip,
         take: limit,
@@ -150,7 +157,7 @@ export class SystemUsersService {
         return user;
       });
 
-      return toSystemUserDto(created, dateOfBirth !== null);
+      return toSystemUserDto(created, dateOfBirth !== null, false);
     } catch (err: unknown) {
       rethrowDuplicateContactConflict(err);
     }

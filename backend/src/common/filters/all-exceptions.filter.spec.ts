@@ -389,5 +389,27 @@ describe('AllExceptionsFilter (RFC 7807 Problem Details)', () => {
       expect(loggedMessage).toContain('req-trace-999');
       expect(loggedMessage).toContain('FATAL: password authentication failed');
     });
+
+    it('forwards optional machine-readable code from HttpException response object into ProblemDetails', () => {
+      const filter = new AllExceptionsFilter();
+      const { host, statusMock, jsonMock } = createRequestHost({});
+
+      filter.catch(
+        new ForbiddenException({
+          message: 'Tài khoản đã bị khóa, vui lòng liên hệ trung tâm',
+          code: 'ACCOUNT_INACTIVE',
+        }),
+        host,
+      );
+
+      expect(statusMock).toHaveBeenCalledWith(HttpStatus.FORBIDDEN);
+      expect(jsonMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: 403,
+          detail: 'Tài khoản đã bị khóa, vui lòng liên hệ trung tâm',
+          code: 'ACCOUNT_INACTIVE',
+        }),
+      );
+    });
   });
 });

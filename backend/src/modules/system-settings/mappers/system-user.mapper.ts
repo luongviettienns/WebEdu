@@ -12,19 +12,27 @@ export interface SystemUserItemDto {
   createdAt: string;
   revision: number;
   hasStudentProfile: boolean;
+  hasEnrollmentHistory: boolean;
 }
 
-export function toSystemUserDto(user: {
-  id: string;
-  fullName: string;
-  email: string;
-  phone: string;
-  roles: Role[];
-  status: UserStatus;
-  createdAt: Date;
-  tokenVersion: number;
-  studentProfile?: { userId: string } | null;
-}, hasStudentProfile = Boolean(user.studentProfile)): SystemUserItemDto {
+export function toSystemUserDto(
+  user: {
+    id: string;
+    fullName: string;
+    email: string;
+    phone: string;
+    roles: Role[];
+    status: UserStatus;
+    createdAt: Date;
+    tokenVersion: number;
+    studentProfile?: { userId: string; currentClassId?: string | null } | null;
+    enrollments?: Array<{ id: string }>;
+  },
+  hasStudentProfile = Boolean(user.studentProfile),
+  hasEnrollmentHistory = Boolean(
+    user.studentProfile?.currentClassId || (user.enrollments?.length ?? 0) > 0,
+  ),
+): SystemUserItemDto {
   return {
     id: user.id,
     fullName: user.fullName,
@@ -36,5 +44,6 @@ export function toSystemUserDto(user: {
     createdAt: user.createdAt.toISOString(),
     revision: user.tokenVersion,
     hasStudentProfile,
+    hasEnrollmentHistory,
   };
 }

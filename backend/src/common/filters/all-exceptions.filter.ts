@@ -38,6 +38,7 @@ export interface ProblemDetailsPayload {
   title: string;
   status: number;
   detail: string;
+  code?: string;
   instance: string;
   timestamp: string;
   requestId: string;
@@ -140,6 +141,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
     let title = 'Internal Server Error';
     let detail = 'An unexpected internal error occurred';
+    let code: string | undefined;
     let invalidParams: string[] | undefined;
 
     if (exception instanceof HttpException) {
@@ -153,6 +155,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
         const resObj = res as Record<string, unknown>;
         if (typeof resObj.error === 'string') {
           title = resObj.error;
+        }
+        if (typeof resObj.code === 'string' && resObj.code.trim()) {
+          code = resObj.code.trim();
         }
 
         if (Array.isArray(resObj.message)) {
@@ -199,6 +204,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       title,
       status,
       detail,
+      ...(code ? { code } : {}),
       instance,
       timestamp: new Date().toISOString(),
       requestId,

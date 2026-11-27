@@ -140,5 +140,12 @@ describe('notification-message.util', () => {
     });
     expect(gradeUpdated.title).toContain('cập nhật');
     expect(gradeUpdated.body).toContain('9/10');
+
+    const rolesUpdated = buildNotificationContent({
+      type: NotificationType.USER_ROLES_UPDATED,
+      roleLabels: ['Admin', 'Giáo viên'],
+    });
+    expect(rolesUpdated.title).toContain('Phân quyền');
+    expect(rolesUpdated.body).toContain('Admin, Giáo viên');
   });
 });

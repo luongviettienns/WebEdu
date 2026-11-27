@@ -1,11 +1,17 @@
 'use client';
 
 import React, { useState } from 'react';
+import { notifyPortalIdentityRefresh } from '@/features/auth/hooks/usePortalSession';
 import { BaseDialog } from '@/features/common/components/BaseDialog';
 import {
   updateSystemUserRoles,
   type SystemUserDto,
 } from '@/features/system-settings/api/system-settings.api';
+import {
+  resolveStatusOptionsForRoles,
+  syncStatusForRoleSelection,
+  validateAdultStudentDob,
+} from '@/features/system-settings/utils/role-status-form.util';
 import { extractErrorMessage } from '@/lib/api-client';
 import { ROLE_LABELS, type Role, type UserStatus } from '@/types/user';
 
@@ -27,6 +33,11 @@ export function EditUserRolesModal({
   onAuthError,
 }: EditUserRolesModalProps) {
   const isSelf = editingUser.id === currentUserId;
+  const hasEnrollmentHistory =
+    editingUser.hasEnrollmentHistory ??
+    (editingUser.status === 'ACTIVE' &&
+      editingUser.roles.length === 1 &&
+      editingUser.roles[0] === 'STUDENT');
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [editRoles, setEditRoles] = useState<Role[]>([...editingUser.roles]);
   const [editStatus, setEditStatus] = useState<UserStatus>(editingUser.status);
@@ -34,12 +45,23 @@ export function EditUserRolesModal({
   const [savingUser, setSavingUser] = useState<boolean>(false);
 
   const needsStudentDate = editRoles.includes('STUDENT') && !editingUser.hasStudentProfile;
+  const statusOptions = resolveStatusOptionsForRoles(editRoles, hasEnrollmentHistory);
+  const rolesChanged =
+    editRoles.length !== editingUser.roles.length ||
+    editRoles.some((r) => !editingUser.roles.includes(r));
+  const statusChanged = editStatus !== editingUser.status;
+  const willRevokeTargetSessions = !isSelf && (rolesChanged || statusChanged);
 
-  const toggleRoleInList = (list: Role[], role: Role): Role[] => {
-    if (list.includes(role)) {
-      return list.filter((r) => r !== role);
+  const handleToggleRole = (role: Role) => {
+    const nextRoles = editRoles.includes(role)
+      ? editRoles.filter((r) => r !== role)
+      : [...editRoles, role];
+    setEditRoles(nextRoles);
+    if (!isSelf) {
+      setEditStatus((prev) =>
+        syncStatusForRoleSelection(nextRoles, prev, hasEnrollmentHistory),
+      );
     }
-    return [...list, role];
   };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -60,19 +82,17 @@ export function EditUserRolesModal({
       return;
     }
 
-    const rolesChanged =
-      editRoles.length !== editingUser.roles.length ||
-      editRoles.some((r) => !editingUser.roles.includes(r));
-    const statusChanged = editStatus !== editingUser.status;
-
     if (!rolesChanged && !statusChanged) {
       onClose();
       return;
     }
 
-    if (needsStudentDate && !dateOfBirth) {
-      setEditUserError('Vui lòng nhập ngày sinh của học viên');
-      return;
+    if (needsStudentDate) {
+      const dobError = validateAdultStudentDob(dateOfBirth);
+      if (dobError) {
+        setEditUserError(dobError);
+        return;
+      }
     }
 
     setSavingUser(true);
@@ -83,6 +103,9 @@ export function EditUserRolesModal({
         ...(rolesChanged ? { roles: editRoles } : {}),
         ...(statusChanged ? { status: editStatus } : {}),
       });
+      if (isSelf) {
+        notifyPortalIdentityRefresh();
+      }
       onSuccess(editingUser.fullName);
     } catch (error) {
       if (onAuthError(error)) {
@@ -145,9 +168,7 @@ export function EditUserRolesModal({
                       type="checkbox"
                       checked={editRoles.includes(role)}
                       disabled={isSuperadminSelf}
-                      onChange={() =>
-                        setEditRoles((prev) => toggleRoleInList(prev, role))
-                      }
+                      onChange={() => handleToggleRole(role)}
                       className="h-4 w-4 rounded border-[var(--line-2)] accent-[var(--red)] disabled:cursor-not-allowed"
                     />
                     <span>{ROLE_LABELS[role]}</span>
@@ -163,11 +184,20 @@ export function EditUserRolesModal({
           </div>
 
           {needsStudentDate && (
-            <label className="block text-sm font-medium">
-              Ngày sinh học viên
-              <input type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)}
-                className="mt-1 block w-full rounded-lg border border-[var(--line)] px-3 py-2" />
-            </label>
+            <div className="space-y-1">
+              <label className="block text-sm font-medium text-[var(--ink)]">
+                Ngày sinh học viên <span className="text-[var(--red)]">*</span>
+                <input
+                  type="date"
+                  value={dateOfBirth}
+                  onChange={(e) => setDateOfBirth(e.target.value)}
+                  className="mt-1 block w-full rounded-lg border border-[var(--line-2)] px-3 py-2 text-sm"
+                />
+              </label>
+              <p className="text-[11px] text-[var(--ink-2)]">
+                Chỉ gán trực tiếp vai trò Học viên cho người từ 16 tuổi trở lên.
+              </p>
+            </div>
           )}
           <div className="space-y-1.5">
             <label
@@ -183,15 +213,31 @@ export function EditUserRolesModal({
               onChange={(e) => setEditStatus(e.target.value as UserStatus)}
               className="w-full rounded-lg border border-[var(--line-2)] bg-white px-3.5 py-2 text-sm text-[var(--ink)] focus:border-[var(--blue)] focus:outline-none disabled:bg-[var(--surface-2)] disabled:cursor-not-allowed disabled:text-[var(--ink-2)]"
             >
-              <option value="ACTIVE">Đang hoạt động</option>
-              <option value="INACTIVE">Vô hiệu hóa</option>
+              {statusOptions.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
             </select>
-            {isSelf && (
+            {isSelf ? (
               <p className="text-[11px] text-[var(--ink-2)]">
                 Bạn không thể tự vô hiệu hóa tài khoản của chính mình.
               </p>
-            )}
+            ) : editStatus === 'PENDING_CLASS' ? (
+              <p className="text-[11px] text-[var(--ink-2)]">
+                Học viên chưa xếp lớp sẽ ở trạng thái Chờ xếp lớp cho đến khi được xếp lớp ban đầu.
+              </p>
+            ) : null}
           </div>
+
+          {willRevokeTargetSessions ? (
+            <div
+              role="note"
+              className="rounded-xl border border-[var(--amber)]/30 bg-[var(--amber-soft)] px-3.5 py-2.5 text-xs font-medium text-[var(--amber)]"
+            >
+              Lưu thay đổi sẽ đăng xuất tài khoản này khỏi phiên đăng nhập hiện tại và yêu cầu đăng nhập lại.
+            </div>
+          ) : null}
 
           <div className="flex justify-end gap-2 border-t border-[var(--line)] pt-4">
             <button

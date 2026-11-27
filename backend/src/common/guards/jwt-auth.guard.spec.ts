@@ -34,6 +34,9 @@ describe('JwtAuthGuard', () => {
       update: ReturnType<typeof vi.fn>;
       updateMany: ReturnType<typeof vi.fn>;
     };
+    systemAuditLog: {
+      findFirst: ReturnType<typeof vi.fn>;
+    };
   };
   let guard: JwtAuthGuard;
 
@@ -85,6 +88,9 @@ describe('JwtAuthGuard', () => {
         findUnique: vi.fn(),
         update: vi.fn().mockResolvedValue({}),
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+      systemAuditLog: {
+        findFirst: vi.fn().mockResolvedValue(null),
       },
     };
     const tokenService = new TokenService(jwtService, configService);
@@ -342,9 +348,14 @@ describe('JwtAuthGuard', () => {
     const inactiveCtx = createHttpContext({
       cookies: { [AUTH_COOKIE_NAME]: token },
     });
-    await expect(guard.canActivate(inactiveCtx.context)).rejects.toThrow(
-      new ForbiddenException('Tài khoản đã bị khóa, vui lòng liên hệ trung tâm'),
-    );
+    await expect(guard.canActivate(inactiveCtx.context)).rejects.toMatchObject({
+      status: 403,
+      message: 'Tài khoản đã bị khóa, vui lòng liên hệ trung tâm',
+      response: {
+        message: 'Tài khoản đã bị khóa, vui lòng liên hệ trung tâm',
+        code: 'ACCOUNT_INACTIVE',
+      },
+    });
     expect(inactiveCtx.clearCookie).toHaveBeenCalledTimes(1);
 
     // 3. tokenVersion mismatch -> 401
@@ -589,5 +600,84 @@ describe('JwtAuthGuard', () => {
     );
     expect(prismaMock.user.updateMany).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
+  });
+
+  it('attaches ACCOUNT_INACTIVE code on INACTIVE users and ROLE_OR_STATUS_CHANGED only when a role/status audit log post-dates the token', async () => {
+    const token = await jwtService.signAsync({
+      sub: 'u-role',
+      email: 'role@webedu.vn',
+      tokenVersion: 2,
+    });
+
+    // 1. INACTIVE user carries code ACCOUNT_INACTIVE
+    prismaMock.user.findUnique.mockResolvedValueOnce({
+      id: 'u-role',
+      email: 'role@webedu.vn',
+      fullName: 'Role User',
+      phone: '0901234569',
+      roles: [Role.TEACHER],
+      status: UserStatus.INACTIVE,
+      tokenVersion: 2,
+      lastActivityAt: new Date(),
+    });
+    const inactiveCtx = createHttpContext({
+      cookies: { [AUTH_COOKIE_NAME]: token },
+    });
+    await expect(guard.canActivate(inactiveCtx.context)).rejects.toMatchObject({
+      response: expect.objectContaining({
+        code: 'ACCOUNT_INACTIVE',
+      }),
+    });
+
+    // 2. tokenVersion mismatch caused by newer UPDATE_USER_ROLES_STATUS -> ROLE_OR_STATUS_CHANGED
+    prismaMock.user.findUnique.mockResolvedValueOnce({
+      id: 'u-role',
+      email: 'role@webedu.vn',
+      fullName: 'Role User',
+      phone: '0901234569',
+      roles: [Role.ADMIN],
+      status: UserStatus.ACTIVE,
+      tokenVersion: 3,
+      lastActivityAt: new Date(),
+    });
+    prismaMock.systemAuditLog.findFirst.mockResolvedValueOnce({
+      id: 'log-role-1',
+      metadata: { newRevision: 3 },
+    });
+    const roleChangedCtx = createHttpContext({
+      cookies: { [AUTH_COOKIE_NAME]: token },
+    });
+    await expect(guard.canActivate(roleChangedCtx.context)).rejects.toMatchObject({
+      response: expect.objectContaining({
+        code: 'ROLE_OR_STATUS_CHANGED',
+      }),
+    });
+
+    // 3. Stale audit log from earlier login cycle (newTokenVersion <= payload.tokenVersion) must NOT report ROLE_OR_STATUS_CHANGED
+    prismaMock.user.findUnique.mockResolvedValueOnce({
+      id: 'u-role',
+      email: 'role@webedu.vn',
+      fullName: 'Role User',
+      phone: '0901234569',
+      roles: [Role.ADMIN],
+      status: UserStatus.ACTIVE,
+      tokenVersion: 3,
+      lastActivityAt: new Date(),
+    });
+    prismaMock.systemAuditLog.findFirst.mockResolvedValueOnce({
+      id: 'log-old-1',
+      metadata: { newRevision: 2 },
+    });
+    const logoutCtx = createHttpContext({
+      cookies: { [AUTH_COOKIE_NAME]: token },
+    });
+    try {
+      await guard.canActivate(logoutCtx.context);
+      expect.unreachable('Should have thrown UnauthorizedException');
+    } catch (err) {
+      expect(err).toBeInstanceOf(UnauthorizedException);
+      const resp = (err as UnauthorizedException).getResponse();
+      expect(typeof resp === 'object' && resp !== null && 'code' in resp ? (resp as { code?: string }).code : undefined).toBeUndefined();
+    }
   });
 });

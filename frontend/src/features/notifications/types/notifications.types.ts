@@ -12,7 +12,8 @@ export type NotificationType =
   | 'SUBMISSION_REOPENED'
   | 'SUBMISSION_PENDING_GRADING'
   | 'GRADE_PUBLISHED'
-  | 'GRADE_UPDATED';
+  | 'GRADE_UPDATED'
+  | 'USER_ROLES_UPDATED';
 
 export type NotificationFilterStatus = 'all' | 'unread';
 

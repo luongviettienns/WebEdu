@@ -99,6 +99,10 @@ export type BuildNotificationContentInput =
       assessmentTitle: string;
       totalScore: number;
       maxScore: number;
+    }
+  | {
+      type: typeof NotificationType.USER_ROLES_UPDATED;
+      roleLabels: string[];
     };
 
 export function truncateCopy(text: string, maxLength: number): string {
@@ -241,6 +245,14 @@ export function buildNotificationContent(
         title: 'Điểm bài làm đã được cập nhật',
         body: truncateCopy(
           `Điểm “${input.assessmentTitle}” đã được cập nhật: ${formatScoreValue(input.totalScore)}/${formatScoreValue(input.maxScore)}.`,
+          500,
+        ),
+      };
+    case NotificationType.USER_ROLES_UPDATED:
+      return {
+        title: 'Phân quyền tài khoản đã thay đổi',
+        body: truncateCopy(
+          `Vai trò hiện tại của bạn: ${input.roleLabels.join(', ')}.`,
           500,
         ),
       };

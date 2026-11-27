@@ -21,6 +21,7 @@ export interface SystemUserDto {
   createdAt?: string;
   revision: number;
   hasStudentProfile: boolean;
+  hasEnrollmentHistory?: boolean;
 }
 
 export interface CreateSystemUserPayload {

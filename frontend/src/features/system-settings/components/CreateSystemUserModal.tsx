@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { PasswordInput } from '@/components/ui/PasswordInput';
 import { BaseDialog } from '@/features/common/components/BaseDialog';
 import { createSystemUser } from '@/features/system-settings/api/system-settings.api';
+import { validateAdultStudentDob } from '@/features/system-settings/utils/role-status-form.util';
 import { extractErrorMessage } from '@/lib/api-client';
 import { ROLE_LABELS, type Role } from '@/types/user';
 
@@ -67,9 +68,12 @@ export function CreateSystemUserModal({
       return;
     }
 
-    if (newRoles.includes('STUDENT') && !dateOfBirth) {
-      setCreateError('Vui lòng nhập ngày sinh của học viên');
-      return;
+    if (newRoles.includes('STUDENT')) {
+      const dobError = validateAdultStudentDob(dateOfBirth);
+      if (dobError) {
+        setCreateError(dobError);
+        return;
+      }
     }
     setCreating(true);
     try {

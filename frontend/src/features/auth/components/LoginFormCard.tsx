@@ -25,7 +25,10 @@ function LoginStatusBanners() {
   const searchParams = useSearchParams();
   const registeredSuccess = searchParams.get('registered') === '1';
   const resetSuccess = searchParams.get('reset') === '1';
-  const idleTimeout = searchParams.get('reason') === 'idle_timeout';
+  const reason = searchParams.get('reason');
+  const idleTimeout = reason === 'idle_timeout';
+  const roleChanged = reason === 'role_changed';
+  const accountLocked = reason === 'account_locked';
 
   return (
     <>
@@ -55,6 +58,26 @@ function LoginStatusBanners() {
         >
           Phiên đăng nhập đã tự động kết thúc sau 60 phút không có hoạt động.
           Vui lòng đăng nhập lại.
+        </div>
+      )}
+
+      {roleChanged && (
+        <div
+          role="alert"
+          className="mb-6 rounded-xl border border-[var(--amber)]/30 bg-[var(--amber-soft)] p-3.5 text-sm font-medium text-[var(--amber)]"
+        >
+          Phân quyền hoặc trạng thái tài khoản của bạn vừa được cập nhật. Vui
+          lòng đăng nhập lại để áp dụng thay đổi.
+        </div>
+      )}
+
+      {accountLocked && (
+        <div
+          role="alert"
+          className="mb-6 rounded-xl border border-[var(--red)]/30 bg-[var(--red-soft)] p-3.5 text-sm font-medium text-[var(--red-ink)]"
+        >
+          Tài khoản của bạn đã bị vô hiệu hóa. Vui lòng liên hệ trung tâm để
+          được hỗ trợ.
         </div>
       )}
     </>

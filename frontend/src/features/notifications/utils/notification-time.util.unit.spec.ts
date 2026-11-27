@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import {
   formatRelativeNotificationTime,
   formatUnreadBadgeLabel,
+  getNotificationCategoryMeta,
   resolveSafeNotificationHref,
 } from './notification-time.util';
 
@@ -28,4 +29,11 @@ test('resolveSafeNotificationHref rejects open redirects and preserves safe inte
   expect(resolveSafeNotificationHref('https://evil.example/phish')).toBe('/');
   expect(resolveSafeNotificationHref('//evil.example/phish')).toBe('/');
   expect(resolveSafeNotificationHref('/\\evil')).toBe('/');
+});
+
+test('getNotificationCategoryMeta maps USER_ROLES_UPDATED to Tài khoản category', () => {
+  expect(getNotificationCategoryMeta('USER_ROLES_UPDATED')).toEqual({
+    label: 'Tài khoản',
+    pillClassName: 'bg-[var(--blue-soft)] text-[var(--blue)]',
+  });
 });

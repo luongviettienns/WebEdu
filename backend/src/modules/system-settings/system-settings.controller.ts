@@ -32,6 +32,7 @@ import {
 import { Public, Roles } from '../../common/decorators/roles.decorator.js';
 import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import type { AuthenticatedUser } from '../../common/auth/auth.types.js';
+import { TokenService } from '../../common/auth/token.service.js';
 
 @ApiTags('System Settings')
 @Controller('system-settings')
@@ -41,6 +42,7 @@ export class SystemSettingsController {
     private readonly userRoleStatusService: UserRoleStatusService,
     private readonly systemConfigService: SystemConfigService,
     private readonly aiGradingConfigService: AiGradingConfigService,
+    private readonly tokenService: TokenService,
   ) {}
 
   @Get('users')
@@ -70,8 +72,22 @@ export class SystemSettingsController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
     @Body() dto: UpdateUserRolesStatusDto,
+    @Res({ passthrough: true }) res: Response,
   ) {
-    return this.userRoleStatusService.updateUserRolesAndStatus(user, id, dto);
+    const result =
+      await this.userRoleStatusService.updateUserRolesAndStatusWithSession(
+        user,
+        id,
+        dto,
+      );
+    if (result.rotatedSession) {
+      this.tokenService.setAuthCookie(
+        res,
+        result.rotatedSession.accessToken,
+        result.rotatedSession.expiresIn,
+      );
+    }
+    return result.user;
   }
 
   @Public()

@@ -207,4 +207,43 @@ describe('Phase 3 RBAC audit against disposable PostgreSQL', () => {
       list.body.items[0]?.assignedClass ?? null,
     ]).toEqual([null, null, null]);
   });
+
+  it('returns ROLE_OR_STATUS_CHANGED on revoked tokens, dispatches USER_ROLES_UPDATED notification, and rotates cookie on self secondary-role update', async () => {
+    const s1CookieRes = await api().post('/api/v1/auth/login')
+      .send({ email: 's1@audit.test', password }).expect(200);
+    const s1Cookie = extractAuthCookie(s1CookieRes).cookiePair;
+    const oldTeacherAuth = await login('teacher');
+
+    // 1. Grant ADMIN to teacher -> old teacher token gets 401 with code ROLE_OR_STATUS_CHANGED
+    await patchRoles('Bearer ' + extractAuthCookie(s1CookieRes).jwtToken, 'teacher', {
+      roles: [Role.TEACHER, Role.ADMIN],
+    }).expect(200);
+
+    const kickedRes = await api().get('/api/v1/auth/me')
+      .set('Authorization', oldTeacherAuth).expect(401);
+    expect(kickedRes.body.code).toBe('ROLE_OR_STATUS_CHANGED');
+
+    // After re-login, teacher sees USER_ROLES_UPDATED notification pointing to /profile
+    const freshTeacherAuth = await login('teacher');
+    const notifsRes = await api().get('/api/v1/notifications')
+      .set('Authorization', freshTeacherAuth).expect(200);
+    expect(notifsRes.body.items[0]).toMatchObject({
+      type: 'USER_ROLES_UPDATED',
+      linkPath: '/profile',
+    });
+
+    // 2. Superadmin adds ADMIN to self -> response rotates auth cookie while revoking old token
+    const selfRes = await api().patch('/api/v1/system-settings/users/s1/roles')
+      .set('Cookie', s1Cookie)
+      .set('X-Requested-With', 'XMLHttpRequest')
+      .send({ expectedRevision: 0, roles: [Role.SUPERADMIN, Role.ADMIN] })
+      .expect(200);
+    const rotatedCookie = extractAuthCookie(selfRes).cookiePair;
+    expect(rotatedCookie).not.toBe(s1Cookie);
+
+    const meNew = await api().get('/api/v1/auth/me').set('Cookie', rotatedCookie).expect(200);
+    expect(meNew.body.roles).toEqual(expect.arrayContaining([Role.SUPERADMIN, Role.ADMIN]));
+
+    await api().get('/api/v1/auth/me').set('Cookie', s1Cookie).expect(401);
+  });
 });

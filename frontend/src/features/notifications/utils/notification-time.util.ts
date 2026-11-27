@@ -85,6 +85,11 @@ export function getNotificationCategoryMeta(
         label: 'Bài tập',
         pillClassName: 'bg-[var(--red-soft)] text-[var(--red-ink)]',
       };
+    case 'USER_ROLES_UPDATED':
+      return {
+        label: 'Tài khoản',
+        pillClassName: 'bg-[var(--blue-soft)] text-[var(--blue)]',
+      };
     default:
       return {
         label: 'Học vụ',

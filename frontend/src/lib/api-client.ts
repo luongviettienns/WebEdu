@@ -6,6 +6,7 @@ export interface ProblemDetails {
   title: string;
   status: number;
   detail: string;
+  code?: string;
   instance: string;
   timestamp?: string;
   invalidParams?: string[];

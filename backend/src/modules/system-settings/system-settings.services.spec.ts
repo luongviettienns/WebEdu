@@ -5,7 +5,11 @@ import {
   ForbiddenException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { Role, UserStatus } from '@prisma/client';
+import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
+import { NotificationType, Role, UserStatus } from '@prisma/client';
+import { TokenService } from '../../common/auth/token.service.js';
+import { NotificationDispatchService } from '../notifications/services/notification-dispatch.service.js';
 import { SystemConfigService } from './services/system-config.service.js';
 import { SystemUsersService } from './services/system-users.service.js';
 import { UserRoleStatusService } from './services/user-role-status.service.js';
@@ -35,6 +39,8 @@ describe('SystemSettings Services (Slice 2.4 - FUNC-013, SEC-07, SEC-09, SEC-10)
     tokenVersion: number;
     createdAt: Date;
     updatedAt: Date;
+    studentProfile?: { userId: string; currentClassId?: string | null } | null;
+    enrollments?: Array<{ id: string }>;
   }
 
   let usersStore: Map<string, MockSysUser>;
@@ -703,5 +709,116 @@ describe('SystemSettings Services (Slice 2.4 - FUNC-013, SEC-07, SEC-09, SEC-10)
     const withEtag = await service.getSystemConfigWithEtag(60_000);
     expect(withEtag.etag).toMatch(/^"[A-Za-z0-9_-]+"$/);
     expect(withEtag.config.centerName).toBe('TD Hán Ngữ Cache Test');
+  });
+
+  it('rotates session cookie payload on self secondary-role update, logs newTokenVersion, exposes hasEnrollmentHistory, and dispatches USER_ROLES_UPDATED notification only for non-self non-pure-superadmin active role changes', async () => {
+    const notificationsCreated: Array<Record<string, unknown>> = [];
+    const enrichedPrisma: Record<string, unknown> = {
+      ...mockPrisma,
+      notification: {
+        createMany: vi.fn(async ({ data }: { data: Array<Record<string, unknown>> }) => {
+          notificationsCreated.push(...data);
+          return { count: data.length };
+        }),
+      },
+      enrollment: {
+        count: vi.fn(async ({ where }: { where: { studentId: string } }) =>
+          where.studentId === 'enrolled-user' ? 1 : 0,
+        ),
+      },
+    };
+    enrichedPrisma.$transaction = vi.fn(
+      async (cb: (tx: Record<string, unknown>) => Promise<unknown>) => cb(enrichedPrisma),
+    );
+    const jwtService = new JwtService({ secret: 'test-jwt-secret' });
+    const configService = {
+      get: vi.fn((key: string) => (key === 'JWT_SECRET' ? 'test-jwt-secret' : undefined)),
+    } as unknown as ConfigService;
+    const tokenService = new TokenService(jwtService, configService);
+    const notificationDispatch = new NotificationDispatchService();
+    const roleStatusWithDeps = new UserRoleStatusService(
+      enrichedPrisma as unknown as PrismaService,
+      tokenService,
+      notificationDispatch,
+    );
+
+    usersStore.set('enrolled-user', {
+      id: 'enrolled-user',
+      email: 'enrolled@webedu.vn',
+      phone: '0911222333',
+      fullName: 'Học Viên Đã Xếp Lớp',
+      roles: [Role.STUDENT],
+      status: UserStatus.ACTIVE,
+      tokenVersion: 0,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      studentProfile: { userId: 'enrolled-user', currentClassId: 'cls-1' },
+      enrollments: [{ id: 'enr-1' }],
+    });
+    usersStore.set('staff-user', {
+      id: 'staff-user',
+      email: 'staff@webedu.vn',
+      phone: '0911222444',
+      fullName: 'Nhân Sự Đa Vai Trò',
+      roles: [Role.ADMIN],
+      status: UserStatus.ACTIVE,
+      tokenVersion: 2,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const listed = await service.listSystemUsers({ page: 1, limit: 20 });
+    const enrolledDto = listed.items.find((u) => u.id === 'enrolled-user');
+    const staffDto = listed.items.find((u) => u.id === 'staff-user');
+    expect(enrolledDto?.hasEnrollmentHistory).toBe(true);
+    expect(staffDto?.hasEnrollmentHistory).toBe(false);
+
+    // 1. Self secondary-role update rotates JWT with rememberMe and skips self notification
+    const selfResult = await roleStatusWithDeps.updateUserRolesAndStatusWithSession(
+      { ...superadminA, rememberMe: true },
+      'sa-1',
+      { roles: [Role.SUPERADMIN, Role.ADMIN] },
+    );
+    expect(selfResult.rotatedSession).toBeDefined();
+    expect(selfResult.rotatedSession?.expiresIn).toBe(7 * 24 * 60 * 60);
+    const decodedSelf = await jwtService.verifyAsync<{ tokenVersion: number; rememberMe?: boolean }>(
+      selfResult.rotatedSession!.accessToken,
+      { secret: 'test-jwt-secret' },
+    );
+    expect(decodedSelf.tokenVersion).toBe(1);
+    expect(decodedSelf.rememberMe).toBe(true);
+    expect(notificationsCreated).toHaveLength(0);
+
+    // 2. Updating another user's roles dispatches USER_ROLES_UPDATED and records newTokenVersion in audit metadata
+    const staffResult = await roleStatusWithDeps.updateUserRolesAndStatusWithSession(
+      { ...superadminA, tokenVersion: 1 },
+      'staff-user',
+      { roles: [Role.ADMIN, Role.TEACHER] },
+    );
+    expect(staffResult.rotatedSession).toBeUndefined();
+    expect(staffResult.user.revision).toBe(3);
+    expect(notificationsCreated).toHaveLength(1);
+    expect(notificationsCreated[0]).toMatchObject({
+      recipientId: 'staff-user',
+      type: NotificationType.USER_ROLES_UPDATED,
+      linkPath: '/profile',
+    });
+    expect(String(notificationsCreated[0]?.body)).toContain('Admin, Giáo viên');
+    const latestAudit = auditLogsStore[0] as { action: string; metadata?: Record<string, unknown> };
+    expect(latestAudit.action).toBe('UPDATE_USER_ROLES_STATUS');
+    expect(latestAudit.metadata?.newRevision).toBe(3);
+
+    // 3. Status-only change or pure SUPERADMIN role change does NOT dispatch notification
+    await roleStatusWithDeps.updateUserRolesAndStatusWithSession(
+      { ...superadminA, tokenVersion: 1 },
+      'staff-user',
+      { status: UserStatus.INACTIVE },
+    );
+    await roleStatusWithDeps.updateUserRolesAndStatusWithSession(
+      { ...superadminA, tokenVersion: 1 },
+      'sa-2',
+      { roles: [Role.SUPERADMIN] },
+    );
+    expect(notificationsCreated).toHaveLength(1);
   });
 });

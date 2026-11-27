@@ -10,20 +10,20 @@ import {
   getCurrentUser,
 } from '@/features/auth/api/auth.api';
 import { userHasAnyRole } from '@/features/auth/roles';
+import { resolveSessionAuthErrorAction } from '@/features/auth/utils/session-error.util';
 import {
   getMyProfile,
   UserProfileDto,
 } from '@/features/profile/api/profile.api';
 import {
   extractErrorMessage,
-  isForbiddenError,
-  isUnauthorizedError,
   purgeLegacyWebStorageTokens,
   type RequestOptions,
 } from '@/lib/api-client';
 import type { Role } from '@/types/user';
 
 export const PORTAL_PROFILE_UPDATED_EVENT = 'webedu:portal-profile-updated';
+export const PORTAL_IDENTITY_REFRESH_EVENT = 'webedu:portal-identity-refresh';
 const FOCUS_RECHECK_MIN_INTERVAL_MS = 15_000;
 
 export type PortalProfilePatch = Partial<Pick<AuthUserDto, 'fullName' | 'email' | 'phone'>>;
@@ -31,6 +31,12 @@ export type PortalProfilePatch = Partial<Pick<AuthUserDto, 'fullName' | 'email' 
 export function notifyPortalProfileUpdated(patch: PortalProfilePatch): void {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent<PortalProfilePatch>(PORTAL_PROFILE_UPDATED_EVENT, { detail: patch }));
+  }
+}
+
+export function notifyPortalIdentityRefresh(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(PORTAL_IDENTITY_REFRESH_EVENT));
   }
 }
 
@@ -56,16 +62,17 @@ function usePortalSessionBase<TUser extends AuthUserDto>(
 
   const handleApiAuthError = useCallback(
     (error: unknown): boolean => {
-      if (isUnauthorizedError(error)) {
+      const action = resolveSessionAuthErrorAction(error);
+      if (action.kind === 'unauthorized') {
         clearCurrentUserCache();
         purgeLegacyWebStorageTokens();
         setStatus('unauthorized');
         if (!getActiveLogoutRedirect()) {
-          router.replace('/login');
+          router.replace(action.loginRedirect);
         }
         return true;
       }
-      if (isForbiddenError(error)) {
+      if (action.kind === 'forbidden') {
         setStatus('forbidden');
         return true;
       }
@@ -163,15 +170,22 @@ function usePortalSessionBase<TUser extends AuthUserDto>(
       setUser((prev) => (prev ? { ...prev, ...patch } : prev));
     };
 
+    const handleIdentityRefresh = () => {
+      lastRecheckAt = 0;
+      void recheckSession();
+    };
+
     window.addEventListener('focus', recheckSession);
     document.addEventListener('visibilitychange', recheckSession);
     window.addEventListener(PORTAL_PROFILE_UPDATED_EVENT, handleProfileUpdated);
+    window.addEventListener(PORTAL_IDENTITY_REFRESH_EVENT, handleIdentityRefresh);
 
     return () => {
       controller.abort();
       window.removeEventListener('focus', recheckSession);
       document.removeEventListener('visibilitychange', recheckSession);
       window.removeEventListener(PORTAL_PROFILE_UPDATED_EVENT, handleProfileUpdated);
+      window.removeEventListener(PORTAL_IDENTITY_REFRESH_EVENT, handleIdentityRefresh);
     };
   }, [fetchSessionUser, allowedRoles, handleApiAuthError, enabled]);
 
@@ -200,7 +214,8 @@ export function usePortalSession(allowedRoles?: readonly Role[]): PortalSessionS
   const { user, handleApiAuthError: handleSessionError } = session ?? {};
   const handleApiAuthError = useCallback((error: unknown) => {
     if (!handleSessionError) return false;
-    if (isForbiddenError(error)) {
+    const action = resolveSessionAuthErrorAction(error);
+    if (action.kind === 'forbidden') {
       setDeniedUser(user ?? null);
       return true;
     }

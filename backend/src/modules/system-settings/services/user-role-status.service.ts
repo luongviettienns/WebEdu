@@ -3,8 +3,9 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
-import { EnrollmentStatus, Prisma, Role, UserStatus } from '@prisma/client';
+import { EnrollmentStatus, NotificationType, Prisma, Role, UserStatus } from '@prisma/client';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
 import { writeAuditLog } from '../../../common/audit/audit-log.util.js';
 import {
@@ -13,12 +14,15 @@ import {
   assertSuperadminNotSelfDeactivating,
   lockUserAndActiveSuperadmins,
 } from '../../../common/auth/superadmin-protection.policy.js';
+import { TokenService } from '../../../common/auth/token.service.js';
 import type { AuthenticatedUser } from '../../../common/auth/auth.types.js';
 import { loadEnrollmentFacts } from '../../../common/policies/enrollment-invariants.policy.js';
 import {
   assertNoActiveClassesLed,
   countEffectiveActiveClasses,
 } from '../../../common/policies/teacher-invariants.policy.js';
+import { NotificationDispatchService } from '../../notifications/services/notification-dispatch.service.js';
+import { buildNotificationContent } from '../../notifications/utils/notification-message.util.js';
 import { requireStudentRoleDate } from './student-role-date.util.js';
 import type { UpdateUserRolesStatusDto } from '../dto/system-settings.dto.js';
 import {
@@ -28,22 +32,51 @@ import {
 
 const LAST_SUPERADMIN_MESSAGE =
   'Không thể tự vô hiệu hóa chính mình hoặc gỡ vai trò Superadmin cuối cùng';
+const ROLE_ORDER: readonly Role[] = [Role.SUPERADMIN, Role.ADMIN, Role.TEACHER, Role.STUDENT];
+const ROLE_LABELS_VI: Record<Role, string> = {
+  [Role.SUPERADMIN]: 'Superadmin',
+  [Role.ADMIN]: 'Admin',
+  [Role.TEACHER]: 'Giáo viên',
+  [Role.STUDENT]: 'Học viên',
+};
+
+export interface UpdateUserRolesSessionResult {
+  user: SystemUserItemDto;
+  rotatedSession?: { accessToken: string; expiresIn: number };
+}
 
 /**
  * Role/status mutation for any account. Enforces maintaining at least one
  * ACTIVE Superadmin, preventing activation bypass of class placement, and
  * preventing stripping a teacher who still leads classes. Every change
- * revokes sessions via a tokenVersion bump.
+ * revokes sessions via a tokenVersion bump (rotating cookie on self-update).
  */
 @Injectable()
 export class UserRoleStatusService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly tokenService?: TokenService,
+    @Optional() private readonly notificationDispatch?: NotificationDispatchService,
+  ) {}
 
   async updateUserRolesAndStatus(
     actor: AuthenticatedUser,
     targetUserId: string,
     dto: UpdateUserRolesStatusDto,
   ): Promise<SystemUserItemDto> {
+    const result = await this.updateUserRolesAndStatusWithSession(
+      actor,
+      targetUserId,
+      dto,
+    );
+    return result.user;
+  }
+
+  async updateUserRolesAndStatusWithSession(
+    actor: AuthenticatedUser,
+    targetUserId: string,
+    dto: UpdateUserRolesStatusDto,
+  ): Promise<UpdateUserRolesSessionResult> {
     if (
       targetUserId === actor.id &&
       ((dto.status !== undefined && dto.status !== UserStatus.ACTIVE) ||
@@ -56,9 +89,22 @@ export class UserRoleStatusService {
       throw new BadRequestException('Tài khoản phải có ít nhất một vai trò');
     }
 
-    return this.prisma.$transaction((tx) =>
+    const { userDto, updatedTokenAccount } = await this.prisma.$transaction((tx) =>
       this.executeRoleStatusUpdateTx(tx, actor, targetUserId, dto),
     );
+
+    const rotatedSession =
+      targetUserId === actor.id && this.tokenService
+        ? await this.tokenService.signAccessToken(
+            updatedTokenAccount,
+            actor.rememberMe === true,
+          )
+        : undefined;
+
+    return {
+      user: userDto,
+      ...(rotatedSession ? { rotatedSession } : {}),
+    };
   }
 
   private async executeRoleStatusUpdateTx(
@@ -66,7 +112,10 @@ export class UserRoleStatusService {
     actor: AuthenticatedUser,
     targetUserId: string,
     dto: UpdateUserRolesStatusDto,
-  ): Promise<SystemUserItemDto> {
+  ): Promise<{
+    userDto: SystemUserItemDto;
+    updatedTokenAccount: { id: string; email: string; tokenVersion: number };
+  }> {
     const lockedSuperadmins = await lockUserAndActiveSuperadmins(tx, targetUserId);
     await assertFreshActiveSuperadminActorInTx(
       tx,
@@ -138,13 +187,17 @@ export class UserRoleStatusService {
       );
     }
 
+    const enrollmentFacts =
+      nextRoles.includes(Role.STUDENT) || Boolean(targetUser.studentProfile)
+        ? await loadEnrollmentFacts(tx, targetUserId, targetUser.studentProfile)
+        : { hasActiveEnrollment: false, hasActiveOrCompletedEnrollment: false, hasEverBeenEnrolled: false };
+
     // Forbid bypassing initial enrollment or reactivating a dropped
     // pure student without an active/completed enrollment
     const willBePureStudent =
       nextRoles.length === 1 && nextRoles[0] === Role.STUDENT;
     if (willBePureStudent) {
-      const { hasActiveOrCompletedEnrollment } =
-        await loadEnrollmentFacts(tx, targetUserId, targetUser.studentProfile);
+      const { hasActiveOrCompletedEnrollment } = enrollmentFacts;
 
       if (!hasActiveOrCompletedEnrollment && nextStatus === UserStatus.ACTIVE) {
         throw new BadRequestException(
@@ -181,6 +234,12 @@ export class UserRoleStatusService {
       assertAnotherActiveSuperadminRemains(targetUserId, lockedSuperadmins);
     }
 
+    const previousRoles = [...targetUser.roles];
+    const previousStatus = targetUser.status;
+    const rolesChanged =
+      previousRoles.length !== nextRoles.length ||
+      previousRoles.some((r) => !nextRoles.includes(r));
+
     const dateOfBirth = nextRoles.includes(Role.STUDENT) && !targetUser.studentProfile
       ? requireStudentRoleDate(dto.dateOfBirth)
       : null;
@@ -210,13 +269,50 @@ export class UserRoleStatusService {
       targetType: 'User',
       targetId: targetUserId,
       metadata: {
-        previousRoles: targetUser.roles,
+        previousRoles,
         newRoles: nextRoles,
-        previousStatus: targetUser.status,
+        previousStatus,
         newStatus: nextStatus,
+        newRevision: updated.tokenVersion,
       },
     });
 
-    return toSystemUserDto(updated, Boolean(targetUser.studentProfile || dateOfBirth));
+    if (
+      rolesChanged &&
+      targetUserId !== actor.id &&
+      nextStatus !== UserStatus.INACTIVE &&
+      nextRoles.some((r) => r !== Role.SUPERADMIN) &&
+      this.notificationDispatch
+    ) {
+      const roleLabels = ROLE_ORDER.filter((r) => nextRoles.includes(r)).map(
+        (r) => ROLE_LABELS_VI[r],
+      );
+      const copy = buildNotificationContent({
+        type: NotificationType.USER_ROLES_UPDATED,
+        roleLabels,
+      });
+      await this.notificationDispatch.dispatchManyTx(tx, [
+        {
+          recipientId: targetUserId,
+          type: NotificationType.USER_ROLES_UPDATED,
+          ...copy,
+          linkPath: '/profile',
+          dedupKey: `role_update:${targetUserId}:${updated.tokenVersion}`,
+        },
+      ]);
+    }
+
+    return {
+      userDto: toSystemUserDto(
+        updated,
+        Boolean(targetUser.studentProfile || dateOfBirth),
+        enrollmentFacts.hasActiveOrCompletedEnrollment,
+      ),
+      updatedTokenAccount: {
+        id: updated.id,
+        email: updated.email,
+        tokenVersion: updated.tokenVersion,
+      },
+    };
   }
 }
