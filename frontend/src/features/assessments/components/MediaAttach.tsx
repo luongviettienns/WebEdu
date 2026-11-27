@@ -171,7 +171,7 @@ export function MediaAttach({
             setDragging(false);
             void processFile(e.dataTransfer.files[0]);
           }}
-          className={`flex w-full max-w-full flex-col items-center justify-center gap-1 rounded-lg border border-dashed px-3 py-2.5 text-center transition-colors ${
+          className={`relative flex w-full max-w-full flex-col items-center justify-center gap-1 rounded-lg border border-dashed px-3 py-2.5 text-center transition-colors focus-within:ring-2 focus-within:ring-inset focus-within:ring-[var(--blue)] ${
             uploading
               ? 'cursor-wait border-[var(--line-2)] bg-[var(--surface-2)] opacity-70'
               : dragging

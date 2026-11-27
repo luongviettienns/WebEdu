@@ -48,9 +48,9 @@ export function AdminOverviewClassesSection({
 
   return (
     <div className="min-w-0 space-y-4 xl:col-span-8">
-      <div className="flex flex-wrap items-end justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 shadow-xs">
-        <div className="flex flex-1 flex-wrap items-end gap-3">
-          <div className="flex min-w-[170px] flex-col gap-1">
+      <div className="space-y-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 shadow-xs">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="flex min-w-0 flex-col gap-1">
             <label htmlFor="overview-filter-course" className="text-xs font-semibold text-[var(--ink-2)]">
               Khóa HSK
             </label>
@@ -69,7 +69,7 @@ export function AdminOverviewClassesSection({
             </select>
           </div>
 
-          <div className="flex min-w-[170px] flex-col gap-1">
+          <div className="flex min-w-0 flex-col gap-1">
             <label htmlFor="overview-filter-teacher" className="text-xs font-semibold text-[var(--ink-2)]">
               Giáo viên
             </label>
@@ -88,7 +88,7 @@ export function AdminOverviewClassesSection({
             </select>
           </div>
 
-          <div className="flex min-w-[150px] flex-col gap-1">
+          <div className="flex min-w-0 flex-col gap-1">
             <label htmlFor="overview-filter-status" className="text-xs font-semibold text-[var(--ink-2)]">
               Trạng thái
             </label>
@@ -106,29 +106,29 @@ export function AdminOverviewClassesSection({
             </select>
           </div>
 
-          <label className="inline-flex cursor-pointer items-center gap-2 pb-2 text-xs font-medium text-[var(--ink)]">
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-x-3 text-xs">
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 font-medium text-[var(--ink)]">
             <input
               id="overview-filter-include-ended"
               type="checkbox"
               checked={includeEnded}
               onChange={(e) => onIncludeEndedChange(e.target.checked)}
-              className="h-4 w-4 rounded border-[var(--line-2)] text-[var(--red)] focus:ring-[var(--red)]"
+              className="size-4 shrink-0 cursor-pointer accent-[var(--red)]"
             />
             <span>Hiện lớp đã kết thúc</span>
           </label>
-        </div>
-
-        <div className="flex items-center gap-3 pb-1 text-xs">
-          <span className="num font-medium text-[var(--ink-3)]">{classes.length} lớp</span>
-          {hasFilters ? (
+          <div className="ml-auto flex items-center gap-3">
+            <span className="num font-medium text-[var(--ink-3)]">{classes.length} lớp</span>
             <button
               type="button"
               onClick={onClearFilters}
-              className="font-semibold text-[var(--blue)] hover:underline"
+              className={`min-h-11 font-semibold text-[var(--blue)] hover:underline ${hasFilters ? '' : 'invisible'}`}
             >
               Xóa lọc
             </button>
-          ) : null}
+          </div>
         </div>
       </div>
 

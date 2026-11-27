@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type Route } from '@playwright/test';
+import type { AuditLogItemDto } from '../src/features/system-settings/api/system-settings.api';
 
 interface MockUser {
   id: string;
@@ -411,14 +412,15 @@ test.describe('Wave 3 Task 7 — Profile <16/OTP, SystemSettings Filters & Atten
         const pageNum = Number(url.searchParams.get('page') || '1');
         auditQueries.push({ action, page: String(pageNum) });
 
-        const baseLogs = [
+        const baseLogs: AuditLogItemDto[] = [
           {
             id: 'log-1',
             actorName: 'Tổng Quản Trị',
             actingRole: 'SUPERADMIN',
             action: 'UPDATE_SYSTEM_CONFIG',
             targetType: 'SystemSetting',
-            targetId: 'center_name',
+            targetId: 'CENTER_NAME',
+            targetLabel: 'Thông tin trung tâm',
             createdAt: '2026-11-13T10:00:00.000Z',
           },
           {
@@ -428,7 +430,28 @@ test.describe('Wave 3 Task 7 — Profile <16/OTP, SystemSettings Filters & Atten
             action: 'UPDATE_MY_PROFILE',
             targetType: 'User',
             targetId: 'teacher-1',
+            targetLabel: 'Trương Mỹ Lan',
             createdAt: '2026-11-13T10:05:00.000Z',
+          },
+          {
+            id: 'log-4',
+            actorName: 'Tổng Quản Trị',
+            actingRole: 'SUPERADMIN',
+            action: 'CLASS_CREATED',
+            targetType: 'Class',
+            targetId: 'fake-class-id',
+            targetLabel: 'HSK1-K26-01',
+            createdAt: '2026-11-13T10:02:00.000Z',
+          },
+          {
+            id: 'log-5',
+            actorName: 'Tổng Quản Trị',
+            actingRole: 'SUPERADMIN',
+            action: 'COURSE_CREATED',
+            targetType: 'Course',
+            targetId: 'fake-course-id',
+            targetLabel: 'Tiếng Trung sơ cấp (HSK1)',
+            createdAt: '2026-11-13T10:01:00.000Z',
           },
         ];
         if (auditFetchCount >= 3) {
@@ -439,6 +462,7 @@ test.describe('Wave 3 Task 7 — Profile <16/OTP, SystemSettings Filters & Atten
             action: 'UPDATE_MY_PROFILE',
             targetType: 'User',
             targetId: 'stu-new-99',
+            targetLabel: null,
             createdAt: '2026-11-13T10:15:00.000Z',
           });
         }
@@ -500,12 +524,17 @@ test.describe('Wave 3 Task 7 — Profile <16/OTP, SystemSettings Filters & Atten
     // Regression guard for phase2-browser-qa.spec.ts:425 (<option> labels must not contain raw enum codes)
     await expect(page.getByText('UPDATE_SYSTEM_CONFIG').first()).toBeVisible();
     await expect(auditBody.getByText('UPDATE_SYSTEM_CONFIG')).toBeVisible();
+    await expect(auditBody.getByRole('cell', { name: 'Trương Mỹ Lan Tài khoản' })).toBeVisible();
+    await expect(auditBody.getByRole('cell', { name: 'HSK1-K26-01 Lớp học' })).toBeVisible();
+    await expect(auditBody.getByRole('cell', { name: 'Tiếng Trung sơ cấp (HSK1) Khóa học' })).toBeVisible();
+    await expect(auditBody.getByText('#teacher-')).toHaveCount(0);
     await auditSection.getByLabel('Lọc theo hành động').selectOption('UPDATE_MY_PROFILE');
     await expect(auditBody.getByText('UPDATE_MY_PROFILE')).toBeVisible();
     await expect(page.getByText('UPDATE_SYSTEM_CONFIG')).toHaveCount(0);
 
     await auditSection.getByRole('button', { name: 'Làm mới' }).click();
     await expect(auditBody.getByText('Học Viên Mới')).toBeVisible();
+    await expect(auditBody.getByRole('cell', { name: /Không rõ đối tượng.*#stu-new-/ })).toBeVisible();
     expect(auditQueries[auditQueries.length - 1]).toEqual({
       action: 'UPDATE_MY_PROFILE',
       page: '1',

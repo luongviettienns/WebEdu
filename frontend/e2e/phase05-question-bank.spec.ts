@@ -58,7 +58,14 @@ test.describe('Phase 5 — Question bank & import review', () => {
 
     const composer = page.getByRole('region', { name: 'Thêm câu hỏi mới' });
     await composer.getByRole('radio', { name: 'Nghe' }).click();
-    await expect(composer.getByText('+ Chọn hoặc kéo thả file nghe')).toBeVisible();
+    const chooseAudio = composer.getByText('+ Chọn hoặc kéo thả file nghe', { exact: true });
+    await chooseAudio.scrollIntoViewIfNeeded();
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), chooseAudio.click()]);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    expect(await page.getByLabel('Tải audio').evaluate(input =>
+      input instanceof HTMLInputElement && input.offsetParent === input.parentElement,
+    )).toBeTruthy();
+    await chooser.setFiles([]);
     await composer.getByLabel('Tải audio').setInputFiles({
       name: 'wrong.png',
       mimeType: 'image/png',

@@ -423,5 +423,14 @@ describe('Phase 2 Full Domain Workflows (e2e — Real PostgreSQL FUNC-006..012)'
     expect(serializedAudit).not.toContain('SecretUserPass@999');
     expect(serializedAudit).not.toContain('passwordHash');
     expect((auditRes.body as { items: unknown[] }).items.length).toBeGreaterThanOrEqual(3);
+    expect(auditRes.body).toMatchObject({
+      items: expect.arrayContaining([
+        expect.objectContaining({
+          action: 'UPDATE_USER_ROLES_STATUS',
+          targetId: dualUserId,
+          targetLabel: 'Quản Trị Kiêm Giáo Viên',
+        }),
+      ]),
+    });
   });
 });

@@ -29,6 +29,17 @@ const AUDIT_ACTION_OPTIONS: Array<{ value: string; label: string }> = [
   { value: 'CLASS_STUDENT_DROPPED', label: 'Rút học viên khỏi lớp' },
 ];
 
+const AUDIT_TARGET_TYPES = new Map([
+  ['User', 'Tài khoản'],
+  ['Class', 'Lớp học'],
+  ['Course', 'Khóa học'],
+  ['Assessment', 'Đề kiểm tra'],
+  ['ClassAssignment', 'Bài được giao'],
+  ['Submission', 'Bài nộp'],
+  ['SystemSetting', 'Cài đặt hệ thống'],
+  ['System', 'Hệ thống'],
+]);
+
 interface AuditLogsSectionProps {
   auditLogs: AuditLogItemDto[];
   auditLoading: boolean;
@@ -161,9 +172,14 @@ export function AuditLogsSection({
                         {log.action}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-xs text-[var(--ink-2)] font-num">
-                      {log.targetType}
-                      {log.targetId ? ` (#${log.targetId.slice(0, 8)})` : ''}
+                    <td className="px-4 py-3">
+                      <div className="font-medium text-[var(--ink)]">
+                        {log.targetLabel || 'Không rõ đối tượng'}
+                      </div>
+                      <div className="mt-0.5 text-xs text-[var(--ink-2)]">
+                        {AUDIT_TARGET_TYPES.get(log.targetType) ?? log.targetType}
+                        {!log.targetLabel && log.targetId ? ` · #${log.targetId.slice(0, 8)}` : ''}
+                      </div>
                     </td>
                   </tr>
                 );

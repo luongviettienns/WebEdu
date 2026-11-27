@@ -13,6 +13,7 @@ import type {
 } from '../dto/system-settings.dto.js';
 import {
   DEFAULT_CENTER_NAME,
+  SETTING_KEY_AI_GRADING_CONFIG,
   SETTING_KEY_CENTER_LOGO_URL,
   SETTING_KEY_CENTER_NAME,
 } from '../system-settings.constants.js';
@@ -182,12 +183,7 @@ export class SystemConfigService {
     return this.getSystemConfig();
   }
 
-  async listAuditLogs(query: ListAuditLogsQueryDto): Promise<{
-    items: unknown[];
-    total: number;
-    page: number;
-    limit: number;
-  }> {
+  async listAuditLogs(query: ListAuditLogsQueryDto) {
     const { page, limit, skip } = resolvePagination(query, 20);
     const trimmedAction = query?.action?.trim();
     const where: Prisma.SystemAuditLogWhereInput = trimmedAction
@@ -213,8 +209,76 @@ export class SystemConfigService {
       this.prisma.systemAuditLog.count({ where }),
     ]);
 
+    const unresolved = items.map((item) => {
+      const { targetType, targetId, metadata } = item;
+      const details =
+        metadata && typeof metadata === 'object' && !Array.isArray(metadata)
+          ? metadata
+          : {};
+      const code = targetType === 'Class' ? details.classCode ?? details.code : details.code;
+      let label: string | null = null;
+      if (targetType === 'Class' && typeof code === 'string') label = code;
+      if (targetType === 'Course' && typeof details.name === 'string') {
+        label = typeof code === 'string' ? `${details.name} (${code})` : details.name;
+      }
+      if (targetType === 'SystemSetting') {
+        if (targetId === SETTING_KEY_CENTER_NAME) label = 'Thông tin trung tâm';
+        if (targetId === SETTING_KEY_AI_GRADING_CONFIG) label = 'Cấu hình chấm điểm bằng AI';
+      }
+      return { ...item, targetLabel: label };
+    });
+
+    const resolve = async (
+      type: string,
+      find: (ids: string[]) => PromiseLike<Array<{ id: string; label: string }>>,
+    ) => {
+      const ids = new Set<string>();
+      for (const item of unresolved) {
+        if (item.targetType === type && item.targetId && !item.targetLabel) ids.add(item.targetId);
+      }
+      const rows = ids.size ? await find([...ids]) : [];
+      return rows.map(({ id, label }) => [`${type}:${id}`, label] as const);
+    };
+    const labels = new Map((await Promise.all([
+      resolve('User', async (ids) => (await this.prisma.user.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, fullName: true },
+      })).map(({ id, fullName }) => ({ id, label: fullName }))),
+      resolve('Class', async (ids) => (await this.prisma.class.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, code: true },
+      })).map(({ id, code }) => ({ id, label: code }))),
+      resolve('Course', async (ids) => (await this.prisma.course.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, name: true, code: true },
+      })).map(({ id, name, code }) => ({ id, label: `${name} (${code})` }))),
+      resolve('Assessment', async (ids) => (await this.prisma.assessment.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, title: true },
+      })).map(({ id, title }) => ({ id, label: title }))),
+      resolve('ClassAssignment', async (ids) => (await this.prisma.classAssignment.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, assessment: { select: { title: true } }, class: { select: { code: true } } },
+      })).map((row) => ({ id: row.id, label: `${row.assessment.title} · ${row.class.code}` }))),
+      resolve('Submission', async (ids) => (await this.prisma.submission.findMany({
+        where: { id: { in: ids } },
+        select: {
+          id: true,
+          attemptNumber: true,
+          student: { select: { fullName: true } },
+          classAssignment: { select: { assessment: { select: { title: true } } } },
+        },
+      })).map((row) => ({
+        id: row.id,
+        label: `${row.student.fullName} · ${row.classAssignment.assessment.title} (lần ${row.attemptNumber})`,
+      }))),
+    ])).flat());
+
     return {
-      items,
+      items: unresolved.map((item) => ({
+        ...item,
+        targetLabel: item.targetLabel || labels.get(`${item.targetType}:${item.targetId}`) || null,
+      })),
       total,
       page,
       limit,

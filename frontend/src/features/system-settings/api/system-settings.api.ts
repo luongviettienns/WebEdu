@@ -62,6 +62,7 @@ export interface AuditLogItemDto {
   action: string;
   targetType: string;
   targetId?: string | null;
+  targetLabel?: string | null;
   metadata?: Record<string, unknown> | null;
   createdAt: string;
 }

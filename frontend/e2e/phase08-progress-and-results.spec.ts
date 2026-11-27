@@ -294,6 +294,21 @@ test.describe('Phase 8 — Grading Formula, Progress Tracking, Zero-Leak & Admin
     await expect(classesTable).toContainText('HSK2-K26-01');
     await expect(classesTable).toContainText('HSK1-K26-01');
 
+    const showEnded = page.getByRole('checkbox', { name: 'Hiện lớp đã kết thúc' });
+    const clearFilters = page.getByRole('button', { name: 'Xóa lọc' });
+    await expect(clearFilters).toBeHidden();
+    await showEnded.scrollIntoViewIfNeeded();
+    await showEnded.focus();
+    const uncheckedPosition = await showEnded.boundingBox();
+    expect(uncheckedPosition).not.toBeNull();
+    await showEnded.press('Space');
+    await expect(showEnded).toBeChecked();
+    await expect(clearFilters).toBeVisible();
+    expect(await showEnded.boundingBox()).toEqual(uncheckedPosition);
+    await clearFilters.click();
+    await expect(showEnded).not.toBeChecked();
+    await expect(clearFilters).toBeHidden();
+
     await assertZeroSeriousAxe(page, 'admin-overview');
     await assertNoHorizontalOverflow(page, 'admin-overview');
 
