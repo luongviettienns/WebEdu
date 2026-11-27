@@ -168,6 +168,29 @@ export function DialogError({ message }: { message: string }) {
   );
 }
 
+export interface DialogFieldIssue {
+  field: string;
+  message: string;
+}
+
+export function dialogFieldProps(id: string, issue: DialogFieldIssue | null, descriptionId?: string) {
+  const invalid = issue?.field === id;
+  return {
+    id,
+    'aria-invalid': invalid || undefined,
+    'aria-describedby': invalid ? id + '-error' : descriptionId,
+  };
+}
+
+export function DialogFieldError({ field, issue }: { field: string; issue: DialogFieldIssue | null }) {
+  if (issue?.field !== field) return null;
+  return <p id={field + '-error'} role="alert" className="text-xs font-medium text-[var(--red-ink)]">{issue.message}</p>;
+}
+
+export function focusDialogField(form: HTMLFormElement, field: string) {
+  requestAnimationFrame(() => form.querySelector<HTMLElement>('#' + field)?.focus());
+}
+
 export function DialogActions({
   onCancel,
   submitLabel,

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { ClassManagementNav } from '@/features/classes/components/ClassManagementNav';
 import { PortalGuardView } from '@/features/auth/components/AccessDeniedState';
 import { usePortalSession } from '@/features/auth/hooks/usePortalSession';
 import type { ClassItem } from '@/features/classes/api/classes.api';
@@ -32,16 +33,10 @@ function AdminClassesContent({
 
   return (
     <div className="space-y-6">
+      <ClassManagementNav current="classes" />
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--line)] pb-4">
         <div>
-          <div className="font-han mb-1 text-xs uppercase tracking-widest text-[var(--red)]">
-            班级管理 · QUẢN LÝ LỚP HỌC
-          </div>
           <h1 className="text-2xl font-bold tracking-tight text-[var(--ink)]">Quản Lý Lớp Học &amp; Phân Công Giảng Dạy</h1>
-          <p className="mt-1 text-sm text-[var(--ink-2)]">
-            Mở lớp học HSK mới, phân công 1 giáo viên phụ trách chính thức và quản lý danh sách học viên theo từng
-            lớp.
-          </p>
         </div>
         {permissions.canCreateClass ? (
           <button

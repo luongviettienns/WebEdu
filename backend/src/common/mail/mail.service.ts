@@ -78,11 +78,11 @@ export class MailService implements OnModuleInit {
     const safeName = escapeHtml(input.fullName || 'Học viên / Giảng viên');
     const safeLink = escapeHtml(resetLink);
 
-    const subject = '[TD Hán Ngữ] Hướng dẫn đặt lại mật khẩu tài khoản WebEdu';
+    const subject = '[Trạm Hán Ngữ Nihao] Hướng dẫn đặt lại mật khẩu';
     const text = [
       `Xin chào ${input.fullName || 'bạn'},`,
       '',
-      'Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn tại Trung Tâm TD Hán Ngữ.',
+      'Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn tại Trạm Hán Ngữ Nihao.',
       `Liên kết đặt lại mật khẩu (có hiệu lực trong ${input.expiresInMinutes} phút và chỉ sử dụng 1 lần):`,
       resetLink,
       '',
@@ -92,7 +92,7 @@ export class MailService implements OnModuleInit {
     const html = [
       '<div style="font-family: Arial, sans-serif; line-height: 1.6; color: #1c1917; max-width: 560px;">',
       `  <p>Xin chào <strong>${safeName}</strong>,</p>`,
-      '  <p>Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn tại <strong>Trung Tâm TD Hán Ngữ</strong>.</p>',
+      '  <p>Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn tại <strong>Trạm Hán Ngữ Nihao</strong>.</p>',
       `  <p>Vui lòng nhấn vào liên kết dưới đây để đặt lại mật khẩu (có hiệu lực trong <strong>${input.expiresInMinutes} phút</strong> và chỉ sử dụng một lần):</p>`,
       `  <p><a href="${safeLink}" style="display: inline-block; padding: 10px 18px; background: #991b1b; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: 600;">Đặt lại mật khẩu</a></p>`,
       `  <p style="font-size: 13px; color: #57534e; word-break: break-all;">Hoặc sao chép đường dẫn: ${safeLink}</p>`,
@@ -112,19 +112,19 @@ export class MailService implements OnModuleInit {
     const safeCode = escapeHtml(input.code);
     const isEmailChange = input.purpose === 'email_change';
     const actionLabel = isEmailChange ? 'đổi email tài khoản' : 'đăng ký tài khoản';
-    const subject = `[TD Hán Ngữ] Mã xác thực ${actionLabel}: ${input.code}`;
+    const subject = `[Trạm Hán Ngữ Nihao] Mã xác thực ${actionLabel}: ${input.code}`;
     const text = [
       'Xin chào bạn,',
       '',
-      `Mã xác thực ${actionLabel} của bạn tại Trung Tâm TD Hán Ngữ là: ${input.code}`,
+      `Mã xác thực ${actionLabel} của bạn tại Trạm Hán Ngữ Nihao là: ${input.code}`,
       `Mã có hiệu lực trong ${input.expiresInMinutes} phút.`,
       '',
       'Nếu bạn không thực hiện yêu cầu này, vui lòng bỏ qua email này.',
     ].join('\n');
 
     const htmlIntro = isEmailChange
-      ? '<p>Bạn vừa yêu cầu <strong>đổi email tài khoản</strong> tại <strong>Trung Tâm TD Hán Ngữ</strong>.</p>'
-      : '<p>Cảm ơn bạn đã đăng ký tài khoản tại <strong>Trung Tâm TD Hán Ngữ</strong>.</p>';
+      ? '<p>Bạn vừa yêu cầu <strong>đổi email tài khoản</strong> tại <strong>Trạm Hán Ngữ Nihao</strong>.</p>'
+      : '<p>Cảm ơn bạn đã đăng ký tài khoản tại <strong>Trạm Hán Ngữ Nihao</strong>.</p>';
 
     const html = [
       '<div style="font-family: Arial, sans-serif; line-height: 1.6; color: #1c1917; max-width: 560px;">',

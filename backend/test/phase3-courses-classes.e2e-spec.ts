@@ -378,6 +378,22 @@ describe('Phase 3 E2E — HSK Courses Catalog, Class Lifecycle, Enrollments, BOL
       .expect(201);
 
     expect(classBRes.body.scheduleConflictWarning).toContain('HSK1-K26-01');
+    await request(server)
+      .patch(`/api/v1/classes/${classARes.body.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ code: '26h1.1' })
+      .expect(200)
+      .expect(({ body }) => expect(body.code).toBe('26H1.1'));
+    await request(server)
+      .patch(`/api/v1/classes/${classBRes.body.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ code: '26H1.1' })
+      .expect(409);
+    await request(server)
+      .patch(`/api/v1/classes/${classBRes.body.id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ code: '26H1/1' })
+      .expect(400);
 
     const t1ProfileAfterB = await harness.prisma.teacherProfile.findUniqueOrThrow({
       where: { userId: teacher1.id },

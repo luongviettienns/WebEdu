@@ -38,7 +38,7 @@ async function bootstrap() {
   if (nodeEnv !== 'production') {
     const { DocumentBuilder, SwaggerModule } = await import('@nestjs/swagger');
     const swaggerConfig = new DocumentBuilder()
-      .setTitle('WebEdu API — Trung Tâm TD Hán Ngữ')
+      .setTitle('Trạm Hán Ngữ Nihao — API')
       .setDescription('Hệ thống Quản lý Học tập & Lớp học trực tuyến')
       .setVersion('1.0.0')
       .addCookieAuth(AUTH_COOKIE_NAME)

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { ClassManagementNav } from '@/features/classes/components/ClassManagementNav';
 import { PortalGuardView } from '@/features/auth/components/AccessDeniedState';
 import { usePortalSession } from '@/features/auth/hooks/usePortalSession';
 import {
@@ -105,11 +106,10 @@ function AdminCoursesContent({ onAuthError }: { onAuthError: (error: unknown) =>
 
   return (
     <div className="space-y-6">
+      <ClassManagementNav current="courses" />
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--line)] pb-4">
         <div>
-          <div className="font-han text-xs tracking-widest text-[var(--red)] uppercase mb-1">课程 · DANH MỤC KHÓA HỌC</div>
           <h1 className="text-2xl font-bold tracking-tight text-[var(--ink)]">Quản lý danh mục khóa học HSK</h1>
-          <p className="mt-1 text-sm text-[var(--ink-2)]">Thiết lập chương trình đào tạo HSK 1–4, Giao tiếp cơ bản và số buổi tiêu chuẩn cho các lớp mở mới.</p>
         </div>
         <button type="button" onClick={() => setModalState({ mode: 'create', course: null })} className="rounded-lg bg-[var(--red)] px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-[var(--red-ink)] transition-colors">
           + Thêm khóa học

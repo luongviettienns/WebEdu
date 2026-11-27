@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { AxeBuilder } from '@axe-core/playwright';
 
-const BACKEND_HEALTH_URL = 'http://localhost:3001/api/v1/health';
+const BACKEND_HEALTH_URL = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/v1'}/health`;
 
 test.describe('SEO Technical Foundation', () => {
   test('robots.txt, sitemap.xml, opengraph-image.png, API & template noindex headers', async ({
@@ -76,7 +76,12 @@ test.describe('SEO Technical Foundation', () => {
     expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
 
     await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
-    await expect(page).toHaveTitle(/^Đăng nhập \| /);
+    await expect(page).toHaveTitle('Đăng nhập | Trạm Hán Ngữ Nihao');
+    await expect(page.locator('[lang="zh-Hans"]').filter({ hasText: /^学而时习之，不亦说乎？$/ })).toHaveCount(1);
+    await expect(page.locator('[lang="zh-Hans"]').filter({ hasText: /^学$/ })).toHaveCount(1);
+    await expect(page.locator('[lang="zh-Hans"]').filter({ hasText: /^登录$/ })).toHaveCount(1);
+    const systemLabel = page.getByText(/HỆ THỐNG HSK/);
+    await expect(systemLabel).toHaveCSS('font-family', /be[ _]vietnam[ _]pro/i);
     const indexable = (await (await request.get('/robots.txt')).text()).includes('Sitemap:');
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
       'content', indexable ? /^index,\s*follow/ : /noindex/,

@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, request as playwrightRequest, test, type Page } from '@playwright/test';
+import { expect, request as playwrightRequest, test, type Locator, type Page } from '@playwright/test';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/v1';
 const INSPECTOR_URL = `http://127.0.0.1:${process.env.QA_MAIL_INSPECTOR_PORT || 4026}`;
@@ -59,6 +59,12 @@ async function reseedQaDatabase(): Promise<void> {
   }
 }
 
+async function selectTeacher(dialog: Locator, name: string) {
+  const picker = dialog.getByTestId('teacher-picker');
+  await picker.locator('#class-teacher').click();
+  await picker.getByRole('button', { name, exact: false }).click();
+}
+
 async function loginThroughUi(page: Page, email: string, password = 'Password@123'): Promise<void> {
   await page.goto('/login');
   await page.getByLabel(/Email đăng nhập/i).fill(email);
@@ -111,14 +117,21 @@ test.describe('Phase 3 Browser QA — Courses, Classes, Enrollments, Multi-Role 
     const { pageErrors, hydrationErrors } = attachStrictGuards(page);
 
     await loginThroughUi(page, 'admin@webedu.vn');
-    await page.goto('/admin/courses');
+    await page.goto('/admin/classes');
+    const sections = page.getByRole('navigation', { name: 'Quản lý lớp học' });
+    await expect(page.getByRole('navigation', { name: 'Điều hướng chính' }).getByRole('link', { name: /Khóa học HSK/ })).toHaveCount(0);
+    await sections.getByRole('link', { name: 'Khóa học HSK' }).click();
+    await expect(sections.getByRole('link', { name: 'Khóa học HSK' })).toHaveAttribute('aria-current', 'page');
     await expect(page.getByRole('heading', { name: 'Quản lý danh mục khóa học HSK' })).toBeVisible();
-    await expect(page.locator('tr', { hasText: 'HSK1' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'HSK1', exact: true })).toBeVisible();
 
     // 1. Create new course via BaseDialog modal
     await page.getByRole('button', { name: '+ Thêm khóa học' }).click();
     const createDialog = page.getByRole('dialog');
-    await expect(createDialog).toBeVisible();
+    await expect(createDialog.getByLabel('Số buổi mặc định', { exact: true })).toBeVisible();
+    await createDialog.getByRole('button', { name: 'Lưu khóa học' }).click();
+    await expect(createDialog.locator('#course-code')).toBeFocused();
+    await expect(createDialog.locator('#course-code-error')).toContainText('Mã khóa học');
     await createDialog.locator('#course-code').fill('HSK3-QA');
     await createDialog.locator('#course-level').selectOption('HSK3');
     await createDialog.locator('#course-name').fill('Tiếng Trung HSK 3 — QA 汉语水平考试三级');
@@ -164,6 +177,35 @@ test.describe('Phase 3 Browser QA — Courses, Classes, Enrollments, Multi-Role 
     const { pageErrors, hydrationErrors } = attachStrictGuards(page);
 
     await loginThroughUi(page, 'admin@webedu.vn');
+    const headers = { Origin: new URL(page.url()).origin };
+    const today = new Date(getTodayVnIso());
+    const toMonday = (8 - today.getUTCDay()) % 7;
+    const scheduleDate = (offset: number) =>
+      new Date(today.getTime() + (toMonday + offset) * 86_400_000).toISOString().slice(0, 10);
+    const firstClassDate = scheduleDate(70);
+    const courseList = await page.request.get(`${API_BASE_URL}/courses`);
+    expect(courseList.ok()).toBeTruthy();
+    const courses = (await courseList.json()).items as { id: string; code: string }[];
+    const standardCourse = courses.find(({ code }) => code === 'HSK1')!;
+    const configureStandard = await page.request.patch(`${API_BASE_URL}/courses/${standardCourse.id}`, {
+      headers,
+      data: { defaultSessions: 24 },
+    });
+    expect(configureStandard.ok()).toBeTruthy();
+    const secondHsk1 = await page.request.post(`${API_BASE_URL}/courses`, {
+      headers,
+      data: {
+        code: 'HSK1-FAST',
+        name: 'HSK 1 cấp tốc',
+        level: 'HSK1',
+        defaultSessions: 16,
+        miniTestWeight: 20,
+        midtermWeight: 0,
+        finalWeight: 80,
+      },
+    });
+    expect(secondHsk1.ok()).toBeTruthy();
+    const secondHsk1Id = (await secondHsk1.json()).id as string;
     await page.goto('/admin/classes');
     await expect(page.getByRole('heading', { name: /Quản Lý Lớp Học/i })).toBeVisible();
 
@@ -171,36 +213,49 @@ test.describe('Phase 3 Browser QA — Courses, Classes, Enrollments, Multi-Role 
     await page.getByRole('button', { name: '+ Mở lớp học mới' }).click();
     const dialog = page.getByRole('dialog');
     const teacherPicker = dialog.getByTestId('teacher-picker');
-    await expect(teacherPicker.locator('label', { hasText: 'Trương Mỹ Lan' })).toBeVisible();
-    await expect(teacherPicker.locator('input[type="radio"]:checked')).toHaveCount(0);
-    await expect(teacherPicker.getByText(/^Đã chọn:/)).toHaveCount(0);
+    await expect(teacherPicker.locator('#class-teacher')).toHaveText(/Chọn giáo viên/);
+    await expect(teacherPicker.locator('#class-teacher')).toHaveAttribute('aria-expanded', 'false');
+    await expect(dialog.getByRole('button', { name: 'Thứ 2', exact: true })).toBeVisible();
 
     await dialog.getByRole('button', { name: 'Tạo lớp học' }).click();
-    await expect(dialog.getByRole('alert')).toBeVisible();
+    await expect(dialog.locator('#class-code-error')).toBeVisible();
+    await expect(dialog.locator('#class-code')).toBeFocused();
 
-    // 2. Create HSK1-QA-01 assigned to Trương Mỹ Lan (T2-T4-T6 18:30-20:00, start 2026-10-05)
-    await dialog.locator('#class-code').fill('HSK1-QA-01');
+    // 2. Create 26H1.1 assigned to Vương Quốc Tuấn (T2-T4-T6 18:30-20:00)
+    await dialog.locator('#class-code').fill('26H1.1');
+    await dialog.locator('#class-level').selectOption('HSK1');
+    await expect(dialog.locator('#class-course option', { hasText: /^HSK2\b/ })).toHaveCount(0);
     const hsk1Value = await dialog
-      .locator('#class-course option', { hasText: /^HSK1\b/ })
-      .first()
+      .locator('#class-course option', { hasText: /^HSK1 —/ })
       .getAttribute('value');
     expect(hsk1Value).toBeTruthy();
+    await dialog.locator('#class-course').selectOption(secondHsk1Id);
+    await expect(dialog.locator('#class-total-sessions')).toHaveValue('16');
+    await expect(dialog.getByText(/Cuối kỳ 80%/)).toBeVisible();
     await dialog.locator('#class-course').selectOption(hsk1Value!);
+    await expect(dialog.locator('#class-total-sessions')).toHaveValue('24');
     await dialog.getByRole('button', { name: 'T2 - T4 - T6' }).click();
     await dialog.locator('#class-start-time').fill('18:30');
     await dialog.locator('#class-end-time').fill('20:00');
-    await dialog.locator('#class-start-date').fill('2026-10-05');
+    await dialog.locator('#class-start-date').fill(firstClassDate);
     await dialog.locator('#class-total-sessions').fill('24');
     await expect(dialog.getByTestId('expected-end-date')).not.toHaveText('Chưa đủ dữ liệu');
     await dialog.locator('#class-status').selectOption('ACTIVE');
 
-    await teacherPicker.getByPlaceholder(/Tìm giáo viên/i).fill('Quốc Tuấn');
-    await teacherPicker.locator('label', { hasText: 'Vương Quốc Tuấn' }).locator('input[type="radio"]').check();
-    await expect(teacherPicker).toContainText('Đã chọn: Vương Quốc Tuấn');
+    await teacherPicker.locator('#class-teacher').click();
+    await teacherPicker.getByRole('searchbox').fill('Quốc Tuấn');
+    await teacherPicker.getByRole('button', { name: /Vương Quốc Tuấn/ }).click();
+    await expect(teacherPicker.locator('#class-teacher')).toHaveText(/Vương Quốc Tuấn/);
+    await expect(teacherPicker.locator('#class-teacher')).toHaveAttribute('aria-expanded', 'false');
 
     await dialog.getByRole('button', { name: 'Tạo lớp học' }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(page.locator('tr', { hasText: 'HSK1-QA-01' })).toBeVisible();
+    await expect(page.locator('tr', { hasText: '26H1.1' })).toBeVisible();
+    const savedClass = await page.request.get(`${API_BASE_URL}/classes?search=26H1.1`);
+    expect(savedClass.ok()).toBeTruthy();
+    expect((await savedClass.json()).items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: '26H1.1', courseId: hsk1Value }),
+    ]));
 
     // 3. Create overlapping HSK1-QA-02 for Vương Quốc Tuấn in same period -> shows scheduleConflictWarning
     await page.getByRole('button', { name: '+ Mở lớp học mới' }).click();
@@ -210,19 +265,15 @@ test.describe('Phase 3 Browser QA — Courses, Classes, Enrollments, Multi-Role 
     await overlapDialog.getByRole('button', { name: 'T2 - T4 - T6' }).click();
     await overlapDialog.locator('#class-start-time').fill('19:00');
     await overlapDialog.locator('#class-end-time').fill('20:30');
-    await overlapDialog.locator('#class-start-date').fill('2026-10-12');
+    await overlapDialog.locator('#class-start-date').fill(scheduleDate(77));
     await overlapDialog.locator('#class-total-sessions').fill('24');
     await overlapDialog.locator('#class-status').selectOption('ACTIVE');
-    await overlapDialog
-      .getByTestId('teacher-picker')
-      .locator('label', { hasText: 'Vương Quốc Tuấn' })
-      .locator('input[type="radio"]')
-      .check();
+    await selectTeacher(overlapDialog, 'Vương Quốc Tuấn');
     await overlapDialog.getByRole('button', { name: 'Tạo lớp học' }).click();
     await expect(overlapDialog).toHaveCount(0);
-    await expect(page.getByTestId('schedule-warning-banner')).toContainText('HSK1-QA-01');
+    await expect(page.getByTestId('schedule-warning-banner')).toContainText('26H1.1');
 
-    // 4. Create future non-overlapping HSK1-QA-FUT starting 2027-06-01 (same days/hours, distinct period) -> NO warning
+    // 4. Create future non-overlapping HSK1-QA-FUT (same days/hours, distinct period)
     await page.getByRole('button', { name: '+ Mở lớp học mới' }).click();
     const futureDialog = page.getByRole('dialog');
     await futureDialog.locator('#class-code').fill('HSK1-QA-FUT');
@@ -230,28 +281,33 @@ test.describe('Phase 3 Browser QA — Courses, Classes, Enrollments, Multi-Role 
     await futureDialog.getByRole('button', { name: 'T2 - T4 - T6' }).click();
     await futureDialog.locator('#class-start-time').fill('19:00');
     await futureDialog.locator('#class-end-time').fill('20:30');
-    await futureDialog.locator('#class-start-date').fill('2027-06-01');
+    await futureDialog.locator('#class-start-date').fill(scheduleDate(182));
     await futureDialog.locator('#class-total-sessions').fill('24');
     await futureDialog.locator('#class-status').selectOption('UPCOMING');
-    await futureDialog
-      .getByTestId('teacher-picker')
-      .locator('label', { hasText: 'Vương Quốc Tuấn' })
-      .locator('input[type="radio"]')
-      .check();
+    await selectTeacher(futureDialog, 'Vương Quốc Tuấn');
     await futureDialog.getByRole('button', { name: 'Tạo lớp học' }).click();
     await expect(futureDialog).toHaveCount(0);
     await expect(page.locator('tr', { hasText: 'HSK1-QA-FUT' })).toBeVisible();
     await expect(page.getByTestId('schedule-warning-banner')).toHaveCount(0);
 
-    // 5. Reassign HSK1-QA-01 teacher to Trương Mỹ Lan -> block future date, allow today, update history
-    await page.getByRole('link', { name: 'Xem chi tiết lớp HSK1-QA-01' }).click();
-    await expect(page.getByRole('heading', { name: 'HSK1-QA-01' })).toBeVisible();
+    // 5. Put a real future session on Trương Mỹ Lan's calendar before assigning her.
+    const conflictClass = await page.request.get(`${API_BASE_URL}/classes?search=HSK2-K26-01`);
+    expect(conflictClass.ok()).toBeTruthy();
+    const { id } = (await conflictClass.json()).items[0] as { id: string };
+    const conflictSession = await page.request.post(`${API_BASE_URL}/classes/${id}/sessions`, {
+      headers,
+      data: { sessionDate: firstClassDate, startTime: '18:45', endTime: '19:30' },
+    });
+    expect(conflictSession.ok()).toBeTruthy();
+    await page.getByRole('link', { name: 'Xem chi tiết lớp 26H1.1' }).click();
+    await expect(page.getByRole('heading', { name: '26H1.1' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Chỉnh sửa lớp / Đổi GV' }).click();
     const editDialog = page.getByRole('dialog');
     const editTeacherPicker = editDialog.getByTestId('teacher-picker');
-    await editTeacherPicker.getByPlaceholder(/Tìm giáo viên/i).fill('Mỹ Lan');
-    await editTeacherPicker.locator('label', { hasText: 'Trương Mỹ Lan' }).locator('input[type="radio"]').check();
+    await editTeacherPicker.locator('#class-teacher').click();
+    await editTeacherPicker.getByRole('searchbox').fill('Mỹ Lan');
+    await editTeacherPicker.getByRole('button', { name: /Trương Mỹ Lan/ }).click();
 
     await editDialog.locator('#teacher-assigned-from').fill('2099-01-01');
     await editDialog.getByRole('button', { name: 'Lưu thay đổi' }).click();
@@ -260,7 +316,7 @@ test.describe('Phase 3 Browser QA — Courses, Classes, Enrollments, Multi-Role 
     await editDialog.locator('#teacher-assigned-from').fill(getTodayVnIso());
     await editDialog.locator('#teacher-change-reason').fill('Bàn giao ca tối sang cô Lan');
     await editDialog.getByRole('button', { name: 'Lưu thay đổi' }).click();
-    await expect(editDialog.getByRole('alert')).toContainText(/lịch dạy trùng giờ tại lớp HSK[12]-K26-01/i);
+    await expect(editDialog.getByRole('alert')).toContainText(/lịch dạy trùng giờ tại lớp HSK2-K26-01/i);
 
     await editDialog.locator('#class-start-time').fill('20:00');
     await editDialog.locator('#class-end-time').fill('21:30');
@@ -468,11 +524,7 @@ test.describe('Phase 3 Browser QA — Courses, Classes, Enrollments, Multi-Role 
     await dialog.locator('#class-end-time').fill('19:30');
     await dialog.locator('#class-start-date').fill('2026-10-10');
     await dialog.locator('#class-total-sessions').fill('20');
-    await dialog
-      .getByTestId('teacher-picker')
-      .locator('label', { hasText: 'Vương Quốc Tuấn' })
-      .locator('input[type="radio"]')
-      .check();
+    await selectTeacher(dialog, 'Vương Quốc Tuấn');
     await dialog.getByRole('button', { name: 'Tạo lớp học' }).click();
     await expect(dialog).toHaveCount(0);
 
@@ -549,11 +601,12 @@ test.describe('Phase 3 Browser QA — Courses, Classes, Enrollments, Multi-Role 
 
     const modal = page.getByRole('dialog');
     await expect(modal).toBeVisible();
+    await modal.locator('#class-teacher').click();
     await expect(modal.getByTestId('teacher-picker').getByRole('alert')).toContainText('Lỗi tải danh sách giáo viên');
 
     failTeachersApi = false;
     await modal.getByTestId('teacher-picker').getByRole('button', { name: 'Thử lại' }).click();
-    await expect(modal.getByTestId('teacher-picker').locator('label', { hasText: 'Trương Mỹ Lan' })).toBeVisible();
+    await expect(modal.getByTestId('teacher-picker').getByRole('button', { name: /Trương Mỹ Lan/ })).toBeVisible();
     await page.unroute('**/api/v1/teachers?**');
 
     // P1-1: Aborting in-flight loadMore on search change must clear loadingMore & reset cleanly
@@ -614,7 +667,7 @@ test.describe('Phase 3 Browser QA — Courses, Classes, Enrollments, Multi-Role 
     });
 
     const teacherPicker = modal.getByTestId('teacher-picker');
-    const teacherSearchInput = teacherPicker.getByPlaceholder('Tìm giáo viên theo tên, email, SĐT...');
+    const teacherSearchInput = teacherPicker.getByRole('searchbox');
     await teacherSearchInput.fill('abctest');
     const loadMoreBtn = teacherPicker.getByRole('button', { name: 'Tải thêm' });
     await expect(loadMoreBtn).toBeVisible();
@@ -629,7 +682,7 @@ test.describe('Phase 3 Browser QA — Courses, Classes, Enrollments, Multi-Role 
     await expect(nextLoadMore).toBeEnabled();
     await page.unroute('**/api/v1/teachers?**');
     await teacherSearchInput.fill('');
-    await expect(teacherPicker.locator('label', { hasText: 'Trương Mỹ Lan' })).toBeVisible();
+    await expect(teacherPicker.getByRole('button', { name: /Trương Mỹ Lan/ })).toBeVisible();
 
     // Focus trap check: Shift+Tab from inside dialog wraps cleanly inside dialog
     const inModal = async () =>

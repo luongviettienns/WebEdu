@@ -126,8 +126,8 @@ export default function LoginPage() {
 
           {/* Single semantic Heading (Mobile + Desktop) */}
           <div data-bamboo-clear className="mb-4 text-center lg:text-left">
-            <div className="hidden lg:block font-han text-xs tracking-widest text-[var(--red)] uppercase mb-1">
-              登录 · HỆ THỐNG HSK
+            <div className="hidden lg:block font-sans text-xs tracking-widest text-[var(--red)] uppercase mb-1">
+              <span lang="zh-Hans" className="font-han">登录</span> · HỆ THỐNG HSK
             </div>
             <h1 className="text-xl lg:text-2xl font-bold text-[var(--ink)] tracking-tight">
               Đăng nhập hệ thống

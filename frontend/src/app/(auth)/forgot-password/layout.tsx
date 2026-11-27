@@ -4,7 +4,7 @@ import { NOINDEX_ROBOTS } from '@/lib/seo';
 
 export const metadata: Metadata = {
   title: 'Khôi phục mật khẩu',
-  description: 'Yêu cầu liên kết đặt lại mật khẩu tài khoản hệ thống Trung Tâm TD Hán Ngữ.',
+  description: 'Yêu cầu liên kết đặt lại mật khẩu tài khoản hệ thống Trạm Hán Ngữ Nihao.',
   robots: NOINDEX_ROBOTS,
 };
 

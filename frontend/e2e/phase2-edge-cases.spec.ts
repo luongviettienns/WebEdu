@@ -58,7 +58,7 @@ test.describe('Phase 2 Edge Cases & Form Ergonomics Verification', () => {
       }
 
       // Check Eastern Calligraphy Art watermark element on left side
-      const watermark = page.getByText('學', { exact: true });
+      const watermark = page.getByText('学', { exact: true });
       await expect(watermark).toBeVisible();
     }
 
@@ -200,6 +200,8 @@ test.describe('Phase 2 Edge Cases & Form Ergonomics Verification', () => {
     request,
   }, testInfo) => {
     test.setTimeout(90_000);
+    const seed = await request.post(`${INSPECTOR_URL}/reseed`);
+    expect(seed.ok()).toBeTruthy();
     const isMobile = testInfo.project.name.includes('mobile');
     const { pageErrors } = attachErrorGuards(page);
     const teacherContext = await browser.newContext({

@@ -4,10 +4,14 @@ import React from 'react';
 import {
   DIALOG_INPUT_CLS,
   DIALOG_LABEL_CLS,
+  DialogFieldError,
+  dialogFieldProps,
+  type DialogFieldIssue,
 } from '@/features/common/components/BaseDialog';
 import { summarizeCourseWeights } from '@/features/courses/utils/course-grading.util';
 
 export interface CourseGradingWeightsFieldsProps {
+  fieldIssue: DialogFieldIssue | null;
   miniTestWeight: string;
   midtermWeight: string;
   finalWeight: string;
@@ -19,6 +23,7 @@ export interface CourseGradingWeightsFieldsProps {
 }
 
 export function CourseGradingWeightsFields({
+  fieldIssue,
   miniTestWeight,
   midtermWeight,
   finalWeight,
@@ -41,6 +46,8 @@ export function CourseGradingWeightsFields({
           Công thức điểm tổng kết
         </span>
         <span
+          {...dialogFieldProps("course-weight-total", fieldIssue)}
+          tabIndex={-1}
           data-testid="course-weights-sum"
           className={`num inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold ${
             isValid
@@ -52,22 +59,25 @@ export function CourseGradingWeightsFields({
         </span>
       </div>
 
+      <DialogFieldError field="course-weight-total" issue={fieldIssue} />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
           <label htmlFor="course-mini-test-weight" className={DIALOG_LABEL_CLS}>
             Tỷ trọng Mini-test (%) <span className="text-[var(--red)]">*</span>
           </label>
           <input
-            id="course-mini-test-weight"
-            type="number"
-            min={0}
-            max={100}
-            step={1}
+            {...dialogFieldProps("course-mini-test-weight", fieldIssue)}
+            type="text"
+            inputMode="numeric"
+            maxLength={3}
             required
             value={miniTestWeight}
-            onChange={(e) => onChangeMiniTestWeight(e.target.value)}
+            onChange={(e) => {
+              if (/^\d*$/.test(e.target.value)) onChangeMiniTestWeight(e.target.value);
+            }}
             className={`${DIALOG_INPUT_CLS} num`}
           />
+          <DialogFieldError field="course-mini-test-weight" issue={fieldIssue} />
         </div>
 
         <div className="space-y-1.5">
@@ -75,16 +85,18 @@ export function CourseGradingWeightsFields({
             Giữa kỳ (%) <span className="text-[var(--red)]">*</span>
           </label>
           <input
-            id="course-midterm-weight"
-            type="number"
-            min={0}
-            max={100}
-            step={1}
+            {...dialogFieldProps("course-midterm-weight", fieldIssue)}
+            type="text"
+            inputMode="numeric"
+            maxLength={3}
             required
             value={midtermWeight}
-            onChange={(e) => onChangeMidtermWeight(e.target.value)}
+            onChange={(e) => {
+              if (/^\d*$/.test(e.target.value)) onChangeMidtermWeight(e.target.value);
+            }}
             className={`${DIALOG_INPUT_CLS} num`}
           />
+          <DialogFieldError field="course-midterm-weight" issue={fieldIssue} />
         </div>
 
         <div className="space-y-1.5">
@@ -92,16 +104,18 @@ export function CourseGradingWeightsFields({
             Cuối kỳ (%) <span className="text-[var(--red)]">*</span>
           </label>
           <input
-            id="course-final-weight"
-            type="number"
-            min={0}
-            max={100}
-            step={1}
+            {...dialogFieldProps("course-final-weight", fieldIssue)}
+            type="text"
+            inputMode="numeric"
+            maxLength={3}
             required
             value={finalWeight}
-            onChange={(e) => onChangeFinalWeight(e.target.value)}
+            onChange={(e) => {
+              if (/^\d*$/.test(e.target.value)) onChangeFinalWeight(e.target.value);
+            }}
             className={`${DIALOG_INPUT_CLS} num`}
           />
+          <DialogFieldError field="course-final-weight" issue={fieldIssue} />
         </div>
 
         <div className="space-y-1.5">
@@ -109,16 +123,17 @@ export function CourseGradingWeightsFields({
             Điểm Đạt (thang 10) <span className="text-[var(--red)]">*</span>
           </label>
           <input
-            id="course-passing-score"
-            type="number"
-            min={0}
-            max={10}
-            step={0.05}
+            {...dialogFieldProps("course-passing-score", fieldIssue)}
+            type="text"
+            inputMode="decimal"
             required
             value={passingScore}
-            onChange={(e) => onChangePassingScore(e.target.value)}
+            onChange={(e) => {
+              if (/^\d*(?:[.,]\d{0,2})?$/.test(e.target.value)) onChangePassingScore(e.target.value);
+            }}
             className={`${DIALOG_INPUT_CLS} num`}
           />
+          <DialogFieldError field="course-passing-score" issue={fieldIssue} />
         </div>
       </div>
 

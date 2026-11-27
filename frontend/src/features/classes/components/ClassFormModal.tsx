@@ -1,6 +1,8 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
+import { COURSE_LEVEL_OPTIONS, type CourseLevel } from '@/features/courses/api/courses.api';
+import { formatPassingScore } from '@/features/courses/utils/course-grading.util';
 import type { ClassItem, ClassStatus } from '@/features/classes/api/classes.api';
 import { ClassScheduleFields } from '@/features/classes/components/ClassScheduleFields';
 import { TeacherPicker } from '@/features/classes/components/TeacherPicker';
@@ -12,6 +14,8 @@ import {
   DIALOG_LABEL_CLS as LABEL_CLS,
   DialogActions,
   DialogError,
+  DialogFieldError,
+  dialogFieldProps,
 } from '@/features/common/components/BaseDialog';
 
 export interface ClassFormModalProps {
@@ -33,17 +37,17 @@ function ClassFormModalContent({ mode, initialData, onClose, onSuccess }: ClassF
     (c) => c.isActive || (mode === 'edit' && c.id === initialData?.courseId),
   );
   const form = useClassForm({ mode, initialData, courses: courseOptions.courses, onSuccess });
-  const { values, set, derived } = form;
+  const { values, set, derived, fieldIssue } = form;
+  const [level, setLevelFilter] = useState<CourseLevel | ''>(initialData?.course.level ?? '');
+  const selectedCourse = availableCourses.find((course) => course.id === values.courseId);
 
   return (
     <BaseDialog
-      eyebrow="班级管理 · THIẾT LẬP LỚP HỌC"
       title={mode === 'create' ? 'Mở Lớp Học HSK Mới' : `Cập Nhật Lớp ${initialData?.code ?? ''}`}
       onClose={onClose}
       busy={form.submitting}
       maxWidthClass="max-w-2xl"
     >
-      <DialogError message={form.formError} />
 
       <form onSubmit={(e) => void form.submit(e)} noValidate className="mt-4 space-y-4">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -52,22 +56,38 @@ function ClassFormModalContent({ mode, initialData, onClose, onSuccess }: ClassF
               Mã lớp học <span className="text-[var(--red)]">*</span>
             </label>
             <input
-              id="class-code"
+              {...dialogFieldProps("class-code", fieldIssue)}
               type="text"
               maxLength={20}
               required
-              placeholder="VD: HSK1-K26-01"
+              placeholder="VD: 26H1.1"
               value={values.code}
-              onChange={(e) => set.code(e.target.value.toUpperCase())}
+              onChange={(e) => {
+                const value = e.target.value.toUpperCase();
+                if (/^[A-Z0-9_.-]*$/.test(value)) set.code(value);
+              }}
               className={`${INPUT_CLS} font-semibold num`}
             />
+            <DialogFieldError field="class-code" issue={fieldIssue} />
           </div>
-          <div className="space-y-1.5 sm:col-span-2">
+          <div className="space-y-1.5">
+            <label htmlFor="class-level" className={LABEL_CLS}>Cấp độ</label>
+            <select id="class-level" value={level} disabled={derived.isCourseLocked || courseOptions.loading}
+              onChange={(event) => {
+                const nextLevel = event.target.value as CourseLevel | '';
+                setLevelFilter(nextLevel);
+                if (nextLevel && selectedCourse?.level !== nextLevel) set.courseId('');
+              }} className={INPUT_CLS}>
+              <option value="">Tất cả cấp độ</option>
+              {COURSE_LEVEL_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            </select>
+          </div>
+          <div className="space-y-1.5">
             <label htmlFor="class-course" className={LABEL_CLS}>
               Khóa học HSK <span className="text-[var(--red)]">*</span>
             </label>
             <select
-              id="class-course"
+              {...dialogFieldProps("class-course", fieldIssue)}
               value={values.courseId}
               disabled={derived.isCourseLocked || courseOptions.loading}
               onChange={(e) => set.courseId(e.target.value)}
@@ -76,13 +96,14 @@ function ClassFormModalContent({ mode, initialData, onClose, onSuccess }: ClassF
               <option value="">
                 {courseOptions.loading ? 'Đang tải khóa học...' : '-- Chọn khóa học --'}
               </option>
-              {availableCourses.map((c) => (
+              {availableCourses.filter((c) => !level || c.level === level).map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.code} — {c.name}
                   {c.defaultSessions ? ` (${c.defaultSessions} buổi)` : ''}
                 </option>
               ))}
             </select>
+            <DialogFieldError field="class-course" issue={fieldIssue} />
             {courseOptions.error ? (
               <div
                 role="alert"
@@ -106,7 +127,15 @@ function ClassFormModalContent({ mode, initialData, onClose, onSuccess }: ClassF
           </div>
         </div>
 
+        {selectedCourse ? (
+          <p className="rounded-lg border border-[var(--line)] bg-[var(--surface)] p-3 text-sm text-[var(--ink-2)]">
+            <strong>Công thức điểm tổng kết của khóa</strong><br />
+            Mini-test {selectedCourse.miniTestWeight}% · Giữa kỳ {selectedCourse.midtermWeight}% ·
+            Cuối kỳ {selectedCourse.finalWeight}% · Điểm đạt {formatPassingScore(selectedCourse.passingScore)}/10
+          </p>
+        ) : null}
         <ClassScheduleFields
+          fieldIssue={fieldIssue}
           scheduleDays={values.scheduleDays}
           scheduleStartTime={values.scheduleStartTime}
           scheduleEndTime={values.scheduleEndTime}
@@ -123,14 +152,14 @@ function ClassFormModalContent({ mode, initialData, onClose, onSuccess }: ClassF
               Ngày khai giảng <span className="text-[var(--red)]">*</span>
             </label>
             <input
-              id="class-start-date"
+              {...dialogFieldProps("class-start-date", fieldIssue, derived.isStartDateLocked ? "class-start-date-lock-hint" : undefined)}
               type="date"
               disabled={derived.isStartDateLocked}
-              aria-describedby={derived.isStartDateLocked ? 'class-start-date-lock-hint' : undefined}
               value={values.startDate}
               onChange={(e) => set.startDate(e.target.value)}
               className={`${INPUT_CLS} num`}
             />
+            <DialogFieldError field="class-start-date" issue={fieldIssue} />
             {derived.isStartDateLocked ? (
               <p id="class-start-date-lock-hint" className="text-xs font-medium text-[var(--amber)]">
                 Không thể đổi ngày khai giảng khi lớp đã có buổi hoàn thành hoặc dữ liệu điểm danh.
@@ -142,14 +171,17 @@ function ClassFormModalContent({ mode, initialData, onClose, onSuccess }: ClassF
               Tổng số buổi <span className="text-[var(--red)]">*</span>
             </label>
             <input
-              id="class-total-sessions"
-              type="number"
-              min={1}
-              max={200}
+              {...dialogFieldProps("class-total-sessions", fieldIssue)}
+              type="text"
+              inputMode="numeric"
+              maxLength={3}
               value={values.totalSessions}
-              onChange={(e) => set.totalSessions(e.target.value)}
+              onChange={(e) => {
+                if (/^\d*$/.test(e.target.value)) set.totalSessions(e.target.value);
+              }}
               className={`${INPUT_CLS} num`}
             />
+            <DialogFieldError field="class-total-sessions" issue={fieldIssue} />
           </div>
           <div className="space-y-1.5">
             <span className={LABEL_CLS}>Ngày kết thúc dự kiến</span>
@@ -164,7 +196,7 @@ function ClassFormModalContent({ mode, initialData, onClose, onSuccess }: ClassF
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="sm:col-span-2">
-            <TeacherPicker selected={values.teacher} onSelect={set.teacher} />
+            <TeacherPicker selected={values.teacher} onSelect={set.teacher} fieldIssue={fieldIssue} />
           </div>
           <div className="space-y-1.5">
             <label htmlFor="class-status" className={LABEL_CLS}>
@@ -189,13 +221,14 @@ function ClassFormModalContent({ mode, initialData, onClose, onSuccess }: ClassF
                 Ngày bắt đầu nhận lớp của GV mới
               </label>
               <input
-                id="teacher-assigned-from"
+                {...dialogFieldProps("teacher-assigned-from", fieldIssue)}
                 type="date"
                 max={form.todayIso}
                 value={values.teacherAssignedFrom}
                 onChange={(e) => set.teacherAssignedFrom(e.target.value)}
                 className={`${INPUT_CLS} num`}
               />
+              <DialogFieldError field="teacher-assigned-from" issue={fieldIssue} />
               <p className="text-xs text-[var(--ink-2)]">
                 Quyền phụ trách chuyển ngay khi lưu; chưa hỗ trợ đặt lịch bàn giao vào ngày tương lai.
               </p>
@@ -208,7 +241,6 @@ function ClassFormModalContent({ mode, initialData, onClose, onSuccess }: ClassF
                 id="teacher-change-reason"
                 type="text"
                 maxLength={255}
-                placeholder="VD: Bàn giao lớp theo phân công học vụ"
                 value={values.teacherChangeReason}
                 onChange={(e) => set.teacherChangeReason(e.target.value)}
                 className={INPUT_CLS}
@@ -225,13 +257,13 @@ function ClassFormModalContent({ mode, initialData, onClose, onSuccess }: ClassF
             id="class-notes"
             rows={2}
             maxLength={1000}
-            placeholder="Ghi chú phòng học, link nhóm lớp hoặc lưu ý đào tạo..."
             value={values.notes}
             onChange={(e) => set.notes(e.target.value)}
             className={INPUT_CLS}
           />
         </div>
 
+        <DialogError message={form.formError} />
         <DialogActions
           onCancel={onClose}
           submitLabel={mode === 'create' ? 'Tạo lớp học' : 'Lưu thay đổi'}

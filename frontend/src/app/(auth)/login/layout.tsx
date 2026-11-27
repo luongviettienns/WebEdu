@@ -8,7 +8,7 @@ import {
 } from '@/lib/seo';
 
 const LOGIN_DESCRIPTION =
-  'Đăng nhập hệ thống quản lý học tập Trung Tâm TD Hán Ngữ để xem lịch học, điểm danh, làm bài tập HSK và theo dõi kết quả học tập.';
+  'Đăng nhập hệ thống quản lý học tập Trạm Hán Ngữ Nihao để xem lịch học, điểm danh, làm bài tập HSK và theo dõi kết quả học tập.';
 
 export const metadata: Metadata = {
   title: 'Đăng nhập',

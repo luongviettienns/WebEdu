@@ -4,7 +4,7 @@ import { NOINDEX_ROBOTS } from '@/lib/seo';
 
 export const metadata: Metadata = {
   title: 'Đặt lại mật khẩu',
-  description: 'Thiết lập mật khẩu mới cho tài khoản hệ thống Trung Tâm TD Hán Ngữ.',
+  description: 'Thiết lập mật khẩu mới cho tài khoản hệ thống Trạm Hán Ngữ Nihao.',
   robots: NOINDEX_ROBOTS,
 };
 

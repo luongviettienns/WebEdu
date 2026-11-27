@@ -80,9 +80,9 @@ export class CreateClassDto {
   )
   @IsString()
   @Length(2, 20, { message: 'Mã lớp học phải từ 2 đến 20 ký tự' })
-  @Matches(/^[A-Z0-9_-]+$/, {
+  @Matches(/^[A-Z0-9_.-]+$/, {
     message:
-      'Mã lớp học chỉ gồm chữ cái in hoa, chữ số, dấu gạch ngang hoặc gạch dưới',
+      'Mã lớp học chỉ gồm chữ cái in hoa, chữ số, dấu chấm, gạch ngang hoặc gạch dưới',
   })
   code!: string;
 
@@ -141,9 +141,9 @@ export class UpdateClassDto {
   )
   @IsString()
   @Length(2, 20, { message: 'Mã lớp học phải từ 2 đến 20 ký tự' })
-  @Matches(/^[A-Z0-9_-]+$/, {
+  @Matches(/^[A-Z0-9_.-]+$/, {
     message:
-      'Mã lớp học chỉ gồm chữ cái in hoa, chữ số, dấu gạch ngang hoặc gạch dưới',
+      'Mã lớp học chỉ gồm chữ cái in hoa, chữ số, dấu chấm, gạch ngang hoặc gạch dưới',
   })
   code?: string;
 

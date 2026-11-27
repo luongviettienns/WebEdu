@@ -16,6 +16,10 @@ import {
   DIALOG_LABEL_CLS,
   DialogActions,
   DialogError,
+  DialogFieldError,
+  dialogFieldProps,
+  focusDialogField,
+  type DialogFieldIssue,
 } from '@/features/common/components/BaseDialog';
 import { extractErrorMessage, isUnauthorizedError } from '@/lib/api-client';
 
@@ -57,11 +61,18 @@ export function CourseFormModal({
   const [description, setDescription] = useState<string>(selectedCourse?.description ?? '');
   const [isActive, setIsActive] = useState<boolean>(selectedCourse?.isActive ?? true);
   const [formError, setFormError] = useState<string>('');
+  const [fieldIssue, setFieldIssue] = useState<DialogFieldIssue | null>(null);
   const [submitting, setSubmitting] = useState<boolean>(false);
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const form = event.currentTarget;
+    const showFieldError = (field: string, message: string) => {
+      setFieldIssue({ field, message });
+      focusDialogField(form, field);
+    };
     setFormError('');
+    setFieldIssue(null);
 
     const normalizedCode = code.trim().toUpperCase();
     const trimmedName = name.trim();
@@ -72,13 +83,14 @@ export function CourseFormModal({
       normalizedCode.length > 30 ||
       !/^[A-Z0-9_-]+$/.test(normalizedCode)
     ) {
-      setFormError(
+      showFieldError(
+        'course-code',
         'Mã khóa học phải từ 2 đến 30 ký tự (chữ in hoa, chữ số, gạch ngang hoặc gạch dưới)',
       );
       return;
     }
     if (trimmedName.length < 2 || trimmedName.length > 150) {
-      setFormError('Tên khóa học bắt buộc từ 2 đến 150 ký tự');
+      showFieldError('course-name', 'Tên khóa học bắt buộc từ 2 đến 150 ký tự');
       return;
     }
 
@@ -86,7 +98,7 @@ export function CourseFormModal({
     if (trimmedSessions !== '') {
       const numeric = Number(trimmedSessions);
       if (!Number.isInteger(numeric) || numeric < 1 || numeric > 200) {
-        setFormError('Số buổi mặc định phải là số nguyên từ 1 đến 200 buổi');
+        showFieldError('course-sessions', 'Số buổi mặc định phải là số nguyên từ 1 đến 200 buổi');
         return;
       }
       parsedSessions = numeric;
@@ -99,7 +111,7 @@ export function CourseFormModal({
       passingScore,
     });
     if (!gradingValidation.ok) {
-      setFormError(gradingValidation.error);
+      showFieldError(gradingValidation.field, gradingValidation.error);
       return;
     }
 
@@ -126,7 +138,12 @@ export function CourseFormModal({
         onAuthError(error);
         return;
       }
-      setFormError(extractErrorMessage(error, 'Không thể lưu thông tin khóa học'));
+      const message = extractErrorMessage(error, 'Không thể lưu thông tin khóa học');
+      if (message.startsWith('Mã khóa học')) {
+        showFieldError('course-code', message);
+      } else {
+        setFormError(message);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -134,12 +151,10 @@ export function CourseFormModal({
 
   return (
     <BaseDialog
-      eyebrow="课程设置 · THIẾT LẬP KHÓA HỌC"
       title={mode === 'create' ? 'Thêm Khóa Học HSK Mới' : 'Chỉnh Sửa Thông Tin Khóa Học'}
       onClose={onClose}
       busy={submitting}
     >
-      <DialogError message={formError} />
 
         <form onSubmit={(e) => void handleSubmit(e)} noValidate className="mt-4 space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -148,15 +163,19 @@ export function CourseFormModal({
                 Mã khóa học <span className="text-[var(--red)]">*</span>
               </label>
               <input
-                id="course-code"
+                {...dialogFieldProps("course-code", fieldIssue)}
                 type="text"
                 maxLength={30}
                 required
                 placeholder="VD: HSK1, HSK3-TC, GT-CB"
                 value={code}
-                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                onChange={(e) => {
+                  const value = e.target.value.toUpperCase();
+                  if (/^[A-Z0-9_-]*$/.test(value)) setCode(value);
+                }}
                 className={`${DIALOG_INPUT_CLS} font-semibold num`}
               />
+              <DialogFieldError field="course-code" issue={fieldIssue} />
             </div>
 
             <div className="space-y-1.5">
@@ -181,7 +200,7 @@ export function CourseFormModal({
               Tên khóa học <span className="text-[var(--red)]">*</span>
             </label>
             <input
-              id="course-name"
+              {...dialogFieldProps("course-name", fieldIssue)}
               type="text"
               maxLength={150}
               required
@@ -190,23 +209,26 @@ export function CourseFormModal({
               onChange={(e) => setName(e.target.value)}
               className={DIALOG_INPUT_CLS}
             />
+            <DialogFieldError field="course-name" issue={fieldIssue} />
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <label htmlFor="course-sessions" className={DIALOG_LABEL_CLS}>
-                Số buổi mặc định (gợi ý khi mở lớp)
+                Số buổi mặc định
               </label>
               <input
-                id="course-sessions"
-                type="number"
-                min={1}
-                max={200}
-                placeholder="VD: 24"
+                {...dialogFieldProps("course-sessions", fieldIssue)}
+                type="text"
+                inputMode="numeric"
+                maxLength={3}
                 value={defaultSessions}
-                onChange={(e) => setDefaultSessions(e.target.value)}
+                onChange={(e) => {
+                  if (/^\d*$/.test(e.target.value)) setDefaultSessions(e.target.value);
+                }}
                 className={`${DIALOG_INPUT_CLS} num`}
               />
+              <DialogFieldError field="course-sessions" issue={fieldIssue} />
             </div>
 
             <div className="space-y-1.5">
@@ -224,6 +246,7 @@ export function CourseFormModal({
           </div>
 
           <CourseGradingWeightsFields
+            fieldIssue={fieldIssue}
             miniTestWeight={miniTestWeight}
             midtermWeight={midtermWeight}
             finalWeight={finalWeight}
@@ -240,13 +263,13 @@ export function CourseFormModal({
               id="course-description"
               rows={3}
               maxLength={1000}
-              placeholder="Ghi chú giáo trình chuẩn, mục tiêu đầu ra..."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               className={DIALOG_INPUT_CLS}
             />
           </div>
 
+          <DialogError message={formError} />
           <DialogActions
             onCancel={onClose}
             submitLabel="Lưu khóa học"

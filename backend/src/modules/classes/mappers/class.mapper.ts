@@ -19,7 +19,7 @@ import type {
   ClassTeacherHistoryItemDto,
 } from '../classes.types.js';
 
-export const CLASS_CODE_REGEX = /^[A-Z0-9_-]{2,20}$/;
+export const CLASS_CODE_REGEX = /^[A-Z0-9_.-]{2,20}$/;
 
 export const CLASS_ITEM_INCLUDE = {
   course: {
@@ -81,7 +81,7 @@ export function normalizeAndValidateClassCode(rawCode: string): string {
   const code = rawCode.trim().toUpperCase();
   if (!CLASS_CODE_REGEX.test(code)) {
     throw new BadRequestException(
-      'Mã lớp học phải từ 2 đến 20 ký tự và chỉ gồm chữ cái in hoa, chữ số, dấu gạch ngang hoặc gạch dưới',
+      'Mã lớp học phải từ 2 đến 20 ký tự và chỉ gồm chữ cái in hoa, chữ số, dấu chấm, gạch ngang hoặc gạch dưới',
     );
   }
   return code;

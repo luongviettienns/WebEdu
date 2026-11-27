@@ -15,6 +15,7 @@ import {
   getTodayVnIsoDate,
   validateClassFormInput,
 } from '@/features/classes/utils/schedule.util';
+import { focusDialogField, type DialogFieldIssue } from '@/features/common/components/BaseDialog';
 import { extractErrorMessage } from '@/lib/api-client';
 
 export interface UseClassFormArgs {
@@ -54,6 +55,7 @@ export function useClassForm({ mode, initialData, courses, onSuccess }: UseClass
   const [status, setStatus] = useState<ClassStatus>(initialData?.status === 'ACTIVE' ? 'ACTIVE' : 'UPCOMING');
   const [notes, setNotes] = useState(initialData?.notes ?? '');
   const [formError, setFormError] = useState('');
+  const [fieldIssue, setFieldIssue] = useState<DialogFieldIssue | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [previewResult, setPreviewResult] = useState<{
     expectedEndDate: string | null;
@@ -164,7 +166,13 @@ export function useClassForm({ mode, initialData, courses, onSuccess }: UseClass
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const form = event.currentTarget;
+    const showFieldError = (issue: DialogFieldIssue) => {
+      setFieldIssue(issue);
+      focusDialogField(form, issue.field);
+    };
     setFormError('');
+    setFieldIssue(null);
     const normalizedCode = code.trim().toUpperCase();
     const trimmedStartDate = startDate.trim();
     const parsedSessions = Number(totalSessions.trim());
@@ -183,7 +191,7 @@ export function useClassForm({ mode, initialData, courses, onSuccess }: UseClass
       todayIso,
     });
     if (validationError) {
-      setFormError(validationError);
+      showFieldError(validationError);
       return;
     }
 
@@ -219,7 +227,12 @@ export function useClassForm({ mode, initialData, courses, onSuccess }: UseClass
             });
       onSuccess(saved);
     } catch (error) {
-      setFormError(extractErrorMessage(error, 'Không thể lưu thông tin lớp học'));
+      const message = extractErrorMessage(error, 'Không thể lưu thông tin lớp học');
+      if (message.startsWith('Mã lớp học')) {
+        showFieldError({ field: 'class-code', message });
+      } else {
+        setFormError(message);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -264,6 +277,7 @@ export function useClassForm({ mode, initialData, courses, onSuccess }: UseClass
       scheduleTextPreview,
     },
     formError,
+    fieldIssue,
     submitting,
     submit,
   };

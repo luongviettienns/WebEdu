@@ -39,7 +39,7 @@ export function SidebarBrand({ homeHref = '/login', onNavigate }: SidebarBrandPr
             {centerName}
           </div>
           <div className="text-[11.5px] text-[var(--ink-2)] truncate mt-0.5 font-normal">
-            Quản lý lớp học · <span className="font-han text-[12px]">汉语中心</span>
+            Quản lý lớp học · <span lang="zh-Hans" className="font-han text-[12px]">汉语中心</span>
           </div>
         </div>
       </Link>

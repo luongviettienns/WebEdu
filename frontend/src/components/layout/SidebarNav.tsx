@@ -28,6 +28,7 @@ export function SidebarNav({ groups, user, onItemClick }: SidebarNavProps) {
             {group.items.map((item) => {
               const isActive =
                 pathname === item.href ||
+                (item.href === '/admin/classes' && pathname === '/admin/courses') ||
                 (item.href !== '/admin/students' && pathname.startsWith(item.href));
 
               return (
@@ -51,7 +52,7 @@ export function SidebarNav({ groups, user, onItemClick }: SidebarNavProps) {
                   )}
                   <div className="flex items-center gap-2 truncate">
                     <span className="truncate">{item.label}</span>
-                    <span className="font-han text-[12px] text-[var(--ink-2)] font-medium">
+                    <span lang="zh-Hans" className="font-han text-[12px] text-[var(--ink-2)] font-medium">
                       {item.han}
                     </span>
                   </div>

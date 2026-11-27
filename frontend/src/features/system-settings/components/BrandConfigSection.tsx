@@ -1,5 +1,7 @@
 'use client';
 
+import { DEFAULT_SITE_NAME } from '@/lib/seo';
+
 import Image from 'next/image';
 import React, { useRef, useState } from 'react';
 import { updateSystemConfig } from '@/features/system-settings/api/system-settings.api';
@@ -175,7 +177,7 @@ export function BrandConfigSection({
             required
             value={centerName}
             onChange={(e) => onCenterNameChange(e.target.value)}
-            placeholder="Trung Tâm TD Hán Ngữ"
+            placeholder={DEFAULT_SITE_NAME}
             className="w-full rounded-lg border border-[var(--line-2)] bg-white px-3.5 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--blue)] focus:outline-none focus:ring-2 focus:ring-[var(--blue)]/20"
           />
         </div>

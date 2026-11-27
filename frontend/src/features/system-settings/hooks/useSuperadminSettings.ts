@@ -1,5 +1,7 @@
 'use client';
 
+import { DEFAULT_SITE_NAME } from '@/lib/seo';
+
 import { useEffect, useState } from 'react';
 import {
   listAuditLogs,
@@ -34,7 +36,7 @@ export function useSuperadminSettings(onAuthError: (error: unknown) => boolean) 
   const [usersLoading, setUsersLoading] = useState<boolean>(!initialUsers);
   const [userErrorBanner, setUserErrorBanner] = useState<string>('');
 
-  const [centerName, setCenterName] = useState<string>('Trung Tâm TD Hán Ngữ');
+  const [centerName, setCenterName] = useState<string>(DEFAULT_SITE_NAME);
   const [centerLogoBase64, setCenterLogoBase64] = useState<string | null>(null);
 
   const [initialAudit] = useState(
@@ -69,7 +71,7 @@ export function useSuperadminSettings(onAuthError: (error: unknown) => boolean) 
     void (async () => {
       const cfg = await refreshSharedBrandConfig(false);
       if (!active) return;
-      setCenterName(cfg.centerName || 'Trung Tâm TD Hán Ngữ');
+      setCenterName(cfg.centerName || DEFAULT_SITE_NAME);
       setCenterLogoBase64(normalizeAndVerifyLogoDataUrl(cfg.centerLogo));
     })();
     return () => {

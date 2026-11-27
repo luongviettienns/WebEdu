@@ -184,8 +184,8 @@ export default function RegisterPage() {
       <main className="w-full lg:w-1/2 flex items-center justify-center p-4 sm:p-6 lg:p-6 overflow-y-auto">
         <div className="w-full max-w-[540px]">
           <div className="mb-3.5 text-center lg:text-left">
-            <div className="font-han text-xs tracking-widest text-[var(--red-ink)] uppercase mb-1">
-              注册 · HỌC VIÊN HSK
+            <div className="font-sans text-xs tracking-widest text-[var(--red-ink)] uppercase mb-1">
+              <span lang="zh-Hans" className="font-han">注册</span> · HỌC VIÊN HSK
             </div>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--ink)]">
               Đăng Ký Tài Khoản Học Viên

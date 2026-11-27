@@ -97,7 +97,7 @@ export class UpdateUserRolesStatusDto {
 }
 
 export class UpdateSystemConfigDto {
-  @ApiProperty({ example: 'Trung Tâm TD Hán Ngữ' })
+  @ApiProperty({ example: 'Trạm Hán Ngữ Nihao' })
   @IsString()
   @MaxLength(200)
   centerName!: string;

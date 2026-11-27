@@ -87,8 +87,8 @@ function ResetPasswordFormContent() {
       <main className="w-full lg:w-1/2 flex items-center justify-center p-4 sm:p-6 lg:p-8">
         <div className="w-full max-w-[420px]">
           <div className="mb-4 text-center lg:text-left">
-            <div className="font-han text-xs tracking-widest text-[var(--red)] uppercase mb-1">
-              重置密码 · ĐẶT LẠI MẬT KHẨU
+            <div className="font-sans text-xs tracking-widest text-[var(--red)] uppercase mb-1">
+              <span lang="zh-Hans" className="font-han">重置密码</span> · ĐẶT LẠI MẬT KHẨU
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-[var(--ink)]">
               Đặt Lại Mật Khẩu Mới

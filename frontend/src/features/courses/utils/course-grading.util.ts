@@ -14,7 +14,7 @@ export interface ParsedCourseGradingValues {
 
 function parseIntegerWeight(raw: string): number | null {
   const trimmed = raw.trim();
-  if (!trimmed) return null;
+  if (!/^\d+$/.test(trimmed)) return null;
   const num = Number(trimmed);
   if (!Number.isInteger(num) || num < 0 || num > 100) return null;
   return num;
@@ -54,7 +54,7 @@ export function formatPassingScore(value: number | null | undefined): string {
 
 export function validateCourseGradingInputs(
   values: CourseGradingFormValues,
-): { ok: true; data: ParsedCourseGradingValues } | { ok: false; error: string } {
+): { ok: true; data: ParsedCourseGradingValues } | { ok: false; error: string; field: string } {
   const miniTestWeight = parseIntegerWeight(values.miniTestWeight);
   const midtermWeight = parseIntegerWeight(values.midtermWeight);
   const finalWeight = parseIntegerWeight(values.finalWeight);
@@ -62,6 +62,9 @@ export function validateCourseGradingInputs(
   if (miniTestWeight === null || midtermWeight === null || finalWeight === null) {
     return {
       ok: false,
+      field: miniTestWeight === null
+        ? 'course-mini-test-weight'
+        : midtermWeight === null ? 'course-midterm-weight' : 'course-final-weight',
       error: 'Tỷ trọng Mini-test, Giữa kỳ và Cuối kỳ phải là số nguyên từ 0 đến 100%',
     };
   }
@@ -69,20 +72,22 @@ export function validateCourseGradingInputs(
   if (miniTestWeight + midtermWeight + finalWeight !== 100) {
     return {
       ok: false,
+      field: 'course-weight-total',
       error: 'Tổng tỷ trọng Mini-test + Giữa kỳ + Cuối kỳ phải bằng 100%',
     };
   }
 
   const trimmedPass = values.passingScore.trim();
-  const passingScore = Number(trimmedPass);
+  const passingScore = Number(trimmedPass.replace(',', '.'));
   if (
-    !trimmedPass ||
+    !/^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(trimmedPass) ||
     !Number.isFinite(passingScore) ||
     passingScore < 0 ||
     passingScore > 10
   ) {
     return {
       ok: false,
+      field: 'course-passing-score',
       error: 'Điểm Đạt (thang 10) phải là số từ 0 đến 10',
     };
   }

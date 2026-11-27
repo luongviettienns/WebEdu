@@ -249,7 +249,10 @@ test.describe('Phase 8 — Grading Formula, Progress Tracking, Zero-Leak & Admin
     const dialog = page.getByRole('dialog', { name: 'Chỉnh Sửa Thông Tin Khóa Học' });
     await expect(dialog).toBeVisible();
 
-    await dialog.locator('#course-mini-test-weight').fill('30');
+    const miniWeight = dialog.locator('#course-mini-test-weight');
+    await miniWeight.fill('20abc');
+    await expect(miniWeight).toHaveValue('20');
+    await miniWeight.fill('30');
     await dialog.locator('#course-midterm-weight').fill('30');
     await dialog.locator('#course-final-weight').fill('50');
     await expect(dialog.getByTestId('course-weights-sum')).toContainText('110% / 100%');
@@ -258,8 +261,9 @@ test.describe('Phase 8 — Grading Formula, Progress Tracking, Zero-Leak & Admin
       'Tổng tỷ trọng Mini-test + Giữa kỳ + Cuối kỳ phải bằng 100%',
     );
 
+    await expect(dialog.getByTestId('course-weights-sum')).toBeFocused();
     await dialog.locator('#course-midterm-weight').fill('20');
-    await dialog.locator('#course-passing-score').fill('5.5');
+    await dialog.locator('#course-passing-score').fill('5,5');
     await expect(dialog.getByTestId('course-weights-sum')).toContainText('100% / 100%');
     await dialog.getByRole('button', { name: 'Lưu khóa học' }).click();
 

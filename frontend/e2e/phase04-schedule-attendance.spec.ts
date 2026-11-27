@@ -144,8 +144,27 @@ test.describe('Phase 4 Browser QA — Schedules, Attendance, 30% Warning & Audit
     expect(hydrationErrors).toEqual([]);
   });
 
-  test('P4-E2E-2: Teacher /teacher/schedules, 3-state attendance save + audit edit + matrix', async ({ page }) => {
+  test('P4-E2E-2: Teacher /teacher/schedules, 3-state attendance save + audit edit + matrix', async ({ page, baseURL }) => {
     const { pageErrors, hydrationErrors } = attachStrictGuards(page);
+    const admin = await playwrightRequest.newContext({ extraHTTPHeaders: { Origin: baseURL! } });
+    let sessionLabel: string;
+    try {
+      const login = await admin.post(`${API_BASE_URL}/auth/login`, {
+        data: { email: 'admin@webedu.vn', password: 'Password@123' },
+      });
+      expect(login.ok()).toBeTruthy();
+      const classList = await admin.get(`${API_BASE_URL}/classes?search=HSK2-K26-01`);
+      expect(classList.ok()).toBeTruthy();
+      const { id } = (await classList.json()).items[0] as { id: string };
+      const vietnamYesterday = new Date(Date.now() + 7 * 3_600_000 - 86_400_000).toISOString().slice(0, 10);
+      const manual = await admin.post(`${API_BASE_URL}/classes/${id}/sessions`, {
+        data: { sessionDate: vietnamYesterday, startTime: '12:00', endTime: '12:30' },
+      });
+      expect(manual.ok()).toBeTruthy();
+      sessionLabel = `Buổi ${(await manual.json()).session.sessionNumber}`;
+    } finally {
+      await admin.dispose();
+    }
 
     await loginThroughUi(page, 'teacher.lan@webedu.vn');
     await page.goto('/teacher/schedules');
@@ -159,13 +178,11 @@ test.describe('Phase 4 Browser QA — Schedules, Attendance, 30% Warning & Audit
     await page.getByRole('tab', { name: 'Lịch học' }).click();
 
     const sessionsTable = page.getByTestId('class-sessions-table');
-    const markableRow = sessionsTable
-      .locator('tbody tr', { has: page.getByRole('button', { name: 'Điểm danh' }) })
-      .last();
-    await expect(markableRow).toBeVisible();
-    const sessionLabel = (await markableRow.locator('td').first().innerText()).trim();
+    const sessionRow = sessionsTable.getByRole('row').filter({
+      has: page.getByRole('cell', { name: sessionLabel, exact: true }),
+    });
 
-    await markableRow.getByRole('button', { name: 'Điểm danh' }).click();
+    await sessionRow.getByRole('button', { name: 'Điểm danh' }).click();
     await expect(page.getByRole('heading', { name: /Điểm danh HSK2-K26-01/i })).toBeVisible();
 
     await expect(page.getByText(/Hạn GV sửa:.*\d{2}\/\d{2}\/\d{4} \d{2}:\d{2} \(GMT\+7\)/)).toBeVisible();
@@ -175,11 +192,7 @@ test.describe('Phase 4 Browser QA — Schedules, Attendance, 30% Warning & Audit
     await expect(page.getByText('Đã lưu điểm danh buổi học.')).toBeVisible();
 
     // Edit attendance with required reason -> verify audit history + no-op does not prompt for reason
-    const savedRow = sessionsTable
-      .locator('tbody tr')
-      .filter({ has: page.locator('td').first().filter({ hasText: new RegExp(`^${sessionLabel}$`) }) })
-      .first();
-    await savedRow.getByRole('button', { name: 'Sửa ĐD' }).click();
+    await sessionRow.getByRole('button', { name: 'Sửa ĐD' }).click();
     await expect(page.getByLabel(/Lý do chỉnh sửa điểm danh/i)).toHaveCount(0);
     await page.getByRole('button', { name: 'Có phép', exact: true }).first().click();
     await expect(page.getByLabel(/Lý do chỉnh sửa điểm danh/i)).toBeVisible();
@@ -187,7 +200,7 @@ test.describe('Phase 4 Browser QA — Schedules, Attendance, 30% Warning & Audit
     await page.getByRole('button', { name: 'Cập nhật điểm danh' }).click();
     await expect(page.getByText('Đã lưu điểm danh buổi học.')).toBeVisible();
 
-    await savedRow.getByRole('button', { name: 'Sửa ĐD' }).click();
+    await sessionRow.getByRole('button', { name: 'Sửa ĐD' }).click();
     await expect(page.getByText(/Lịch sử chỉnh sửa \(1\)/)).toBeVisible();
     await expect(page.locator('li', { hasText: /\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}.*Có đơn xin phép E2E/ })).toBeVisible();
     await page.getByRole('button', { name: 'Đóng' }).last().click();

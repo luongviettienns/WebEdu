@@ -18,7 +18,7 @@ assertSafeTestDatabaseUrl(databaseUrl, process.env, true);
 const prisma = new PrismaClient({ datasourceUrl: databaseUrl });
 
 async function main(tx) {
-  console.log('--- Khởi tạo dữ liệu hệ thống Trung Tâm TD Hán Ngữ ---');
+  console.log('--- Khởi tạo dữ liệu hệ thống Trạm Hán Ngữ Nihao ---');
 
   await tx.$executeRawUnsafe(`
     TRUNCATE TABLE
@@ -276,15 +276,15 @@ async function main(tx) {
   // 8. Cấu hình hệ thống chính thức
   await tx.systemSetting.upsert({
     where: { key: 'CENTER_NAME' },
-    update: { value: 'Trung Tâm TD Hán Ngữ' },
+    update: { value: 'Trạm Hán Ngữ Nihao' },
     create: {
       key: 'CENTER_NAME',
-      value: 'Trung Tâm TD Hán Ngữ',
+      value: 'Trạm Hán Ngữ Nihao',
       description: 'Tên trung tâm hiển thị trên hệ thống',
     },
   });
 
-  console.log('✅ Đã khởi tạo thành công dữ liệu chính thức Trung Tâm TD Hán Ngữ!');
+  console.log('✅ Đã khởi tạo thành công dữ liệu chính thức Trạm Hán Ngữ Nihao!');
 }
 
 prisma.$transaction(main, { timeout: 30_000 })

@@ -95,7 +95,7 @@ export class SmtpEmailProvider implements EmailProvider {
     const fromAddress = (
       this.configService.get<string>('SMTP_FROM') ??
       process.env.SMTP_FROM ??
-      'Trung Tâm TD Hán Ngữ <no-reply@webedu.local>'
+      'Trạm Hán Ngữ Nihao <no-reply@webedu.local>'
     ).trim();
 
     const transporter = this.getTransporter({

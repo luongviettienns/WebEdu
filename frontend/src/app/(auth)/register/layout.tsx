@@ -3,7 +3,7 @@ import React from 'react';
 import { buildPublicSocialMetadata, getPublicRobots, getSiteUrl } from '@/lib/seo';
 
 const REGISTER_DESCRIPTION =
-  'Đăng ký tài khoản học viên Trung Tâm TD Hán Ngữ để tham gia lớp tiếng Trung, luyện thi HSK trực tuyến và theo dõi lộ trình học tập.';
+  'Đăng ký tài khoản học viên Trạm Hán Ngữ Nihao để tham gia lớp tiếng Trung, luyện thi HSK trực tuyến và theo dõi lộ trình học tập.';
 
 export const metadata: Metadata = {
   title: 'Đăng ký tài khoản học viên',

@@ -6,15 +6,14 @@ export { getTodayVnIsoDate };
 export const WEEKDAY_OPTIONS: ReadonlyArray<{
   value: number;
   label: string;
-  shortLabel: string;
 }> = [
-  { value: 1, label: 'Thứ 2', shortLabel: 'T2' },
-  { value: 2, label: 'Thứ 3', shortLabel: 'T3' },
-  { value: 3, label: 'Thứ 4', shortLabel: 'T4' },
-  { value: 4, label: 'Thứ 5', shortLabel: 'T5' },
-  { value: 5, label: 'Thứ 6', shortLabel: 'T6' },
-  { value: 6, label: 'Thứ 7', shortLabel: 'T7' },
-  { value: 0, label: 'Chủ nhật', shortLabel: 'CN' },
+  { value: 1, label: 'Thứ 2' },
+  { value: 2, label: 'Thứ 3' },
+  { value: 3, label: 'Thứ 4' },
+  { value: 4, label: 'Thứ 5' },
+  { value: 5, label: 'Thứ 6' },
+  { value: 6, label: 'Thứ 7' },
+  { value: 0, label: 'Chủ nhật' },
 ];
 
 export const QUICK_SCHEDULE_PRESETS: ReadonlyArray<{
@@ -53,42 +52,45 @@ export function validateClassFormInput(input: {
   /** Khi đổi giáo viên: ngày GV mới nhận lớp (không được ở tương lai - chưa hỗ trợ lên lịch). */
   teacherAssignedFrom?: string;
   todayIso?: string;
-}): string | null {
-  if (!/^[A-Z0-9_-]{2,20}$/.test(input.code)) {
-    return 'Mã lớp học phải từ 2 đến 20 ký tự (chữ in hoa, số, - hoặc _)';
+}): { field: string; message: string } | null {
+  if (!/^[A-Z0-9_.-]{2,20}$/.test(input.code)) {
+    return { field: 'class-code', message: 'Mã lớp học phải từ 2 đến 20 ký tự (chữ in hoa, số, dấu chấm, gạch ngang hoặc gạch dưới)' };
   }
   if (!input.courseId) {
-    return 'Vui lòng chọn khóa học HSK';
-  }
-  if (!input.teacherId) {
-    return 'Vui lòng chọn giáo viên phụ trách lớp';
+    return { field: 'class-course', message: 'Vui lòng chọn khóa học HSK' };
   }
   if (input.scheduleDays.length === 0) {
-    return 'Vui lòng chọn ít nhất 1 ngày học trong tuần';
+    return { field: 'class-schedule-days', message: 'Vui lòng chọn ít nhất 1 ngày học trong tuần' };
   }
   if (
     !input.scheduleStartTime ||
     !input.scheduleEndTime ||
     input.scheduleStartTime >= input.scheduleEndTime
   ) {
-    return 'Khung giờ học không hợp lệ (giờ kết thúc phải sau giờ bắt đầu)';
+    return {
+      field: input.scheduleStartTime ? 'class-end-time' : 'class-start-time',
+      message: 'Khung giờ học không hợp lệ (giờ kết thúc phải sau giờ bắt đầu)',
+    };
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.startDate)) {
-    return 'Ngày khai giảng không hợp lệ';
+    return { field: 'class-start-date', message: 'Ngày khai giảng không hợp lệ' };
   }
   if (
     !Number.isInteger(input.parsedSessions) ||
     input.parsedSessions < 1 ||
     input.parsedSessions > MAX_CLASS_TOTAL_SESSIONS
   ) {
-    return 'Tổng số buổi phải là số nguyên từ 1 đến 200 buổi';
+    return { field: 'class-total-sessions', message: 'Tổng số buổi phải là số nguyên từ 1 đến 200 buổi' };
+  }
+  if (!input.teacherId) {
+    return { field: 'class-teacher', message: 'Vui lòng chọn giáo viên phụ trách lớp' };
   }
   if (input.teacherAssignedFrom !== undefined) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.teacherAssignedFrom)) {
-      return 'Ngày nhận lớp của giáo viên mới không hợp lệ';
+      return { field: 'teacher-assigned-from', message: 'Ngày nhận lớp của giáo viên mới không hợp lệ' };
     }
     if (input.teacherAssignedFrom > (input.todayIso ?? getTodayVnIsoDate())) {
-      return 'Chưa hỗ trợ lên lịch bàn giao giáo viên vào ngày tương lai: vui lòng chọn hôm nay hoặc ngày đã qua';
+      return { field: 'teacher-assigned-from', message: 'Chưa hỗ trợ lên lịch bàn giao giáo viên vào ngày tương lai: vui lòng chọn hôm nay hoặc ngày đã qua' };
     }
   }
   return null;

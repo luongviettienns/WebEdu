@@ -66,7 +66,6 @@ function buildAdminSectionItems({
             han: '待分班',
             badge: pendingCount,
           },
-          { href: '/admin/courses', label: 'Khóa học HSK', han: '课程' },
           { href: '/admin/classes', label: 'Quản lý lớp học', han: '班级' },
           { href: '/admin/schedules', label: 'Lịch học', han: '课表' },
         ]
