@@ -11,11 +11,15 @@ node_modules/
 .env.production.local
 *.env
 
+# Local media uploads (Phase 5)
+uploads/
+
 # Production build outputs
 dist/
 build/
 out/
 .next/
+*.tsbuildinfo
 
 # Logs
 logs
@@ -58,3 +62,16 @@ Thumbs.db
 .akit/runs/
 .worktrees/
 .superpowers/
+
+# Stryker mutation testing & Playwright reports
+.stryker-tmp/
+reports/
+!docs/reports/
+playwright-report/
+test-results/
+# Playwright CLI output (may contain credentials)
+.playwright-cli/
+
+# Local manual test files
+/Test/
+

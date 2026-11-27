@@ -1,0 +1,114 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: webedu-deploy-postgres
+    restart: unless-stopped
+    logging: *default-logging
+    command: ["postgres", "-c", "max_connections=50", "-c", "shared_buffers=256MB", "-c", "work_mem=4MB"]
+    mem_limit: 1536m
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgrespassword}
+      POSTGRES_DB: webedu
+      TZ: Asia/Ho_Chi_Minh
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"
+    volumes:
+      - webedu_deploy_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d webedu"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: webedu-deploy-redis
+    restart: unless-stopped
+    logging: *default-logging
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
+    mem_limit: 384m
+    volumes:
+      - webedu_deploy_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    container_name: webedu-deploy-backend
+    restart: unless-stopped
+    logging: *default-logging
+    mem_limit: 1536m
+    env_file:
+      - ./backend/.env
+    environment:
+      NODE_ENV: production
+      NODE_OPTIONS: "--max-old-space-size=1024"
+      PORT: 3001
+      TZ: Asia/Ho_Chi_Minh
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-postgrespassword}@postgres:5432/webedu?schema=public&connection_limit=25&pool_timeout=20
+      REDIS_URL: redis://redis:6379
+      BULLMQ_ENABLED: "true"
+      TRUST_PROXY: "1"
+      UPLOAD_DIR: /app/uploads/media
+      CORS_ORIGIN: ${CORS_ORIGIN:-${PUBLIC_URL:-https://localhost:3000}}
+      FRONTEND_APP_URL: ${PUBLIC_URL:-https://localhost:3000}
+    ports:
+      - "127.0.0.1:${BACKEND_HOST_PORT:-3001}:3001"
+    volumes:
+      - webedu_deploy_uploads:/app/uploads/media
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        BACKEND_ORIGIN: http://backend:3001
+        NEXT_PUBLIC_SITE_URL: ${PUBLIC_URL:-}
+        NEXT_PUBLIC_ALLOW_INDEXING: ${NEXT_PUBLIC_ALLOW_INDEXING:-false}
+    container_name: webedu-deploy-frontend
+    restart: unless-stopped
+    logging: *default-logging
+    mem_limit: 768m
+    environment:
+      NODE_OPTIONS: "--max-old-space-size=512"
+      BACKEND_ORIGIN: http://backend:3001
+    ports:
+      - "127.0.0.1:${FRONTEND_HOST_PORT:-3000}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+volumes:
+  webedu_deploy_postgres_data:
+    driver: local
+  webedu_deploy_redis_data:
+    driver: local
+  webedu_deploy_uploads:
+    driver: local

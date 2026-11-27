@@ -1,0 +1,31 @@
+{
+  "name": "webedu",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Nền tảng giáo dục trực tuyến WebEdu",
+  "scripts": {
+    "dev:frontend": "npm --prefix frontend run dev",
+    "dev:backend": "npm --prefix backend run start:dev",
+    "build:frontend": "npm --prefix frontend run build",
+    "build:backend": "npm --prefix backend run build",
+    "lint:frontend": "npm --prefix frontend run lint",
+    "lint:backend": "npm --prefix backend run lint",
+    "typecheck:frontend": "npm --prefix frontend run typecheck",
+    "typecheck:backend": "npm --prefix backend run typecheck",
+    "test:backend": "npm --prefix backend run test",
+    "test:unit:frontend": "npm --prefix frontend run test:unit",
+    "test:frontend": "npm --prefix frontend run test:e2e",
+    "prisma:generate": "npm --prefix backend run prisma:generate",
+    "prisma:migrate": "npm --prefix backend run prisma:migrate",
+    "seed": "npm --prefix backend run seed",
+    "test:mail": "node scripts/test-smtp.mjs",
+    "demo:start": "node scripts/demo-tunnel.mjs start",
+    "demo:rebuild": "node scripts/demo-tunnel.mjs start --build",
+    "demo:stop": "node scripts/demo-tunnel.mjs stop",
+    "mcp:chrome": "npx chrome-devtools-mcp@latest",
+    "playwright-cli": "playwright-cli"
+  },
+  "devDependencies": {
+    "@playwright/cli": "^0.1.24"
+  }
+}

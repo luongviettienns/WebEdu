@@ -1,0 +1,166 @@
+import { ForbiddenException, Injectable } from '@nestjs/common';
+import { ClassStatus, EnrollmentStatus, Role, type Prisma } from '@prisma/client';
+import { PrismaService } from '../../../common/prisma/prisma.service.js';
+import type { AuthenticatedUser } from '../../../common/auth/auth.types.js';
+
+/**
+ * A teacher is authorized to view student learning records ONLY when:
+ * 1. The student is currently ACTIVE in an UPCOMING/ACTIVE class assigned to that teacher, OR
+ * 2. The student completed (COMPLETED/ACTIVE) a COMPLETED class formerly led by that teacher.
+ * Students who TRANSFERRED or DROPPED out of an ongoing class are NOT operationally accessible.
+ */
+export function buildTeacherAuthorizedEnrollmentFilter(
+  teacherId: string,
+): Prisma.EnrollmentWhereInput {
+  return {
+    OR: [
+      {
+        status: EnrollmentStatus.ACTIVE,
+        class: {
+          teacherId,
+          status: { in: [ClassStatus.UPCOMING, ClassStatus.ACTIVE] },
+        },
+      },
+      {
+        status: { in: [EnrollmentStatus.COMPLETED, EnrollmentStatus.ACTIVE] },
+        class: {
+          teacherId,
+          status: { in: [ClassStatus.COMPLETED, ClassStatus.ARCHIVED] },
+        },
+      },
+    ],
+  };
+}
+
+export type LearningAccessMode = 'FULL' | 'READ_ONLY';
+
+export interface LearningRecordScope {
+  /** Set when the actor is a Teacher: results must be limited to their own classes. */
+  restrictToTeacherId?: string;
+}
+
+/**
+ * Object-level authorization (anti IDOR/BOLA) for student data. Owns every
+ * "who may see which student" decision so query/crud services never duplicate
+ * role checks. Pure Superadmin never gains learning-data access.
+ */
+@Injectable()
+export class StudentAccessService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /** Admin/Superadmin view any profile; a Student only their own. */
+  assertCanViewProfile(actor: AuthenticatedUser, studentId: string): void {
+    const canViewAnyProfile =
+      actor.roles.includes(Role.ADMIN) || actor.roles.includes(Role.SUPERADMIN);
+    if (canViewAnyProfile) {
+      return;
+    }
+    const canViewSelf =
+      actor.roles.includes(Role.STUDENT) && actor.id === studentId;
+    if (!canViewSelf) {
+      throw new ForbiddenException(
+        'Bạn không có quyền truy cập hồ sơ của học viên khác',
+      );
+    }
+  }
+
+  /** internalNotes is strictly Admin-only (pure SUPERADMIN cannot view or modify). */
+  assertCanWriteInternalNotes(actor: AuthenticatedUser): void {
+    if (!actor.roles.includes(Role.ADMIN)) {
+      throw new ForbiddenException(
+        'Chỉ Quản trị viên (Admin) mới có quyền xem hoặc cập nhật ghi chú học vụ nội bộ',
+      );
+    }
+  }
+
+  /**
+   * Decides whether the actor may read learning records and, for teachers,
+   * which classes they are restricted to.
+   */
+  async resolveLearningRecordScope(
+    actor: AuthenticatedUser,
+    studentId: string,
+  ): Promise<LearningRecordScope> {
+    if (actor.roles.includes(Role.ADMIN)) {
+      // Admin has full access to academic learning records
+      return {};
+    }
+    if (actor.roles.includes(Role.STUDENT) && actor.id === studentId) {
+      // Student viewing own learning records
+      return {};
+    }
+    if (actor.roles.includes(Role.TEACHER)) {
+      const isAssigned = await this.hasTeacherStudentClassAssignment(
+        actor.id,
+        studentId,
+      );
+      if (!isAssigned) {
+        throw new ForbiddenException(
+          'Giáo viên chỉ được truy cập dữ liệu học tập của học viên thuộc lớp mình đang hoặc đã hoàn thành phụ trách',
+        );
+      }
+      return { restrictToTeacherId: actor.id };
+    }
+    throw new ForbiddenException('Bạn không có quyền truy cập');
+  }
+
+  /**
+   * Quyền xem lịch sử lớp của học viên:
+   * - Học viên: chỉ xem lịch sử lớp của chính mình.
+   * - Giáo viên hiện tại: KHÔNG được xem lịch sử lớp cũ của học viên.
+   * - Admin: xem lịch sử của tất cả học viên.
+   * - Superadmin (thuần): không được xem dữ liệu học tập.
+   */
+  assertCanViewClassHistory(actor: AuthenticatedUser, studentId: string): void {
+    const canViewClassHistory =
+      actor.roles.includes(Role.ADMIN) ||
+      (actor.roles.includes(Role.STUDENT) && actor.id === studentId);
+    if (canViewClassHistory) {
+      return;
+    }
+    if (actor.roles.includes(Role.TEACHER)) {
+      throw new ForbiddenException(
+        'Giáo viên không có quyền xem lịch sử lớp cũ của học viên',
+      );
+    }
+    throw new ForbiddenException('Bạn không có quyền truy cập');
+  }
+
+  /**
+   * FULL only while the enrollment is ACTIVE in an UPCOMING/ACTIVE
+   * class; any completed/archived class or non-ACTIVE enrollment is READ_ONLY
+   * for all actors (Admin, Teacher, and Student).
+   */
+  resolveAccessMode(
+    _scope: LearningRecordScope,
+    enrollment: { status: EnrollmentStatus; class: { status: ClassStatus } },
+  ): LearningAccessMode {
+    const isOngoing =
+      enrollment.status === EnrollmentStatus.ACTIVE &&
+      (enrollment.class.status === ClassStatus.UPCOMING ||
+        enrollment.class.status === ClassStatus.ACTIVE);
+    return isOngoing ? 'FULL' : 'READ_ONLY';
+  }
+
+  /**
+   * Kiểm tra quyền truy cập dữ liệu lớp học của Giáo viên / Admin:
+   * - Admin: có quyền truy cập tất cả lớp học (FULL khi UPCOMING/ACTIVE, READ_ONLY khi COMPLETED/ARCHIVED).
+   * - Superadmin thuần: bị chặn truy cập dữ liệu học tập.
+   * - Giáo viên:
+   *   + Lớp UPCOMING / ACTIVE do GV đang phụ trách -> FULL.
+   *   + Lớp đã kết thúc (COMPLETED/ARCHIVED) mà GV vẫn là người phụ trách -> READ_ONLY.
+   *   + GV đang dạy nhưng bị thay bằng GV khác (assignedTeacherId !== actor.id) -> 403 Forbidden.
+   */
+  private async hasTeacherStudentClassAssignment(
+    teacherId: string,
+    studentId: string,
+  ): Promise<boolean> {
+    const matchingCount = await this.prisma.enrollment.count({
+      where: {
+        studentId,
+        ...buildTeacherAuthorizedEnrollmentFilter(teacherId),
+      },
+    });
+    return matchingCount > 0;
+  }
+}
