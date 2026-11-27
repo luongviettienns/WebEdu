@@ -51,7 +51,7 @@ export function ImportUploadPane({
   const [guideOpen, setGuideOpen] = useState(false);
   const [draggingExtras, setDraggingExtras] = useState(false);
 
-  const selectedCourseId = courseId || courses[0]?.id || '';
+  const selectedCourseId = courseId || (courses.length === 1 ? courses[0]?.id : '') || '';
   const stepIdx = step === 'up' ? 0 : step === 'parse' ? 1 : step === 'done' ? 2 : -1;
   const busy = step === 'up' || step === 'parse';
 
@@ -179,7 +179,7 @@ export function ImportUploadPane({
           ))}
         </select>
         <select className={FIELD} value={selectedCourseId} onChange={(e) => setCourseId(e.target.value)} aria-label="Khóa HSK">
-          {courses.length === 0 ? <option value="">Chưa có khóa HSK hoạt động</option> : null}
+          <option value="">{courses.length === 0 ? "Chưa có khóa HSK hoạt động" : "Chọn khóa HSK trước khi tải đề"}</option>
           {courses.map((c) => (
             <option key={c.id} value={c.id}>{c.name}</option>
           ))}
@@ -192,21 +192,21 @@ export function ImportUploadPane({
           aria-label="Thời gian làm bài"
         />
         <label
-          className="md:col-span-2 flex min-w-0 max-w-full cursor-pointer flex-col items-center gap-1.5 overflow-hidden rounded-xl border border-dashed border-[var(--line-2)] bg-[var(--surface-2)] px-4 py-8 text-center text-sm hover:border-[var(--blue)] transition-colors"
+          className="md:col-span-2 flex min-w-0 max-w-full cursor-pointer flex-col items-center gap-1.5 overflow-hidden rounded-xl border border-dashed focus-within:ring-2 focus-within:ring-[var(--blue)] border-[var(--line-2)] bg-[var(--surface-2)] px-4 py-8 text-center text-sm hover:border-[var(--blue)] transition-colors"
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => { e.preventDefault(); pickDoc(e.dataTransfer.files[0]); }}
         >
           <input
             type="file"
             accept=".docx"
-            className="hidden"
+            className="sr-only"
             aria-label="Tải đề Word (.docx)"
             onChange={(e) => { pickDoc(e.target.files?.[0]); e.target.value = ''; }}
           />
           <span className="rounded-full bg-[var(--red-soft)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--red-ink)]">
             Bước 1 · Chọn file đề gốc (.docx)
           </span>
-          <b className="max-w-full break-all">{docFile ? docFile.name : 'Kéo thả file vào đây hoặc bấm để chọn'}</b>
+          <b className="max-w-full break-all">{docFile ? docFile.name : 'Chọn tệp Word hoặc kéo tệp vào đây'}</b>
           <span className="text-xs text-[var(--ink-2)]">Dùng file mẫu Word · tối đa 20MB</span>
           <span className="max-w-xl text-xs text-[var(--ink-2)]">
             Hỗ trợ 5 dạng câu chữ theo file mẫu Word (.docx). Khẩu ngữ không import.

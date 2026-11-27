@@ -23,7 +23,18 @@ export function TeacherPicker({ selected, onSelect, fieldIssue }: TeacherPickerP
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   return (
-    <div className="space-y-1.5" data-testid="teacher-picker">
+    <div
+      className="space-y-1.5"
+      data-testid="teacher-picker"
+      data-handles-dialog-escape={open ? '' : undefined}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || !open) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setOpen(false);
+        trigger.current?.focus();
+      }}
+    >
       <label id="class-teacher-label" htmlFor="class-teacher" className={DIALOG_LABEL_CLS}>
         Giáo viên phụ trách <span aria-hidden="true" className="text-[var(--red)]">*</span>
       </label>

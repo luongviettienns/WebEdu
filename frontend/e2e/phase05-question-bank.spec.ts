@@ -27,6 +27,7 @@ async function openUpload(page: Page): Promise<void> {
   await page.goto('/teacher/assessments');
   await page.getByRole('button', { name: 'Tải đề Word' }).click();
   await expect(page.getByRole('heading', { name: 'Tải đề Word (.docx)' })).toBeVisible();
+  await page.getByLabel('Khóa HSK').selectOption({ index: 1 });
 }
 
 test.describe('Phase 5 — Question bank & import review', () => {

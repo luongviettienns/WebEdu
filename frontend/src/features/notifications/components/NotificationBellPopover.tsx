@@ -78,8 +78,8 @@ export function NotificationBellPopover({
 
   const badgeLabel = formatUnreadBadgeLabel(unreadCount);
 
-  const handleSelectItem = async (item: NotificationItemDto) => {
-    const href = await markItemReadAndResolveHref(item);
+  const handleSelectItem = (item: NotificationItemDto) => {
+    const href = markItemReadAndResolveHref(item);
     const targetPath = href.split('?')[0]?.split('#')[0] ?? href;
     if (typeof window !== 'undefined' && window.location.pathname === targetPath) {
       dispatchNotificationsChanged();

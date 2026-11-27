@@ -52,13 +52,11 @@ export function useAssessments() {
   const [error, setError] = useState('');
   const [reloadTick, setReloadTick] = useState(0);
   const debouncedSearch = useDebounce(search, 300);
-
   const reload = useCallback(() => setReloadTick((t) => t + 1), []);
   const handleSearch = useCallback((v: string) => { setSearch(v); setPage(1); }, []);
   const handleType = useCallback((v: AssessmentType | '') => { setType(v); setPage(1); }, []);
   const handleCourseId = useCallback((v: string) => { setCourseId(v); setPage(1); }, []);
   const handleStatus = useCallback((v: AssessmentStatus | '') => { setStatus(v); setPage(1); }, []);
-
   useEffect(() => {
     const controller = new AbortController();
     void listCourses({}, { signal: controller.signal })
@@ -66,9 +64,7 @@ export function useAssessments() {
       .catch(() => undefined);
     return () => controller.abort();
   }, []);
-
   const activeCourses = useMemo(() => courses.filter((c) => c.isActive), [courses]);
-
   useEffect(() => {
     const controller = new AbortController();
     void (async () => {
@@ -99,7 +95,6 @@ export function useAssessments() {
     })();
     return () => controller.abort();
   }, [debouncedSearch, type, courseId, status, page, reloadTick]);
-
   return {
     items, total, page, limit, setPage, courses, activeCourses,
     search, setSearch: handleSearch, type, setType: handleType,
@@ -107,7 +102,8 @@ export function useAssessments() {
     loading, error, reload,
   };
 }
-
+export type AssessmentMetaField = 'title' | 'course' | 'duration';
+type InvalidAssessmentMeta = (field: AssessmentMetaField, message: string) => void;
 export function useAssessmentWorkspace(assessmentId: string | null, mode: 'edit' | 'review') {
   const [detail, setDetail] = useState<TeacherAssessmentDto | null>(null);
   const [title, setTitle] = useState('');
@@ -122,7 +118,6 @@ export function useAssessmentWorkspace(assessmentId: string | null, mode: 'edit'
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
   const [preview, setPreview] = useState(false);
-
   useEffect(() => {
     if (!assessmentId) return;
     const controller = new AbortController();
@@ -146,7 +141,6 @@ export function useAssessmentWorkspace(assessmentId: string | null, mode: 'edit'
       });
     return () => controller.abort();
   }, [assessmentId, mode]);
-
   const detailId = detail?.id;
   useEffect(() => {
     if (!detailId) return;
@@ -180,18 +174,23 @@ export function useAssessmentWorkspace(assessmentId: string | null, mode: 'edit'
     }
   };
 
-  const validatedMeta = () => {
-    if (!title.trim() || (!detail && !courseId)) {
-      setError(detail ? 'Tên đề không được để trống' : 'Tên đề và khóa HSK là bắt buộc');
+  const validatedMeta = (onInvalid?: InvalidAssessmentMeta) => {
+    const report = (field: AssessmentMetaField, message: string) => {
+      if (onInvalid) {
+        setError('');
+        onInvalid(field, message);
+      } else setError(message);
       return null;
-    }
+    };
+    if (!title.trim()) return report('title', 'Nhập tên đề.');
+    if (!detail && !courseId) return report('course', 'Chọn khóa HSK cho đề này.');
     const parsed = parseDurationMinutes(durationMinutes);
-    if (!parsed.ok) { setError(parsed.error); return null; }
+    if (!parsed.ok) return report('duration', parsed.error);
     return { title: title.trim(), description: description.trim(), durationMinutes: parsed.value ?? null };
   };
 
-  const saveDraft = async () => {
-    const meta = validatedMeta();
+  const saveDraft = async (onInvalid?: InvalidAssessmentMeta) => {
+    const meta = validatedMeta(onInvalid);
     if (!meta) return;
     await runAction(mode === 'review' ? 'Không thể lưu nháp' : 'Không thể lưu đề', async () => {
       const next = !detail
@@ -208,9 +207,9 @@ export function useAssessmentWorkspace(assessmentId: string | null, mode: 'edit'
     });
   };
 
-  const publish = async (onDone?: () => void) => {
+  const publish = async (onDone?: () => void, onInvalid?: InvalidAssessmentMeta) => {
     if (!detail) return;
-    const meta = validatedMeta();
+    const meta = validatedMeta(onInvalid);
     if (!meta) return;
     await runAction('Không thể phát hành', async () => {
       const published = await publishAssessmentWithDrafts(detail, meta, drafts, replaceQuestion);

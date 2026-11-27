@@ -31,12 +31,13 @@ export function StudentResultsView({ onAuthError }: StudentResultsViewProps) {
   );
   const [loading, setLoading] = useState(() => !peekPortalCache('/progress/me'));
   const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
   const syncTick = useWindowEventRefreshTick(REFRESH_EVENTS);
 
   useEffect(() => {
     const controller = new AbortController();
     void (async () => {
-      if (selectedClassId || !peekPortalCache('/progress/me')) {
+      if (retry || selectedClassId || !peekPortalCache('/progress/me')) {
         setLoading(true);
       }
       setError('');
@@ -53,7 +54,7 @@ export function StudentResultsView({ onAuthError }: StudentResultsViewProps) {
       }
     })();
     return () => controller.abort();
-  }, [selectedClassId, onAuthError, syncTick]);
+  }, [selectedClassId, onAuthError, syncTick, retry]);
 
   if (loading) {
     return (
@@ -72,7 +73,8 @@ export function StudentResultsView({ onAuthError }: StudentResultsViewProps) {
         role="alert"
         className="rounded-2xl border border-[var(--red)]/30 bg-[var(--red-soft)] p-5 text-sm text-[var(--red-ink)]"
       >
-        {error}
+        <p>{error}</p>
+        <button type="button" className="mt-2 font-semibold underline" onClick={() => setRetry((n) => n + 1)}>Thử lại</button>
       </div>
     );
   }

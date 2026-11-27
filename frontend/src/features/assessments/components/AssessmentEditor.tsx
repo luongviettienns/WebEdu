@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import type { CourseItemDto } from '@/features/courses/api/courses.api';
 import {
   ASSESSMENT_TYPE_LABELS,
@@ -8,8 +8,10 @@ import {
 } from '@/features/assessments/api/assessments.api';
 import { AssessmentQuestionCard } from '@/features/assessments/components/AssessmentQuestionCard';
 import { NewQuestionComposer } from '@/features/assessments/components/NewQuestionComposer';
+import { DialogFieldError, dialogFieldProps, focusDialogField, type DialogFieldIssue } from '@/features/common/components/BaseDialog';
 import { ConfirmDialog } from '@/features/common/components/ConfirmDialog';
-import { useAssessmentWorkspace } from '@/features/assessments/hooks/useAssessments';
+import { useConfirmAssessmentLeave } from '@/features/assessments/hooks/useConfirmAssessmentLeave';
+import { useAssessmentWorkspace, type AssessmentMetaField } from '@/features/assessments/hooks/useAssessments';
 import { ASSESSMENT_TYPE_PRESETS } from '@/features/assessments/utils/assessment-presets';
 import { draftFromQuestion } from '@/features/assessments/utils/question-payload';
 
@@ -27,26 +29,26 @@ export function AssessmentEditor({
 }) {
   const ws = useAssessmentWorkspace(assessmentId, 'edit');
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const [composerDirty, setComposerDirty] = useState(false);
   const detailCourseId = ws.detail?.courseId;
+  const metaRef = useRef<HTMLDivElement>(null);
+  const [fieldIssue, setFieldIssue] = useState<DialogFieldIssue | null>(null);
+  const reportMetaIssue = (key: AssessmentMetaField, message: string) => {
+    const field = 'assessment-' + key;
+    setFieldIssue({ field, message });
+    if (metaRef.current) focusDialogField(metaRef.current, field);
+  };
 
-  const hasUnsavedChanges = Boolean(
+  const hasUnsavedChanges = composerDirty || Boolean(
     ws.detail
       ? ws.title !== ws.detail.title ||
           ws.description !== (ws.detail.description ?? '') ||
           ws.durationMinutes !== (ws.detail.durationMinutes ? String(ws.detail.durationMinutes) : '') ||
           Object.keys(ws.drafts).length > 0
-      : ws.title.trim() || ws.description.trim(),
+      : ws.title.trim() || ws.description.trim() || ws.courseId || ws.type !== 'HOMEWORK',
   );
 
-  useEffect(() => {
-    if (!hasUnsavedChanges) return;
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [hasUnsavedChanges]);
+  useConfirmAssessmentLeave(hasUnsavedChanges);
 
   const courseOptions = useMemo(() => {
     const active = courses.filter((c) => c.isActive);
@@ -81,8 +83,10 @@ export function AssessmentEditor({
           Đề đã phát hành hoặc đã khóa, chỉ có thể xem hoặc nhân bản từ danh sách.
         </div>
       ) : null}
-      <div className="grid min-w-0 gap-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 md:grid-cols-2">
+      <div ref={metaRef} className="grid min-w-0 gap-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 md:grid-cols-2">
+        <div>
         <input
+          {...dialogFieldProps("assessment-title", fieldIssue)}
           className={FIELD}
           value={ws.title}
           disabled={ws.isLocked || ws.saving}
@@ -90,6 +94,8 @@ export function AssessmentEditor({
           placeholder="Tên đề"
           aria-label="Tên đề"
         />
+        <DialogFieldError field="assessment-title" issue={fieldIssue} />
+        </div>
         <select
           className={FIELD}
           value={ws.type}
@@ -103,7 +109,9 @@ export function AssessmentEditor({
             </option>
           ))}
         </select>
+        <div>
         <select
+          {...dialogFieldProps("assessment-course", fieldIssue)}
           className={FIELD}
           value={ws.courseId}
           onChange={(e) => ws.setCourseId(e.target.value)}
@@ -117,7 +125,11 @@ export function AssessmentEditor({
             </option>
           ))}
         </select>
+        <DialogFieldError field="assessment-course" issue={fieldIssue} />
+        </div>
+        <div>
         <input
+          {...dialogFieldProps("assessment-duration", fieldIssue)}
           className={FIELD}
           value={ws.durationMinutes}
           disabled={ws.isLocked || ws.saving}
@@ -129,6 +141,8 @@ export function AssessmentEditor({
           }
           aria-label="Thời gian làm bài"
         />
+        <DialogFieldError field="assessment-duration" issue={fieldIssue} />
+        </div>
         <textarea
           className={`${FIELD} md:col-span-2`}
           rows={2}
@@ -153,7 +167,7 @@ export function AssessmentEditor({
           <button
             type="button"
             disabled={Boolean(assessmentId && !ws.detail) || ws.isLocked || ws.saving}
-            onClick={() => void ws.saveDraft()}
+            onClick={() => { setFieldIssue(null); void ws.saveDraft(reportMetaIssue); }}
             className="rounded-lg bg-[var(--red)] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
           >
             Lưu nháp
@@ -161,7 +175,7 @@ export function AssessmentEditor({
           <button
             type="button"
             disabled={!ws.detail || ws.isLocked || ws.questions.length === 0 || ws.hasNeedsReview || ws.saving}
-            onClick={() => void ws.publish()}
+            onClick={() => { setFieldIssue(null); void ws.publish(undefined, reportMetaIssue); }}
             className="rounded-lg border border-[var(--blue)] bg-white px-4 py-2 text-sm font-semibold text-[var(--blue)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             Phát hành
@@ -213,6 +227,7 @@ export function AssessmentEditor({
               mediaLibrary={ws.library}
               onUploadMedia={ws.handleUpload}
               onAdd={ws.handleAddQuestion}
+              onDirtyChange={setComposerDirty}
               disabled={ws.isLocked}
               saving={ws.saving}
             />

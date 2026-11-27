@@ -6,6 +6,7 @@ import { AssessmentQuestionCard } from '@/features/assessments/components/Assess
 import { NewQuestionComposer } from '@/features/assessments/components/NewQuestionComposer';
 import { OriginalPaperPreview } from '@/features/assessments/components/OriginalPaperPreview';
 import { ConfirmDialog } from '@/features/common/components/ConfirmDialog';
+import { useConfirmAssessmentLeave } from '@/features/assessments/hooks/useConfirmAssessmentLeave';
 import { useAssessmentWorkspace } from '@/features/assessments/hooks/useAssessments';
 import {
   canAutoMatchMediaSlots,
@@ -30,12 +31,13 @@ export function ImportReviewPane({
   const [reviewCursor, setReviewCursor] = useState(0);
   const [autoMatchNotice, setAutoMatchNotice] = useState('');
   const [confirmLeave, setConfirmLeave] = useState(false);
+  const [composerDirty, setComposerDirty] = useState(false);
   const [original, setOriginal] = useState<{ url: string; name: string } | null>(null);
   const originalFileName = ws.detail?.originalFileName;
 
   const needsReviewQuestions = ws.questions.filter((q) => q.needsReview);
   const needsReviewCount = needsReviewQuestions.length;
-  const hasUnsavedChanges = Boolean(
+  const hasUnsavedChanges = composerDirty || Boolean(
     ws.detail &&
       (ws.title !== ws.detail.title ||
         ws.description !== (ws.detail.description ?? '') ||
@@ -43,15 +45,7 @@ export function ImportReviewPane({
         Object.keys(ws.drafts).length > 0),
   );
 
-  useEffect(() => {
-    if (!hasUnsavedChanges) return;
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [hasUnsavedChanges]);
+  useConfirmAssessmentLeave(hasUnsavedChanges);
 
   useEffect(() => {
     if (!originalFileName) return;
@@ -271,6 +265,7 @@ export function ImportReviewPane({
               mediaLibrary={ws.library}
               onUploadMedia={ws.handleUpload}
               onAdd={ws.handleAddQuestion}
+              onDirtyChange={setComposerDirty}
               disabled={ws.isLocked}
               saving={ws.saving}
             />

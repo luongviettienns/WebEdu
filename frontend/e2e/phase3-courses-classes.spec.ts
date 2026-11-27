@@ -699,7 +699,10 @@ test.describe('Phase 3 Browser QA — Courses, Classes, Enrollments, Multi-Role 
     // Axe check while modal is open
     await assertZeroSeriousAxeViolations(page, 'ClassFormModal open');
 
-    // Escape closes modal and restores focus to trigger button
+    // The first Escape closes the teacher picker. The second closes the form.
+    await teacherSearchInput.press('Escape');
+    await expect(modal.locator('#class-teacher')).toHaveAttribute('aria-expanded', 'false');
+    await expect(modal.locator('#class-teacher')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(modal).toHaveCount(0);
     await expect(openBtn).toBeFocused();

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   QUESTION_TYPE_LABELS,
   type QuestionType,
@@ -49,6 +49,7 @@ export function NewQuestionComposer({
   mediaLibrary,
   onUploadMedia,
   onAdd,
+  onDirtyChange,
   disabled = false,
   saving = false,
 }: {
@@ -61,6 +62,7 @@ export function NewQuestionComposer({
     payload: Record<string, unknown>;
     points: number;
   }) => Promise<boolean>;
+  onDirtyChange: (dirty: boolean) => void;
   disabled?: boolean;
   saving?: boolean;
 }) {
@@ -69,6 +71,8 @@ export function NewQuestionComposer({
   const [points, setPoints] = useState('1');
   const [payload, setPayload] = useState<Record<string, unknown>>(() => emptyPayload('SINGLE_CHOICE'));
   const locked = disabled || saving;
+  const dirty = Boolean(prompt.trim() || points !== '1' || JSON.stringify(payload) !== JSON.stringify(emptyPayload(qType)));
+  useEffect(() => { onDirtyChange(dirty); }, [dirty, onDirtyChange]);
 
   const handleAdd = async () => {
     const parsedPoints = Number(points);

@@ -161,6 +161,12 @@ export function ClassSessionsTab({
           {error}
         </div>
       ) : (
+        <div className="space-y-2">
+        {data?.sessions.length ? (
+          <p id="class-sessions-scroll-hint" className="text-xs text-[var(--ink-2)] md:hidden">
+            Vuốt ngang bảng để xem Chi tiết và Điểm danh.
+          </p>
+        ) : null}
         <div tabIndex={0} role="region" aria-label="Danh sách buổi học của lớp" className="overflow-x-auto rounded-xl border border-[var(--line)] bg-white shadow-xs">
           <table data-testid="class-sessions-table" className="w-full text-left text-xs">
             <thead className="border-b border-[var(--line)] bg-[var(--surface)] text-[11px] uppercase tracking-wider text-[var(--ink-2)]">
@@ -216,6 +222,7 @@ export function ClassSessionsTab({
               ))}
             </tbody>
           </table>
+        </div>
         </div>
       )}
 

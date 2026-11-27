@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { ConfirmDialog } from '@/features/common/components/ConfirmDialog';
 import { COURSE_LEVEL_OPTIONS, type CourseLevel } from '@/features/courses/api/courses.api';
 import { formatPassingScore } from '@/features/courses/utils/course-grading.util';
 import type { ClassItem, ClassStatus } from '@/features/classes/api/classes.api';
@@ -40,16 +41,26 @@ function ClassFormModalContent({ mode, initialData, onClose, onSuccess }: ClassF
   const { values, set, derived, fieldIssue } = form;
   const [level, setLevelFilter] = useState<CourseLevel | ''>(initialData?.course.level ?? '');
   const selectedCourse = availableCourses.find((course) => course.id === values.courseId);
-
+  const [dirty, setDirty] = useState(false);
+  const [confirmClose, setConfirmClose] = useState(false);
+  const requestClose = () => dirty ? setConfirmClose(true) : onClose();
   return (
+    <>
+    <div inert={confirmClose}>
     <BaseDialog
       title={mode === 'create' ? 'Mở Lớp Học HSK Mới' : `Cập Nhật Lớp ${initialData?.code ?? ''}`}
-      onClose={onClose}
+      onClose={requestClose}
       busy={form.submitting}
       maxWidthClass="max-w-2xl"
     >
-
-      <form onSubmit={(e) => void form.submit(e)} noValidate className="mt-4 space-y-4">
+      <form
+        onSubmit={(e) => void form.submit(e)}
+        onChange={(event) => {
+          if (event.target instanceof HTMLElement && !event.target.matches('input[type="search"]')) setDirty(true);
+        }}
+        noValidate
+        className="mt-4 space-y-4"
+      >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="space-y-1.5">
             <label htmlFor="class-code" className={LABEL_CLS}>
@@ -126,7 +137,6 @@ function ClassFormModalContent({ mode, initialData, onClose, onSuccess }: ClassF
             ) : null}
           </div>
         </div>
-
         {selectedCourse ? (
           <p className="rounded-lg border border-[var(--line)] bg-[var(--surface)] p-3 text-sm text-[var(--ink-2)]">
             <strong>Công thức điểm tổng kết của khóa</strong><br />
@@ -140,8 +150,8 @@ function ClassFormModalContent({ mode, initialData, onClose, onSuccess }: ClassF
           scheduleStartTime={values.scheduleStartTime}
           scheduleEndTime={values.scheduleEndTime}
           scheduleTextPreview={derived.scheduleTextPreview}
-          onSetScheduleDays={set.scheduleDays}
-          onToggleDay={form.toggleDay}
+          onSetScheduleDays={(days) => { setDirty(true); set.scheduleDays(days); }}
+          onToggleDay={(day) => { setDirty(true); form.toggleDay(day); }}
           onChangeStartTime={set.scheduleStartTime}
           onChangeEndTime={set.scheduleEndTime}
         />
@@ -196,7 +206,8 @@ function ClassFormModalContent({ mode, initialData, onClose, onSuccess }: ClassF
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="sm:col-span-2">
-            <TeacherPicker selected={values.teacher} onSelect={set.teacher} fieldIssue={fieldIssue} />
+            <TeacherPicker selected={values.teacher} fieldIssue={fieldIssue}
+              onSelect={(teacher) => { setDirty(true); set.teacher(teacher); }} />
           </div>
           <div className="space-y-1.5">
             <label htmlFor="class-status" className={LABEL_CLS}>
@@ -265,12 +276,24 @@ function ClassFormModalContent({ mode, initialData, onClose, onSuccess }: ClassF
 
         <DialogError message={form.formError} />
         <DialogActions
-          onCancel={onClose}
+          onCancel={requestClose}
           submitLabel={mode === 'create' ? 'Tạo lớp học' : 'Lưu thay đổi'}
           submittingLabel="Đang lưu..."
           submitting={form.submitting}
         />
       </form>
     </BaseDialog>
+    </div>
+    {confirmClose ? (
+      <ConfirmDialog
+        title="Đóng biểu mẫu khi chưa lưu?"
+        confirmLabel="Bỏ thay đổi"
+        onCancel={() => setConfirmClose(false)}
+        onConfirm={onClose}
+      >
+        Thông tin lớp bạn vừa nhập sẽ bị mất.
+      </ConfirmDialog>
+    ) : null}
+    </>
   );
 }

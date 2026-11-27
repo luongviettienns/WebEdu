@@ -29,13 +29,14 @@ function StudentAssignmentsContent({ onAuthError }: { onAuthError: (err: unknown
   );
   const [loading, setLoading] = useState(() => !peekPortalCache('/assignments/me'));
   const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
   const [filter, setFilter] = useState<AssignmentFilter>('all');
   const syncTick = useWindowEventRefreshTick(REFRESH_EVENTS);
 
   useEffect(() => {
     const controller = new AbortController();
     void (async () => {
-      if (!peekPortalCache('/assignments/me')) {
+      if (retry || !peekPortalCache('/assignments/me')) {
         setLoading(true);
       }
       setError('');
@@ -50,7 +51,7 @@ function StudentAssignmentsContent({ onAuthError }: { onAuthError: (err: unknown
       }
     })();
     return () => controller.abort();
-  }, [onAuthError, syncTick]);
+  }, [onAuthError, syncTick, retry]);
 
   const pendingItems = items.filter((i) => !isSubmittedAssignmentStatus(i.status));
   const submittedItems = items.filter((i) => isSubmittedAssignmentStatus(i.status));
@@ -95,11 +96,10 @@ function StudentAssignmentsContent({ onAuthError }: { onAuthError: (err: unknown
 
       {error ? (
         <div role="alert" className="rounded-xl border border-[var(--red)]/30 bg-[var(--red-soft)] p-4 text-sm text-[var(--red-ink)]">
-          {error}
+          <p>{error}</p>
+          <button type="button" className="mt-2 font-semibold underline" onClick={() => setRetry((n) => n + 1)}>Thử lại</button>
         </div>
-      ) : null}
-
-      {loading ? (
+      ) : loading ? (
         <div role="status" className="rounded-2xl border border-[var(--line)] bg-white p-10 text-center text-sm text-[var(--ink-2)]">
           Đang tải danh sách bài tập...
         </div>

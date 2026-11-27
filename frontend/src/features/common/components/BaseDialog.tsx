@@ -58,6 +58,7 @@ export function useDialogFocusTrap(
     const handleKeyDown = (event: KeyboardEvent) => {
       if (!panelRef.current || panelRef.current.closest('[inert]')) return;
       if (event.key === 'Escape') {
+        if (event.target instanceof HTMLElement && event.target.closest('[data-handles-dialog-escape]')) return;
         event.stopPropagation();
         if (!busyRef.current) onCloseRef.current();
         return;
@@ -187,8 +188,8 @@ export function DialogFieldError({ field, issue }: { field: string; issue: Dialo
   return <p id={field + '-error'} role="alert" className="text-xs font-medium text-[var(--red-ink)]">{issue.message}</p>;
 }
 
-export function focusDialogField(form: HTMLFormElement, field: string) {
-  requestAnimationFrame(() => form.querySelector<HTMLElement>('#' + field)?.focus());
+export function focusDialogField(container: HTMLElement, field: string) {
+  requestAnimationFrame(() => container.querySelector<HTMLElement>('#' + field)?.focus());
 }
 
 export function DialogActions({

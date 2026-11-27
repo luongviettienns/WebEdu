@@ -9,6 +9,10 @@ import {
   DIALOG_LABEL_CLS as LABEL_CLS,
   DialogActions,
   DialogError,
+  DialogFieldError,
+  dialogFieldProps,
+  focusDialogField,
+  type DialogFieldIssue,
 } from '@/features/common/components/BaseDialog';
 import { useDebounce } from '@/features/common/hooks/useDebounce';
 import {
@@ -47,6 +51,7 @@ function AddStudentsToClassModalContent({
   const [selected, setSelected] = useState<Record<string, PendingStudentDto>>({});
   const [enrolledDate, setEnrolledDate] = useState(todayIso);
   const [formError, setFormError] = useState('');
+  const [dateIssue, setDateIssue] = useState<DialogFieldIssue | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const debouncedSearch = useDebounce(searchQuery, 300);
 
@@ -88,17 +93,22 @@ function AddStudentsToClassModalContent({
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFormError('');
+    setDateIssue(null);
+    const showDateError = (message: string) => {
+      setDateIssue({ field: 'enroll-date', message });
+      focusDialogField(event.currentTarget, 'enroll-date');
+    };
     if (selectedIds.length === 0) {
       setFormError('Vui lòng chọn ít nhất 1 học viên để ghi danh vào lớp');
       return;
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(enrolledDate.trim())) {
-      setFormError('Ngày vào lớp không hợp lệ');
+      showDateError('Ngày vào lớp không hợp lệ');
       return;
     }
     if (enrolledDate.trim() > todayIso) {
-      setFormError(
-        'Ngày vào lớp không được chọn ngày trong tương lai: thao tác có hiệu lực ngay khi lưu (chưa hỗ trợ lên lịch tự động)',
+      showDateError(
+        'Ngày vào lớp không được chọn ngày trong tương lai. Hãy chọn hôm nay hoặc một ngày đã qua.',
       );
       return;
     }
@@ -125,7 +135,6 @@ function AddStudentsToClassModalContent({
       busy={submitting}
       maxWidthClass="max-w-xl"
     >
-      <DialogError message={formError} />
       <form onSubmit={(e) => void handleSubmit(e)} noValidate className="mt-4 space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1">
@@ -146,14 +155,15 @@ function AddStudentsToClassModalContent({
               Ngày vào lớp ({formatDateDdMmYyyy(enrolledDate)}) <span className="text-[var(--red)]">*</span>
             </label>
             <input
-              id="enroll-date"
+              {...dialogFieldProps("enroll-date", dateIssue)}
               type="date"
               max={todayIso}
               required
               value={enrolledDate}
-              onChange={(e) => setEnrolledDate(e.target.value)}
+              onChange={(e) => { setEnrolledDate(e.target.value); setDateIssue(null); }}
               className={`${INPUT_CLS} num`}
             />
+            <DialogFieldError field="enroll-date" issue={dateIssue} />
           </div>
         </div>
 
@@ -233,6 +243,7 @@ function AddStudentsToClassModalContent({
           ) : null}
         </div>
 
+        <DialogError message={formError} />
         <DialogActions
           onCancel={onClose}
           submitLabel={`Thêm vào lớp (${selectedIds.length})`}

@@ -202,7 +202,7 @@ export function useNotifications({ enabled }: UseNotificationsOptions) {
   }, [filterStatus, loadList]);
 
   const markItemReadAndResolveHref = useCallback(
-    async (item: NotificationItemDto): Promise<string> => {
+    (item: NotificationItemDto): string => {
       const targetHref = resolveSafeNotificationHref(item.linkPath);
       if (!item.isRead) {
         countAbortRef.current?.abort();
@@ -221,11 +221,7 @@ export function useNotifications({ enabled }: UseNotificationsOptions) {
                   : row,
               ),
         );
-        try {
-          await markNotificationRead(item.id);
-        } catch {
-          void refreshUnreadCount();
-        }
+        void markNotificationRead(item.id).catch(() => refreshUnreadCount());
       }
       setIsOpen(false);
       return targetHref;

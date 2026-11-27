@@ -353,6 +353,7 @@ test.describe('UI Browser Bugfixes Verification (M1-M9)', () => {
       buffer: LISTENING_DOCX,
     });
     await page.getByLabel('Thêm audio').setInputFiles({ name: 'q1.mp3', mimeType: 'audio/mpeg', buffer: MINIMAL_MP3 });
+    await page.getByLabel('Khóa HSK').selectOption({ index: 1 });
     await page.getByRole('button', { name: 'Tải đề lên' }).click();
     await expect(page.getByText('3 · Hoàn tất')).toBeVisible({ timeout: 25_000 });
     await page.getByRole('button', { name: 'Kiểm tra đề' }).click();
