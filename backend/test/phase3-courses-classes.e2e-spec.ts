@@ -1242,6 +1242,11 @@ describe('Phase 3 E2E — HSK Courses Catalog, Class Lifecycle, Enrollments, BOL
 
   it('Scenario 7 (Dev #5): Reassignment validates real SCHEDULED sessions, catches tail extension conflict with rollback, and ignores CANCELLED sessions', async () => {
     const { server, teacher1, teacher2, adminToken } = await seedActors();
+    const today = resolveVnToday();
+    const daysToNextMonday = ((8 - today.getUTCDay()) % 7) || 7;
+    const onSchedule = (offset: number) =>
+      formatIsoDateUtc(new Date(today.getTime() + (daysToNextMonday + offset) * 86_400_000));
+    const reassignmentDate = formatIsoDateUtc(today);
 
     const hsk1 = await request(server)
       .post('/api/v1/courses')
@@ -1254,7 +1259,7 @@ describe('Phase 3 E2E — HSK Courses Catalog, Class Lifecycle, Enrollments, BOL
       })
       .expect(201);
 
-    // 1. Class A starts with 6 sessions on Mon/Wed/Fri 18:00-19:30 from 2026-11-02 (ends 2026-11-13)
+    // 1. Class A starts with 6 sessions on Mon/Wed/Fri 18:00-19:30 starting next Monday
     const classA = await request(server)
       .post('/api/v1/classes')
       .set('Authorization', `Bearer ${adminToken}`)
@@ -1265,13 +1270,13 @@ describe('Phase 3 E2E — HSK Courses Catalog, Class Lifecycle, Enrollments, BOL
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:00',
         scheduleEndTime: '19:30',
-        startDate: '2026-11-02',
+        startDate: onSchedule(0),
         totalSessions: 6,
         status: ClassStatus.ACTIVE,
       })
       .expect(201);
 
-    // teacher2 leads Class B on Mon/Wed/Fri 18:30-20:00 from 2026-11-16..2026-11-27
+    // teacher2 leads Class B on Mon/Wed/Fri 18:30-20:00 starting two weeks after A
     await request(server)
       .post('/api/v1/classes')
       .set('Authorization', `Bearer ${adminToken}`)
@@ -1282,20 +1287,20 @@ describe('Phase 3 E2E — HSK Courses Catalog, Class Lifecycle, Enrollments, BOL
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:30',
         scheduleEndTime: '20:00',
-        startDate: '2026-11-16',
+        startDate: onSchedule(14),
         totalSessions: 6,
         status: ClassStatus.ACTIVE,
       })
       .expect(201);
 
-    // Combined totalSessions 6 -> 12 + teacherId = teacher2 (teacherAssignedFrom = 2026-11-14) MUST reject 409 & rollback DB
+    // Combined totalSessions 6 -> 12 + teacherId = teacher2 (effective today) MUST reject 409 & rollback DB
     await request(server)
       .patch(`/api/v1/classes/${classA.body.id}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         totalSessions: 12,
         teacherId: teacher2.id,
-        teacherAssignedFrom: '2026-11-14',
+        teacherAssignedFrom: reassignmentDate,
       })
       .expect(409);
 
@@ -1306,7 +1311,7 @@ describe('Phase 3 E2E — HSK Courses Catalog, Class Lifecycle, Enrollments, BOL
     expect(afterRollback.teacherId).toBe(teacher1.id);
     expect(afterRollback.totalSessions).toBe(6);
 
-    // 2. Class D (teacher1, Sat [6] 14:00-15:30, 2026-11-07..2026-11-28) vs Class C (teacher2, Tue/Thu 08:00-09:30 + MANUAL session on Sat 2026-11-21)
+    // 2. Class D (teacher1, Sat [6] 14:00-15:30) vs Class C (teacher2, Tue/Thu 08:00-09:30 + MANUAL session on the third Saturday)
     const classD = await request(server)
       .post('/api/v1/classes')
       .set('Authorization', `Bearer ${adminToken}`)
@@ -1317,7 +1322,7 @@ describe('Phase 3 E2E — HSK Courses Catalog, Class Lifecycle, Enrollments, BOL
         scheduleDays: [6],
         scheduleStartTime: '14:00',
         scheduleEndTime: '15:30',
-        startDate: '2026-11-07',
+        startDate: onSchedule(5),
         totalSessions: 4,
         status: ClassStatus.ACTIVE,
       })
@@ -1333,7 +1338,7 @@ describe('Phase 3 E2E — HSK Courses Catalog, Class Lifecycle, Enrollments, BOL
         scheduleDays: [2, 4],
         scheduleStartTime: '08:00',
         scheduleEndTime: '09:30',
-        startDate: '2026-11-03',
+        startDate: onSchedule(1),
         totalSessions: 4,
         status: ClassStatus.ACTIVE,
       })
@@ -1343,7 +1348,7 @@ describe('Phase 3 E2E — HSK Courses Catalog, Class Lifecycle, Enrollments, BOL
       .post(`/api/v1/classes/${classC.body.id}/sessions`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
-        sessionDate: '2026-11-21',
+        sessionDate: onSchedule(19),
         startTime: '14:30',
         endTime: '16:00',
         reason: 'Bổ sung buổi ôn thi',
@@ -1355,11 +1360,11 @@ describe('Phase 3 E2E — HSK Courses Catalog, Class Lifecycle, Enrollments, BOL
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         teacherId: teacher2.id,
-        teacherAssignedFrom: '2026-11-14',
+        teacherAssignedFrom: reassignmentDate,
       })
       .expect(409);
 
-    // 3. Once the conflicting MANUAL session is CANCELLED, reassignment at 2026-11-14 succeeds 200!
+    // 3. Once the conflicting MANUAL session is CANCELLED, reassignment effective today succeeds 200!
     await request(server)
       .post(`/api/v1/sessions/${manualRes.body.session.id}/cancel`)
       .set('Authorization', `Bearer ${adminToken}`)
@@ -1371,7 +1376,7 @@ describe('Phase 3 E2E — HSK Courses Catalog, Class Lifecycle, Enrollments, BOL
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         teacherId: teacher2.id,
-        teacherAssignedFrom: '2026-11-14',
+        teacherAssignedFrom: reassignmentDate,
       })
       .expect(200);
     expect(okReassign.body.teacherId).toBe(teacher2.id);
