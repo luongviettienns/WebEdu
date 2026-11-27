@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import React from 'react';
 import { ASSESSMENT_TYPE_LABELS } from '@/features/assessments/api/assessments.api';
+import type { AuthUserDto } from '@/features/auth/api/auth.api';
 import type { StudentMyAttendance } from '@/features/attendance/api/attendance.api';
-import type { UserProfileDto } from '@/features/profile/api/profile.api';
 import type { StudentProgressResponseDto } from '@/features/progress/types/progress.types';
 import {
   canReviewClassResults,
@@ -14,7 +14,7 @@ import type { StudentItemDto } from '../api/students.api';
 import { formatDateDdMmYyyy } from '@/lib/utils/date';
 
 interface StudentMetricsSidebarProps {
-  profile: UserProfileDto;
+  profile: AuthUserDto;
   studentDetail: StudentItemDto | null;
   myAttendance?: StudentMyAttendance | null;
   myProgress?: StudentProgressResponseDto | null;

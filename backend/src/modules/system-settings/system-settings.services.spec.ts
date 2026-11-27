@@ -17,6 +17,7 @@ interface SystemSettingsTestFacade {
   createSystemUser: SystemUsersService['createSystemUser'];
   updateUserRolesAndStatus: UserRoleStatusService['updateUserRolesAndStatus'];
   getSystemConfig: SystemConfigService['getSystemConfig'];
+  getSystemConfigWithEtag: SystemConfigService['getSystemConfigWithEtag'];
   updateSystemConfig: SystemConfigService['updateSystemConfig'];
   listAuditLogs: SystemConfigService['listAuditLogs'];
 }
@@ -313,6 +314,7 @@ describe('SystemSettings Services (Slice 2.4 - FUNC-013, SEC-07, SEC-09, SEC-10)
       updateUserRolesAndStatus:
         roleStatusService.updateUserRolesAndStatus.bind(roleStatusService),
       getSystemConfig: configService.getSystemConfig.bind(configService),
+      getSystemConfigWithEtag: configService.getSystemConfigWithEtag.bind(configService),
       updateSystemConfig: configService.updateSystemConfig.bind(configService),
       listAuditLogs: configService.listAuditLogs.bind(configService),
     };
@@ -697,5 +699,9 @@ describe('SystemSettings Services (Slice 2.4 - FUNC-013, SEC-07, SEC-09, SEC-10)
     const refreshed = await service.getSystemConfig(60_000);
     expect(refreshed.centerName).toBe('TD Hán Ngữ Cache Test');
     expect(systemSettingMock.findMany.mock.calls.length).toBeGreaterThanOrEqual(2);
+
+    const withEtag = await service.getSystemConfigWithEtag(60_000);
+    expect(withEtag.etag).toMatch(/^"[A-Za-z0-9_-]+"$/);
+    expect(withEtag.config.centerName).toBe('TD Hán Ngữ Cache Test');
   });
 });

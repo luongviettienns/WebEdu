@@ -141,7 +141,12 @@ export function toAdminOverviewSessionDto(session: {
 }
 
 export function computeAverageAttendanceRate(
-  records: ReadonlyArray<{ sessionId: string; studentId: string; status: AttendanceStatus }>,
+  records: ReadonlyArray<{
+    sessionId: string;
+    studentId: string;
+    status: AttendanceStatus;
+    session?: { status: SessionStatus; sessionDate: Date };
+  }>,
   sessionById: ReadonlyMap<string, { status: SessionStatus; sessionDate: Date }>,
   enrollmentsByStudent: ReadonlyMap<string, ReadonlyArray<{ enrolledDate: Date; leftDate: Date | null }>>,
   attendancePolicy: AttendancePolicy,
@@ -150,7 +155,7 @@ export function computeAverageAttendanceRate(
   let markedCount = 0;
 
   for (const record of records) {
-    const session = sessionById.get(record.sessionId);
+    const session = record.session ?? sessionById.get(record.sessionId);
     if (!session || session.status !== SessionStatus.COMPLETED) continue;
 
     const studentEnrollments = enrollmentsByStudent.get(record.studentId);

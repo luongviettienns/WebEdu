@@ -3,6 +3,7 @@
 import React from 'react';
 import { PaginationBar } from '@/features/common/components/PaginationBar';
 import { StatusTag, getUserStatusTone } from '@/features/common/components/StatusTag';
+import { TableSkeletonRows } from '@/features/common/components/TableSkeletonRows';
 import { type TeacherItemDto } from '../api/teachers.api';
 import { STATUS_LABELS } from '@/types/user';
 
@@ -31,10 +32,11 @@ export function TeacherListTable({
   onEdit,
   onToggleStatus,
 }: TeacherListTableProps) {
+  const isInitialLoading = loading && teachers.length === 0;
   return (
-    <div className="overflow-hidden rounded-2xl border border-[var(--line)] bg-white shadow-xs">
+    <div className="overflow-hidden rounded-2xl border border-[var(--line)] bg-white shadow-xs" aria-busy={loading}>
       <div
-        className="overflow-x-auto"
+        className="min-h-[300px] overflow-x-auto"
         tabIndex={0}
         role="region"
         aria-label="Bảng danh sách giáo viên"
@@ -42,25 +44,21 @@ export function TeacherListTable({
         <table className="min-w-full divide-y divide-[var(--line)] text-left text-sm">
           <thead className="bg-[var(--surface-2)] text-xs font-semibold uppercase tracking-wider text-[var(--ink-2)]">
             <tr>
-              <th className="px-4 py-3.5">STT</th>
-              <th className="px-4 py-3.5">Họ và tên</th>
-              <th className="px-4 py-3.5">Số điện thoại</th>
-              <th className="px-4 py-3.5">Email</th>
-              <th className="px-4 py-3.5 text-center">Số lớp đang phụ trách</th>
-              <th className="px-4 py-3.5">Trạng thái</th>
-              <th className="px-4 py-3.5 text-right">Thao tác</th>
+              <th className="w-[56px] px-4 py-3.5">STT</th>
+              <th className="min-w-[180px] px-4 py-3.5">Họ và tên</th>
+              <th className="w-[130px] px-4 py-3.5">Số điện thoại</th>
+              <th className="min-w-[195px] px-4 py-3.5">Email</th>
+              <th className="w-[125px] px-4 py-3.5 text-center">Số lớp đang phụ trách</th>
+              <th className="w-[140px] px-4 py-3.5">Trạng thái</th>
+              <th className="w-[180px] px-4 py-3.5 text-right">Thao tác</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[var(--line)] bg-white">
-            {loading ? (
-              <tr>
-                <td
-                  colSpan={7}
-                  className="px-4 py-10 text-center text-sm text-[var(--ink-2)]"
-                >
-                  Đang tải danh sách giáo viên...
-                </td>
-              </tr>
+          <tbody className={`divide-y divide-[var(--line)] bg-white transition-opacity ${loading && !isInitialLoading ? 'opacity-60' : ''}`}>
+            {isInitialLoading ? (
+              <TableSkeletonRows
+                statusLabel="Đang tải danh sách giáo viên..."
+                columnWidths={['w-6', 'w-36', 'w-24', 'w-44', 'w-8 mx-auto', 'w-24 rounded-full', 'w-28 ml-auto']}
+              />
             ) : teachers.length === 0 ? (
               <tr>
                 <td
@@ -110,8 +108,8 @@ export function TeacherListTable({
                         {STATUS_LABELS[teacher.status] ?? teacher.status}
                       </StatusTag>
                     </td>
-                    <td className="px-4 py-3.5 text-right">
-                      <div className="inline-flex items-center gap-2">
+                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-2 whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => onView(teacher)}

@@ -2,7 +2,6 @@ import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { AppModule } from './app.module.js';
 import { AUTH_COOKIE_NAME } from './common/auth/token.service.js';
 import { configureAppSecurityAndPipes } from './common/http/configure-app.util.js';
@@ -37,6 +36,7 @@ async function bootstrap() {
   configureAppSecurityAndPipes(app, { nodeEnv, allowedOrigins });
 
   if (nodeEnv !== 'production') {
+    const { DocumentBuilder, SwaggerModule } = await import('@nestjs/swagger');
     const swaggerConfig = new DocumentBuilder()
       .setTitle('WebEdu API — Trung Tâm TD Hán Ngữ')
       .setDescription('Hệ thống Quản lý Học tập & Lớp học trực tuyến')
@@ -50,7 +50,7 @@ async function bootstrap() {
     logger.log(`Swagger documentation available at http://localhost:${port}/api/docs`);
   }
 
-  await app.listen(port);
+  await app.listen(port, '0.0.0.0');
   logger.log(`WebEdu Backend running on http://localhost:${port}/api/v1`);
 }
 

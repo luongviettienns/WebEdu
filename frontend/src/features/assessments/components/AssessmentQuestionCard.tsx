@@ -33,7 +33,7 @@ function getNeedsReviewHint(question: TeacherQuestionDto, draft: QuestionDraft):
       question.type === 'IMAGE_BASED') &&
     opts.length > 4
   ) {
-    return 'Số phương án đang vượt quá 4 (do tách dòng PDF) — hãy xóa bớt phương án thừa còn 2–4 phương án rồi chọn đáp án đúng.';
+    return 'Số phương án đang vượt quá 4 — hãy xóa bớt phương án thừa còn 2–4 phương án rồi chọn đáp án đúng.';
   }
   if (
     (question.type === 'SINGLE_CHOICE' || question.type === 'MULTIPLE_CHOICE') &&

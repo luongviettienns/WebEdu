@@ -11,6 +11,7 @@ import type { Prisma } from '@prisma/client';
 import { assertRateLimitNotExceeded } from '../../../common/auth/auth-rate-limit.util.js';
 import type { AuthenticatedUser } from '../../../common/auth/auth.types.js';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
+import { RedisService } from '../../../common/redis/redis.service.js';
 import { AssessmentMediaAccessService } from '../../assessments/index.js';
 import { NotificationAcademicTriggersService } from '../../notifications/services/notification-academic-triggers.service.js';
 import type {
@@ -53,6 +54,7 @@ export class StudentSubmissionService {
     private readonly answerPolicy: SubmissionAnswerPolicy,
     private readonly mediaAccess: AssessmentMediaAccessService,
     @Optional() private readonly academicNotifications?: NotificationAcademicTriggersService,
+    @Optional() private readonly redis?: RedisService,
   ) {}
 
   async listMyAssignments(
@@ -173,7 +175,7 @@ export class StudentSubmissionService {
       windowMs: 60_000,
       blockDurationMs: 60_000,
       errorMessage: 'Thao tác lưu nháp quá nhanh. Vui lòng thử lại sau ít giây',
-    });
+    }, this.redis);
 
     return this.prisma.$transaction(async (tx) => {
       await lockStudentAssignment(tx, assignmentId);
@@ -219,7 +221,7 @@ export class StudentSubmissionService {
       windowMs: 60_000,
       blockDurationMs: 60_000,
       errorMessage: 'Quá nhiều yêu cầu nộp bài. Vui lòng thử lại sau ít giây',
-    });
+    }, this.redis);
 
     return this.prisma.$transaction(async (tx) => {
       const assignment = await this.loadOpenAssignmentForStudent(tx, assignmentId, actor.id);

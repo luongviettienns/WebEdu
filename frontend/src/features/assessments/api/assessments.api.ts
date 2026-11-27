@@ -2,6 +2,8 @@ import {
   API_BASE_URL,
   ApiClientError,
   buildQueryString,
+  clearPortalReadCache,
+  fetchPortalCached,
   requestJson,
   type ProblemDetails,
   type RequestOptions,
@@ -38,6 +40,15 @@ export async function listAssessments(
     page: params.page,
     limit: params.limit,
   });
+  const canCache =
+    !params.type &&
+    !params.courseId &&
+    !params.status &&
+    !params.search?.trim() &&
+    (!params.page || params.page === 1);
+  if (canCache) {
+    return fetchPortalCached<AssessmentListResult>(`/assessments${qs}`, options);
+  }
   return requestJson<AssessmentListResult>(`/assessments${qs}`, {
     method: 'GET',
     signal: options?.signal,
@@ -237,6 +248,7 @@ export async function uploadMedia(
     body: form,
   });
   await throwIfNotOk(response, instance, 'Không thể tải media');
+  clearPortalReadCache();
   return (await response.json()) as { id: string; kind: string; mime: string };
 }
 
@@ -277,5 +289,6 @@ export async function importAssessment(
     signal,
   });
   await throwIfNotOk(response, '/assessments/import', 'Không thể tải đề');
+  clearPortalReadCache();
   return (await response.json()) as ImportResult;
 }

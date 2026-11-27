@@ -33,7 +33,10 @@ export function formatUnreadBadgeLabel(unreadCount: number): string {
 
 export const NOTIFICATIONS_CHANGED_EVENT = 'webedu:notifications-changed';
 
+import { clearPortalReadCache } from '@/lib/api-client';
+
 export function dispatchNotificationsChanged(): void {
+  clearPortalReadCache();
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(NOTIFICATIONS_CHANGED_EVENT));
   }

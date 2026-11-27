@@ -3,6 +3,8 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  OnModuleInit,
+  Optional,
 } from '@nestjs/common';
 import {
   GradingStatus,
@@ -13,6 +15,8 @@ import {
 import type { AuthenticatedUser } from '../../../common/auth/auth.types.js';
 import { writeAuditLog } from '../../../common/audit/audit-log.util.js';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
+import { AI_GRADING_QUEUE } from '../../../common/queues/queue.constants.js';
+import { QueueService } from '../../../common/queues/queue.service.js';
 import { AssignmentAccessPolicy } from '../../assignments/policies/assignment-access.policy.js';
 import { AiGradingConfigService } from '../../system-settings/services/ai-grading-config.service.js';
 import {
@@ -34,8 +38,11 @@ import {
   lockClassRowForSubmissionTx,
   lockSubmissionRowsTx,
 } from './grading-locking.util.js';
+import {
+  prepareAiBatchSuggestTarget,
+  type AiBatchQueueJobData,
+} from './ai-essay-grading-queue.util.js';
 
-const MAX_BATCH_AI_SUBMISSIONS = 20;
 const BATCH_AI_CONCURRENCY = 4;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -43,12 +50,21 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 @Injectable()
-export class AiEssayGradingService {
+export class AiEssayGradingService implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
     private readonly accessPolicy: AssignmentAccessPolicy,
     private readonly aiConfigService: AiGradingConfigService,
+    @Optional() private readonly queueService?: QueueService,
   ) {}
+
+  onModuleInit(): void {
+    this.queueService?.registerRpcWorker<AiBatchQueueJobData, AiBatchSuggestGradeResultDto>(
+      AI_GRADING_QUEUE,
+      (job) => this.executeSuggestBatch(job.assignmentId, job.dto, job.actor),
+      { concurrency: 2 },
+    );
+  }
 
   private async loadEnabledAiConfig() {
     const config = await this.aiConfigService.getResolvedAiRuntimeConfig();
@@ -262,76 +278,56 @@ export class AiEssayGradingService {
     actor: AuthenticatedUser,
     fetchImpl?: typeof fetch,
   ): Promise<AiBatchSuggestGradeResultDto> {
+    if (!fetchImpl && this.queueService?.isEnabled()) {
+      return this.queueService.enqueueRpc<AiBatchQueueJobData, AiBatchSuggestGradeResultDto>(
+        AI_GRADING_QUEUE,
+        'suggest-batch',
+        { assignmentId, dto, actor },
+        AI_REQUEST_BUDGET_MS + 5_000,
+      );
+    }
+    return this.executeSuggestBatch(assignmentId, dto, actor, fetchImpl);
+  }
+
+  private async executeSuggestBatch(
+    assignmentId: string,
+    dto: AiSuggestBatchGradeDto | undefined,
+    actor: AuthenticatedUser,
+    fetchImpl?: typeof fetch,
+  ): Promise<AiBatchSuggestGradeResultDto> {
     const deadline = Date.now() + AI_REQUEST_BUDGET_MS;
-    const assignment = await this.prisma.classAssignment.findUnique({
-      where: { id: assignmentId },
-      select: {
-        id: true,
-        classId: true,
-        assessment: {
-          select: {
-            questions: {
-              where: { type: QuestionType.ESSAY },
-              select: { id: true },
-            },
-          },
-        },
-      },
-    });
-    if (!assignment) throw new NotFoundException('Không tìm thấy bài giao');
-
-    await this.accessPolicy.assertTeacherOrAdminCanAccessClass(this.prisma, actor, assignment.classId);
-
-    const essayIds = assignment.assessment.questions.map((q) => q.id);
-    if (essayIds.length === 0) {
-      throw new BadRequestException('Bài giao không có câu tự luận để AI gợi ý');
-    }
-    if (dto?.questionId && !essayIds.includes(dto.questionId)) {
-      throw new NotFoundException('Không tìm thấy câu tự luận cần gợi ý chấm');
-    }
-
+    const { requestedIds, reviews, validAssignmentSet } = await prepareAiBatchSuggestTarget(
+      this.prisma,
+      this.accessPolicy,
+      assignmentId,
+      dto,
+      actor,
+    );
     await this.loadEnabledAiConfig();
 
-    const reviews = new Map(dto?.reviews?.map((item) => [item.submissionId, item]));
-    if (reviews.size !== (dto?.reviews?.length ?? 0)) {
-      throw new BadRequestException('Mỗi bài nộp chỉ được gửi một câu đã duyệt trong một lượt');
-    }
-    const requestedIds = [...new Set(dto?.submissionIds?.length ? dto.submissionIds : reviews.keys())];
-    if (requestedIds.length === 0) {
-      throw new BadRequestException('Cần duyệt từng câu trước khi gửi AI hàng loạt hoặc chấm tay');
-    }
-    if (requestedIds.length > MAX_BATCH_AI_SUBMISSIONS || reviews.size > MAX_BATCH_AI_SUBMISSIONS) {
-      throw new BadRequestException(`Mỗi lượt chấm AI hàng loạt tối đa ${MAX_BATCH_AI_SUBMISSIONS} bài nộp`);
-    }
-    const ownedSubmissions = await this.prisma.submission.findMany({
-      where: { classAssignmentId: assignmentId, id: { in: requestedIds } },
-      select: { id: true },
-    });
-    const validAssignmentSet = new Set(ownedSubmissions.map((s) => s.id));
-    const results = await runInBoundedChunks(requestedIds, BATCH_AI_CONCURRENCY, async (submissionId): Promise<AiBatchSuggestGradeItemDto> => {
-      if (!validAssignmentSet.has(submissionId)) {
-        return { submissionId, ok: false, error: 'Bài nộp không thuộc bài giao này hoặc không tồn tại' };
-      }
-      const review = reviews.get(submissionId);
-      if (!review || (dto?.questionId && review.questionId !== dto.questionId)) {
-        return { submissionId, ok: false, error: 'Cần duyệt nội dung câu tự luận hoặc chấm tay' };
-      }
-      try {
-        requireAiRequestTime(deadline);
-        const res = await this.suggestEssayGradesForSubmission(
-          submissionId,
-          actor,
-          review,
-          fetchImpl,
-          !dto?.submissionIds?.length,
-          deadline,
-        );
-        return { submissionId, ok: true, gradingStatus: res.gradingStatus, suggestedCount: res.suggestions.length };
-      } catch (err) {
-        const message = err instanceof Error && err.message ? err.message : 'Không thể gọi AI gợi ý chấm bài nộp này';
-        return { submissionId, ok: false, error: message };
-      }
-    });
+    const results = await runInBoundedChunks(
+      requestedIds,
+      BATCH_AI_CONCURRENCY,
+      async (submissionId): Promise<AiBatchSuggestGradeItemDto> => {
+        if (!validAssignmentSet.has(submissionId)) {
+          return { submissionId, ok: false, error: 'Bài nộp không thuộc bài giao này hoặc không tồn tại' };
+        }
+        const review = reviews.get(submissionId);
+        if (!review || (dto?.questionId && review.questionId !== dto.questionId)) {
+          return { submissionId, ok: false, error: 'Cần duyệt nội dung câu tự luận hoặc chấm tay' };
+        }
+        try {
+          requireAiRequestTime(deadline);
+          const res = await this.suggestEssayGradesForSubmission(
+            submissionId, actor, review, fetchImpl, !dto?.submissionIds?.length, deadline,
+          );
+          return { submissionId, ok: true, gradingStatus: res.gradingStatus, suggestedCount: res.suggestions.length };
+        } catch (err) {
+          const message = err instanceof Error && err.message ? err.message : 'Không thể gọi AI gợi ý chấm bài nộp này';
+          return { submissionId, ok: false, error: message };
+        }
+      },
+    );
 
     const succeededCount = results.filter((item) => item.ok).length;
     return {

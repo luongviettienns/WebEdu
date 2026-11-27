@@ -1,4 +1,6 @@
 import {
+  awaitWithAbort,
+  clearPortalReadCache,
   fetchApi,
   isUnauthorizedError,
   purgeLegacyWebStorageTokens,
@@ -98,10 +100,21 @@ export function getActiveLogoutRedirect(): string | null {
   return activeLogoutRedirect;
 }
 
+let inFlightCurrentUser: Promise<AuthUserDto> | null = null;
+let recentCurrentUser: { user: AuthUserDto; fetchedAt: number } | null = null;
+const CURRENT_USER_DEDUPE_MS = 1_500;
+
+export function clearCurrentUserCache(): void {
+  inFlightCurrentUser = null;
+  recentCurrentUser = null;
+  clearPortalReadCache();
+}
+
 export async function loginWithEmail(
   payload: LoginPayload,
 ): Promise<LoginResponse> {
   activeLogoutRedirect = null;
+  clearCurrentUserCache();
   purgeLegacyWebStorageTokens();
   const result = await fetchApi<LoginResponse>('/auth/login', {
     method: 'POST',
@@ -112,22 +125,52 @@ export async function loginWithEmail(
 }
 
 export async function getCurrentUser(
-  options?: RequestOptions,
+  options?: RequestOptions & { fresh?: boolean },
 ): Promise<AuthUserDto> {
-  return fetchApi<AuthUserDto>('/auth/me', {
-    method: 'GET',
-    signal: options?.signal,
-  });
+  const now = Date.now();
+  if (!options?.fresh && recentCurrentUser && now - recentCurrentUser.fetchedAt < CURRENT_USER_DEDUPE_MS) {
+    return awaitWithAbort(Promise.resolve(recentCurrentUser.user), options?.signal);
+  }
+  let promise = !options?.fresh ? inFlightCurrentUser : null;
+  if (!promise) {
+    const requestPromise = fetchApi<AuthUserDto>('/auth/me', {
+      method: 'GET',
+    })
+      .then((user) => {
+        recentCurrentUser = { user, fetchedAt: Date.now() };
+        return user;
+      })
+      .catch((error) => {
+        recentCurrentUser = null;
+        throw error;
+      })
+      .finally(() => {
+        if (inFlightCurrentUser === requestPromise) {
+          inFlightCurrentUser = null;
+        }
+      });
+    inFlightCurrentUser = requestPromise;
+    promise = requestPromise;
+  }
+  return awaitWithAbort(promise, options?.signal);
+}
+
+/** Prefetches `/auth/me` before React finishes hydrating so portal routes avoid hydration-to-fetch lag. */
+export function preloadCurrentUser(): void {
+  if (typeof window === 'undefined') return;
+  if (!/^\/(admin|teacher|student|superadmin|profile)\b/.test(window.location.pathname)) return;
+  void getCurrentUser().catch(() => undefined);
 }
 
 export async function logoutUser(): Promise<void> {
   try {
-    await fetchApi('/auth/logout', {
+    await fetchApi<void>('/auth/logout', {
       method: 'POST',
     });
   } catch (error) {
     if (!isUnauthorizedError(error)) throw error;
   }
+  clearCurrentUserCache();
   purgeLegacyWebStorageTokens();
 }
 

@@ -10,7 +10,7 @@ import { AdminOverviewClassesSection } from '@/features/progress/components/Admi
 import { AdminOverviewScheduleColumn } from '@/features/progress/components/AdminOverviewScheduleColumn';
 import type { AdminOverviewResponseDto } from '@/features/progress/types/progress.types';
 import { PENDING_ENROLLMENT_UPDATED_EVENT } from '@/features/students/hooks/usePendingEnrollmentCount';
-import { extractErrorMessage } from '@/lib/api-client';
+import { extractErrorMessage, peekPortalCache } from '@/lib/api-client';
 
 const ADMIN_OVERVIEW_REFRESH_EVENTS = [
   NOTIFICATIONS_CHANGED_EVENT,
@@ -26,8 +26,10 @@ export function AdminOverviewDashboard({ onAuthError }: AdminOverviewDashboardPr
   const [teacherId, setTeacherId] = useState('');
   const [status, setStatus] = useState<ClassStatus | ''>('');
   const [includeEnded, setIncludeEnded] = useState(false);
-  const [data, setData] = useState<AdminOverviewResponseDto | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<AdminOverviewResponseDto | null>(
+    () => peekPortalCache<AdminOverviewResponseDto>('/progress/admin-overview') ?? null,
+  );
+  const [loading, setLoading] = useState(() => !peekPortalCache('/progress/admin-overview'));
   const [error, setError] = useState('');
   const [reloadTick, setReloadTick] = useState(0);
   const syncTick = useWindowEventRefreshTick(ADMIN_OVERVIEW_REFRESH_EVENTS);
@@ -35,7 +37,16 @@ export function AdminOverviewDashboard({ onAuthError }: AdminOverviewDashboardPr
   useEffect(() => {
     const controller = new AbortController();
     void (async () => {
-      setLoading(true);
+      if (
+        courseId ||
+        teacherId ||
+        status ||
+        includeEnded ||
+        reloadTick > 0 ||
+        !peekPortalCache('/progress/admin-overview')
+      ) {
+        setLoading(true);
+      }
       setError('');
       try {
         const res = await getAdminOverview(

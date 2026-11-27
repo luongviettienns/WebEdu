@@ -21,6 +21,7 @@ import {
 } from '../../../common/auth/auth.types.js';
 import { MailService } from '../../../common/mail/mail.service.js';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
+import { RedisService } from '../../../common/redis/redis.service.js';
 import { NotificationAcademicTriggersService } from '../../notifications/services/notification-academic-triggers.service.js';
 import {
   EMAIL_REGEX,
@@ -36,7 +37,7 @@ import type { RegisterDto } from '../dto/auth.dto.js';
 import { AuthSessionService } from './auth-session.service.js';
 
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
-const MAX_REGISTER_ATTEMPTS_PER_IP = 25;
+const MAX_REGISTER_ATTEMPTS_PER_IP = 45;
 const IP_AUTH_WINDOW_MS = 15 * 60 * 1000;
 
 export interface RequestClientMeta {
@@ -51,6 +52,7 @@ export class AuthRegistrationService {
     private readonly sessionService: AuthSessionService,
     private readonly mailService: MailService,
     @Optional() private readonly academicNotifications?: NotificationAcademicTriggersService,
+    @Optional() private readonly redis?: RedisService,
   ) {}
 
   async sendVerificationCode(
@@ -61,6 +63,7 @@ export class AuthRegistrationService {
     return issueEmailVerificationOtp({
       prisma: this.prisma,
       mailService: this.mailService,
+      redis: this.redis,
       rawEmail,
       purpose: 'registration',
       clientIp,
@@ -76,14 +79,18 @@ export class AuthRegistrationService {
   ): Promise<{ message: string; user: AuthUserDto }> {
     const clientIp = meta?.ipAddress?.slice(0, 64);
     if (clientIp && clientIp !== 'unknown') {
-      await assertRateLimitNotExceeded(this.prisma, {
-        key: `register:ip:${clientIp}`,
-        maxPoints: MAX_REGISTER_ATTEMPTS_PER_IP,
-        windowMs: IP_AUTH_WINDOW_MS,
-        blockDurationMs: IP_AUTH_WINDOW_MS,
-        errorMessage:
-          'Quá nhiều yêu cầu đăng ký từ địa chỉ IP này. Vui lòng thử lại sau 15 phút',
-      });
+      await assertRateLimitNotExceeded(
+        this.prisma,
+        {
+          key: `register:ip:${clientIp}`,
+          maxPoints: MAX_REGISTER_ATTEMPTS_PER_IP,
+          windowMs: IP_AUTH_WINDOW_MS,
+          blockDurationMs: IP_AUTH_WINDOW_MS,
+          errorMessage:
+            'Quá nhiều yêu cầu đăng ký từ địa chỉ IP này. Vui lòng thử lại sau 15 phút',
+        },
+        this.redis,
+      );
     }
 
     const fullName = (dto.fullName ?? '').trim();

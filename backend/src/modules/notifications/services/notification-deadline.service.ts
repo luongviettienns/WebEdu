@@ -1,6 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import {
   Injectable,
   Logger,
+  Optional,
   type OnModuleDestroy,
   type OnModuleInit,
 } from '@nestjs/common';
@@ -11,6 +13,9 @@ import {
   SubmissionStatus,
 } from '@prisma/client';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
+import { NOTIFICATIONS_SCHEDULER_QUEUE, type NotificationTickJobData } from '../../../common/queues/queue.constants.js';
+import { QueueService } from '../../../common/queues/queue.service.js';
+import { RedisService } from '../../../common/redis/redis.service.js';
 import type { DispatchNotificationInput } from '../notifications.types.js';
 import { buildNotificationContent } from '../utils/notification-message.util.js';
 import { NotificationDispatchService } from './notification-dispatch.service.js';
@@ -18,6 +23,7 @@ import { NotificationDispatchService } from './notification-dispatch.service.js'
 const REMINDER_SCAN_INTERVAL_MS = 15 * 60 * 1000;
 const DUE_SOON_WINDOW_MS = 24 * 60 * 60 * 1000;
 const MAX_THROTTLE_CACHE_ENTRIES = 2000;
+const DUE_SOON_LOCK_KEY = 'notif:lock:due-soon-scan';
 
 @Injectable()
 export class NotificationDeadlineService implements OnModuleInit, OnModuleDestroy {
@@ -28,11 +34,30 @@ export class NotificationDeadlineService implements OnModuleInit, OnModuleDestro
   constructor(
     private readonly prisma: PrismaService,
     private readonly dispatchService: NotificationDispatchService,
+    @Optional() private readonly redis?: RedisService,
+    @Optional() private readonly queueService?: QueueService,
   ) {}
 
   onModuleInit(): void {
+    if (this.queueService?.isEnabled()) {
+      this.queueService.registerNamedWorkerHandler<NotificationTickJobData, number>(
+        NOTIFICATIONS_SCHEDULER_QUEUE,
+        'due-soon-scan',
+        async () => this.runDueSoonScanWithLock(),
+        { concurrency: 1 },
+      );
+      void this.queueService.upsertRepeatableJob(
+        NOTIFICATIONS_SCHEDULER_QUEUE,
+        'due-soon-scan-15m',
+        REMINDER_SCAN_INTERVAL_MS,
+        'due-soon-scan',
+        { trigger: 'scheduler' },
+      );
+      return;
+    }
+
     this.timer = setInterval(() => {
-      void this.dispatchDueSoonReminders().catch((err: unknown) => {
+      void this.runDueSoonScanWithLock().catch((err: unknown) => {
         const reason = err instanceof Error ? err.message : String(err);
         this.logger.warn(`Scheduled due-soon reminder scan failed: ${reason}`);
       });
@@ -47,10 +72,38 @@ export class NotificationDeadlineService implements OnModuleInit, OnModuleDestro
     }
   }
 
+  async runDueSoonScanWithLock(): Promise<number> {
+    const token = randomUUID();
+    const lockAcquired = await this.redis?.acquireLock(DUE_SOON_LOCK_KEY, token, 60_000);
+    if (lockAcquired === false) return 0;
+    try {
+      return await this.dispatchDueSoonReminders();
+    } finally {
+      if (lockAcquired === true) {
+        await this.redis?.releaseLock(DUE_SOON_LOCK_KEY, token);
+      }
+    }
+  }
+
   async ensureDueSoonForStudentIfDue(
     studentId: string,
     minIntervalMs = 55_000,
   ): Promise<void> {
+    if (this.redis?.isAvailable()) {
+      const cd = await this.redis.acquireCooldown(`notif:due-check:${studentId}`, minIntervalMs);
+      if (cd && !cd.acquired) return;
+      if (cd?.acquired) {
+        try {
+          await this.dispatchDueSoonReminders(new Date(), studentId);
+        } catch (err: unknown) {
+          await this.redis.del(`notif:due-check:${studentId}`);
+          const reason = err instanceof Error ? err.message : String(err);
+          this.logger.warn(`Student due-soon check failed for ${studentId}: ${reason}`);
+        }
+        return;
+      }
+    }
+
     const nowMs = Date.now();
     const lastCheck = this.lastStudentCheckAt.get(studentId) ?? 0;
     if (nowMs - lastCheck < minIntervalMs) {

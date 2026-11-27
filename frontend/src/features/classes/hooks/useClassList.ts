@@ -7,7 +7,7 @@ import {
   type ClassStatus,
 } from '@/features/classes/api/classes.api';
 import { useDebounce } from '@/features/common/hooks/useDebounce';
-import { extractErrorMessage } from '@/lib/api-client';
+import { buildQueryString, extractErrorMessage, peekPortalCache } from '@/lib/api-client';
 
 export interface UseClassListOptions {
   /** Khóa cứng theo giáo viên (vd: tài khoản kiêm Admin xem "lớp của tôi"). */
@@ -27,15 +27,24 @@ export function useClassList({
   onAuthError,
   errorFallback = 'Không thể tải danh sách lớp học',
 }: UseClassListOptions) {
-  const [items, setItems] = useState<ClassItem[]>([]);
-  const [total, setTotal] = useState(0);
+  const defaultEndpoint = `/classes${buildQueryString({
+    teacherId: fixedTeacherId || undefined,
+    page: 1,
+    limit: pageSize,
+  })}`;
+  const [items, setItems] = useState<ClassItem[]>(
+    () => peekPortalCache<{ items: ClassItem[] }>(defaultEndpoint)?.items ?? [],
+  );
+  const [total, setTotal] = useState(
+    () => peekPortalCache<{ total: number }>(defaultEndpoint)?.total ?? 0,
+  );
   const [page, setPage] = useState(1);
   const [search, setSearchRaw] = useState('');
   const [courseId, setCourseIdRaw] = useState('');
   const [status, setStatusRaw] = useState<ClassStatus | ''>('');
   const [includeEnded, setIncludeEndedRaw] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [loaded, setLoaded] = useState(false);
+  const [loading, setLoading] = useState(() => !peekPortalCache(defaultEndpoint));
+  const [loaded, setLoaded] = useState(() => Boolean(peekPortalCache(defaultEndpoint)));
   const [error, setError] = useState('');
   const [tick, setTick] = useState(0);
 
@@ -44,7 +53,22 @@ export function useClassList({
   useEffect(() => {
     const controller = new AbortController();
     void (async () => {
-      setLoading(true);
+      const endpoint = `/classes${buildQueryString({
+        teacherId: fixedTeacherId || undefined,
+        page: 1,
+        limit: pageSize,
+      })}`;
+      if (
+        debouncedSearch.trim() ||
+        courseId ||
+        status ||
+        includeEnded ||
+        page > 1 ||
+        tick > 0 ||
+        !peekPortalCache(endpoint)
+      ) {
+        setLoading(true);
+      }
       try {
         const res = await listClasses(
           {

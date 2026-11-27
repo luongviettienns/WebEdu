@@ -148,35 +148,35 @@ describe('ProgressModule Services (StudentProgressService, ClassProgressService,
       assignmentsData = [
         {
           id: 'asg-mt',
+          assessmentId: 'assess-mt',
           classId: classActive.id,
           assignedAt: new Date('2026-10-05T03:00:00.000Z'),
           dueAt: new Date('2026-10-08T10:00:00.000Z'),
           assessment: {
             title: 'Mini Test 1',
             type: AssessmentType.MINI_TEST,
-            questions: [{ points: 10 }, { points: 10 }],
           },
         },
         {
           id: 'asg-fin-graded',
+          assessmentId: 'assess-fin',
           classId: classActive.id,
           assignedAt: new Date('2026-10-10T03:00:00.000Z'),
           dueAt: new Date('2026-10-15T10:00:00.000Z'),
           assessment: {
             title: 'Final Exam',
             type: AssessmentType.FINAL,
-            questions: [{ points: 10 }],
           },
         },
         {
           id: 'asg-hw',
+          assessmentId: 'assess-hw',
           classId: classActive.id,
           assignedAt: new Date('2026-10-03T03:00:00.000Z'),
           dueAt: new Date('2026-10-06T10:00:00.000Z'),
           assessment: {
             title: 'BTVN Bài 1',
             type: AssessmentType.HOMEWORK,
-            questions: [{ points: 10 }],
           },
         },
       ];
@@ -228,6 +228,13 @@ describe('ProgressModule Services (StudentProgressService, ClassProgressService,
         },
         classAssignment: {
           findMany: vi.fn(async () => assignmentsData),
+        },
+        question: {
+          groupBy: vi.fn(async () => [
+            { assessmentId: 'assess-mt', _sum: { points: 20 } },
+            { assessmentId: 'assess-fin', _sum: { points: 10 } },
+            { assessmentId: 'assess-hw', _sum: { points: 10 } },
+          ]),
         },
         submission: {
           findMany: vi.fn(async () => submissionsData),
@@ -424,24 +431,34 @@ describe('ProgressModule Services (StudentProgressService, ClassProgressService,
             // Homework 1: eligible for both A & B
             {
               id: 'asg-hw-1',
+              assessmentId: 'assess-hw-1',
               assignedAt: new Date('2026-10-02T03:00:00.000Z'),
               dueAt: new Date('2026-10-04T10:00:00.000Z'),
-              assessment: { type: AssessmentType.HOMEWORK, questions: [{ points: 10 }] },
+              assessment: { type: AssessmentType.HOMEWORK },
             },
             // Homework 2: assigned & due while Student B was dropped (Oct 7..Oct 10) -> NOT eligible for B unless submitted!
             {
               id: 'asg-hw-2',
+              assessmentId: 'assess-hw-2',
               assignedAt: new Date('2026-10-07T03:00:00.000Z'),
               dueAt: new Date('2026-10-10T10:00:00.000Z'),
-              assessment: { type: AssessmentType.HOMEWORK, questions: [{ points: 10 }] },
+              assessment: { type: AssessmentType.HOMEWORK },
             },
             // Mini-test
             {
               id: 'asg-mt',
+              assessmentId: 'assess-mt',
               assignedAt: new Date('2026-10-13T03:00:00.000Z'),
               dueAt: new Date('2026-10-15T10:00:00.000Z'),
-              assessment: { type: AssessmentType.MINI_TEST, questions: [{ points: 20 }] },
+              assessment: { type: AssessmentType.MINI_TEST },
             },
+          ]),
+        },
+        question: {
+          groupBy: vi.fn(async () => [
+            { assessmentId: 'assess-hw-1', _sum: { points: 10 } },
+            { assessmentId: 'assess-hw-2', _sum: { points: 10 } },
+            { assessmentId: 'assess-mt', _sum: { points: 20 } },
           ]),
         },
         submission: {
@@ -571,19 +588,10 @@ describe('ProgressModule Services (StudentProgressService, ClassProgressService,
           findMany: vi.fn(async () => [{ id: 'c-1', code: 'HSK1', name: 'HSK 1' }]),
         },
         lessonSession: {
+          groupBy: vi.fn(async () => [{ classId: 'cls-1', _count: { _all: 1 } }]),
           findMany: vi.fn(async (args?: { where?: Record<string, unknown> }) => {
             if (args?.where && 'classId' in args.where) {
               return [
-                {
-                  id: 'sess-done',
-                  classId: 'cls-1',
-                  sessionNumber: 1,
-                  sessionDate: new Date('2026-10-02T00:00:00.000Z'),
-                  startTime: '18:00',
-                  endTime: '19:30',
-                  status: SessionStatus.COMPLETED,
-                  isMakeup: false,
-                },
                 {
                   id: 'sess-sched',
                   classId: 'cls-1',
@@ -651,10 +659,28 @@ describe('ProgressModule Services (StudentProgressService, ClassProgressService,
         attendanceRecord: {
           findMany: vi.fn(async () => [
             // Eligible completed session records: 1 PRESENT, 1 ABSENT -> 50%
-            { classId: 'cls-1', sessionId: 'sess-done', studentId: 'stu-1', status: AttendanceStatus.PRESENT },
-            { classId: 'cls-1', sessionId: 'sess-done', studentId: 'stu-2', status: AttendanceStatus.ABSENT },
+            {
+              classId: 'cls-1',
+              sessionId: 'sess-done',
+              studentId: 'stu-1',
+              status: AttendanceStatus.PRESENT,
+              session: { status: SessionStatus.COMPLETED, sessionDate: new Date('2026-10-02T00:00:00.000Z') },
+            },
+            {
+              classId: 'cls-1',
+              sessionId: 'sess-done',
+              studentId: 'stu-2',
+              status: AttendanceStatus.ABSENT,
+              session: { status: SessionStatus.COMPLETED, sessionDate: new Date('2026-10-02T00:00:00.000Z') },
+            },
             // Ineligible (session is SCHEDULED, not COMPLETED) -> ignored!
-            { classId: 'cls-1', sessionId: 'sess-sched', studentId: 'stu-1', status: AttendanceStatus.ABSENT },
+            {
+              classId: 'cls-1',
+              sessionId: 'sess-sched',
+              studentId: 'stu-1',
+              status: AttendanceStatus.ABSENT,
+              session: { status: SessionStatus.SCHEDULED, sessionDate: plus2Days },
+            },
           ]),
         },
       };
@@ -720,6 +746,8 @@ describe('ProgressModule Services (StudentProgressService, ClassProgressService,
           teacher: { id: 'tea-1', fullName: 'Cô Lan' },
         },
       ]);
+      (mockPrisma.lessonSession as { groupBy: ReturnType<typeof vi.fn>; findMany: ReturnType<typeof vi.fn> }).groupBy
+        .mockResolvedValueOnce([]);
       (mockPrisma.lessonSession as { findMany: ReturnType<typeof vi.fn> }).findMany
         .mockResolvedValueOnce([])
         .mockResolvedValueOnce([]);

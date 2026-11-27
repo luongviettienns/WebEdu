@@ -30,7 +30,7 @@ export function ImportReviewPane({
   const [reviewCursor, setReviewCursor] = useState(0);
   const [autoMatchNotice, setAutoMatchNotice] = useState('');
   const [confirmLeave, setConfirmLeave] = useState(false);
-  const [original, setOriginal] = useState<{ url: string; name: string; isPdf: boolean } | null>(null);
+  const [original, setOriginal] = useState<{ url: string; name: string } | null>(null);
   const originalFileName = ws.detail?.originalFileName;
 
   const needsReviewQuestions = ws.questions.filter((q) => q.needsReview);
@@ -63,7 +63,6 @@ export function ImportReviewPane({
         setOriginal({
           url: objectUrl,
           name: res.filename,
-          isPdf: res.blob.type.includes('pdf') || res.filename.toLowerCase().endsWith('.pdf'),
         });
       })
       .catch(() => undefined);

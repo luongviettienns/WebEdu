@@ -126,13 +126,16 @@ describe('Assessment & Question services extended coverage', () => {
     process.env.UPLOAD_DIR = dir;
 
     const audioKey = await persistMediaBytes(Buffer.from('ID3data'), 'audio/mpeg');
-    const origKey = await persistMediaBytes(Buffer.from('PDF'), 'application/pdf');
+    const origKey = await persistMediaBytes(
+      Buffer.from('PK\x03\x04'),
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    );
     const assetId = '11111111-1111-1111-1111-111111111111';
 
     const prisma = makeFullPrisma();
     prisma.tx.assessment.findUnique.mockResolvedValue({
       ...baseRow,
-      originalFileName: 'de.pdf',
+      originalFileName: 'de.docx',
       originalStorageKey: origKey,
       questions: [{ type: QuestionType.LISTENING, prompt: 'Nghe', payload: { mediaId: assetId }, points: 1, needsReview: false }],
     } as never);
@@ -157,11 +160,11 @@ describe('Assessment & Question services extended coverage', () => {
     await expect(svc.uploadMedia('asm-1', 'pic.png', png, owner)).rejects.toThrow(NotFoundException);
 
     const imgKey = await persistMediaBytes(png, 'image/png');
-    prisma.assessment.findUnique.mockResolvedValue({ ...baseRow, originalFileName: 'Đề gốc.pdf', originalStorageKey: imgKey } as never);
+    prisma.assessment.findUnique.mockResolvedValue({ ...baseRow, originalFileName: 'Đề gốc.docx', originalStorageKey: imgKey } as never);
     await expect(svc.streamOriginal('asm-1', owner)).resolves.toBeDefined();
     prisma.assessment.findUnique.mockResolvedValueOnce({ ...baseRow, originalFileName: null, originalStorageKey: null } as never);
     await expect(svc.streamOriginal('asm-1', owner)).rejects.toThrow(NotFoundException);
-    prisma.assessment.findUnique.mockResolvedValueOnce({ ...baseRow, originalFileName: 'missing.pdf', originalStorageKey: 'uploads/media/missing.pdf' } as never);
+    prisma.assessment.findUnique.mockResolvedValueOnce({ ...baseRow, originalFileName: 'missing.docx', originalStorageKey: 'uploads/media/missing.docx' } as never);
     await expect(svc.streamOriginal('asm-1', owner)).rejects.toThrow(NotFoundException);
 
     prisma.mediaAsset.findUnique.mockResolvedValueOnce(null as never);

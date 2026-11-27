@@ -5,8 +5,9 @@ import {
   getMyAssignments,
   type StudentAssignmentListItemDto,
 } from '@/features/assignments/api/assignments.api';
+import type { AuthUserDto } from '@/features/auth/api/auth.api';
 import { PortalGuardView } from '@/features/auth/components/AccessDeniedState';
-import { usePortalProfileSession } from '@/features/auth/hooks/usePortalSession';
+import { usePortalSession } from '@/features/auth/hooks/usePortalSession';
 import {
   getMyAttendance,
   type StudentMyAttendance,
@@ -14,7 +15,6 @@ import {
 import { StatusTag, getUserStatusTone } from '@/features/common/components/StatusTag';
 import { useWindowEventRefreshTick } from '@/features/common/hooks/useWindowEventRefreshTick';
 import { NOTIFICATIONS_CHANGED_EVENT } from '@/features/notifications/utils/notification-time.util';
-import type { UserProfileDto } from '@/features/profile/api/profile.api';
 import { getMyProgress } from '@/features/progress/api/progress.api';
 import type { StudentProgressResponseDto } from '@/features/progress/types/progress.types';
 import {
@@ -27,14 +27,14 @@ import {
   PendingClassNotice,
 } from '@/features/students/components/StudentOverviewCards';
 import { useBrandConfig } from '@/features/system-settings/hooks/useBrandConfig';
-import { ApiClientError, extractErrorMessage } from '@/lib/api-client';
+import { ApiClientError, extractErrorMessage, peekPortalCache } from '@/lib/api-client';
 import { STATUS_LABELS, type Role } from '@/types/user';
 
 const ALLOWED_ROLES: readonly Role[] = ['STUDENT', 'ADMIN'];
 const STUDENT_OVERVIEW_REFRESH_EVENTS = [NOTIFICATIONS_CHANGED_EVENT] as const;
 
 interface StudentOverviewContentProps {
-  profile: UserProfileDto;
+  profile: AuthUserDto;
   onAuthError: (error: unknown) => boolean;
 }
 
@@ -44,20 +44,33 @@ function StudentOverviewContent({
 }: StudentOverviewContentProps) {
   const { centerName } = useBrandConfig();
   const isStudentAccount = profile.roles.includes('STUDENT');
+  const studentEndpoint = isStudentAccount ? `/students/${encodeURIComponent(profile.id)}` : null;
 
   const [studentDetail, setStudentDetail] = useState<StudentItemDto | null>(
-    null,
+    () => (studentEndpoint ? peekPortalCache<StudentItemDto>(studentEndpoint) ?? null : null),
   );
   const [myAttendance, setMyAttendance] = useState<StudentMyAttendance | null>(
-    null,
+    () => (isStudentAccount ? peekPortalCache<StudentMyAttendance>('/attendance/me') ?? null : null),
   );
   const [myAssignments, setMyAssignments] = useState<
     StudentAssignmentListItemDto[]
-  >([]);
+  >(() => (
+    isStudentAccount
+      ? peekPortalCache<{ items: StudentAssignmentListItemDto[] }>('/assignments/me')?.items ?? []
+      : []
+  ));
   const [myProgress, setMyProgress] = useState<StudentProgressResponseDto | null>(
-    null,
+    () => (isStudentAccount ? peekPortalCache<StudentProgressResponseDto>('/progress/me') ?? null : null),
   );
-  const [detailLoading, setDetailLoading] = useState<boolean>(isStudentAccount);
+  const [detailLoading, setDetailLoading] = useState<boolean>(() => {
+    if (!isStudentAccount || !studentEndpoint) return false;
+    const hasAllCached =
+      Boolean(peekPortalCache(studentEndpoint)) &&
+      Boolean(peekPortalCache('/attendance/me')) &&
+      Boolean(peekPortalCache('/assignments/me')) &&
+      Boolean(peekPortalCache('/progress/me'));
+    return !hasAllCached;
+  });
   const [detailError, setDetailError] = useState<string>('');
   const syncTick = useWindowEventRefreshTick(STUDENT_OVERVIEW_REFRESH_EVENTS);
 
@@ -129,7 +142,7 @@ function StudentOverviewContent({
   const currentStatus = studentDetail?.status ?? profile.status;
   const assignedClass =
     studentDetail?.assignedClass ?? profile.assignedClass ?? null;
-  const enrolledAt = studentDetail?.enrolledAt ?? profile.enrolledAt ?? null;
+  const enrolledAt = studentDetail?.enrolledAt ?? null;
   const isPendingClass = currentStatus === 'PENDING_CLASS' || !assignedClass;
 
   return (
@@ -183,7 +196,7 @@ function StudentOverviewContent({
 
 export default function StudentOverviewPage() {
   const { status, user, errorMessage, handleApiAuthError } =
-    usePortalProfileSession(ALLOWED_ROLES);
+    usePortalSession(ALLOWED_ROLES);
 
   if (status !== 'authorized' || !user) {
     return (

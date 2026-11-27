@@ -107,6 +107,14 @@ export class EnvironmentVariables {
   @IsString()
   @IsOptional()
   DEFAULT_AI_API_KEY?: string;
+
+  @IsString()
+  @IsOptional()
+  REDIS_URL?: string;
+
+  @IsString()
+  @IsOptional()
+  BULLMQ_ENABLED?: string;
 }
 
 export function validateEnv(config: Record<string, unknown>): EnvironmentVariables {
@@ -147,6 +155,17 @@ export function validateEnv(config: Record<string, unknown>): EnvironmentVariabl
     if (!validatedConfig.SMTP_HOST?.trim()) {
       throw new Error('SMTP_HOST must be configured in production');
     }
+  }
+  const redisUrl = validatedConfig.REDIS_URL?.trim();
+  if (redisUrl) {
+    const parsedRedis = URL.parse(redisUrl);
+    if (!parsedRedis || (parsedRedis.protocol !== 'redis:' && parsedRedis.protocol !== 'rediss:')) {
+      throw new Error('REDIS_URL must start with redis:// or rediss://');
+    }
+  }
+  const bullmqEnabled = validatedConfig.BULLMQ_ENABLED?.trim().toLowerCase();
+  if (bullmqEnabled && bullmqEnabled !== 'true' && bullmqEnabled !== 'false') {
+    throw new Error('BULLMQ_ENABLED must be true or false');
   }
   return validatedConfig;
 }

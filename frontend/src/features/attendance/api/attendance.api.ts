@@ -1,4 +1,4 @@
-import { buildQueryString, requestJson } from '@/lib/api-client';
+import { buildQueryString, fetchPortalCached, requestJson } from '@/lib/api-client';
 import type { SessionDisplayStatus, SessionStatus, SessionType } from '@/features/schedules/api/schedules.api';
 
 export type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'EXCUSED';
@@ -181,7 +181,10 @@ export async function getMyAttendance(
   classId?: string,
   signal?: AbortSignal,
 ): Promise<StudentMyAttendance> {
-  const qs = buildQueryString({ classId: classId || undefined });
+  if (!classId) {
+    return fetchPortalCached<StudentMyAttendance>('/attendance/me', { signal });
+  }
+  const qs = buildQueryString({ classId });
   return requestJson<StudentMyAttendance>(`/attendance/me${qs}`, {
     method: 'GET',
     signal,

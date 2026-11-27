@@ -4,36 +4,52 @@ import { useEffect, useState } from 'react';
 import {
   listAuditLogs,
   listSystemUsers,
+  normalizeSystemUsersResponse,
   type AuditLogItemDto,
+  type PaginatedResponse,
   type SystemUserDto,
 } from '@/features/system-settings/api/system-settings.api';
 import { refreshSharedBrandConfig } from '@/features/system-settings/hooks/useBrandConfig';
 import { normalizeAndVerifyLogoDataUrl } from '@/features/system-settings/utils/logo';
-import { extractErrorMessage } from '@/lib/api-client';
+import { extractErrorMessage, peekPortalCache } from '@/lib/api-client';
 import type { Role, UserStatus } from '@/types/user';
 
 const USER_PAGE_LIMIT = 20;
 const AUDIT_PAGE_LIMIT = 20;
 
 export function useSuperadminSettings(onAuthError: (error: unknown) => boolean) {
-  const [users, setUsers] = useState<SystemUserDto[]>([]);
-  const [userTotal, setUserTotal] = useState<number>(0);
+  const [initialUsers] = useState(() => {
+    const cached = peekPortalCache<PaginatedResponse<SystemUserDto> | SystemUserDto[]>(
+      '/system-settings/users?page=1&limit=20',
+    );
+    return cached ? normalizeSystemUsersResponse(cached, 1, USER_PAGE_LIMIT) : null;
+  });
+  const [users, setUsers] = useState<SystemUserDto[]>(initialUsers?.items ?? []);
+  const [userTotal, setUserTotal] = useState<number>(initialUsers?.total ?? 0);
   const [userPage, setUserPage] = useState<number>(1);
   const [userSearch, setUserSearch] = useState<string>('');
   const [debouncedUserSearch, setDebouncedUserSearch] = useState<string>('');
   const [userRoleFilter, setUserRoleFilter] = useState<Role | ''>('');
   const [userStatusFilter, setUserStatusFilter] = useState<UserStatus | ''>('');
-  const [usersLoading, setUsersLoading] = useState<boolean>(true);
+  const [usersLoading, setUsersLoading] = useState<boolean>(!initialUsers);
   const [userErrorBanner, setUserErrorBanner] = useState<string>('');
 
   const [centerName, setCenterName] = useState<string>('Trung Tâm TD Hán Ngữ');
   const [centerLogoBase64, setCenterLogoBase64] = useState<string | null>(null);
 
-  const [auditLogs, setAuditLogs] = useState<AuditLogItemDto[]>([]);
-  const [auditTotal, setAuditTotal] = useState<number>(0);
+  const [initialAudit] = useState(
+    () =>
+      peekPortalCache<{ items: AuditLogItemDto[]; total?: number }>(
+        '/system-settings/audit-logs?page=1&limit=20',
+      ) ?? null,
+  );
+  const [auditLogs, setAuditLogs] = useState<AuditLogItemDto[]>(initialAudit?.items ?? []);
+  const [auditTotal, setAuditTotal] = useState<number>(
+    initialAudit?.total ?? initialAudit?.items?.length ?? 0,
+  );
   const [auditPage, setAuditPage] = useState<number>(1);
   const [auditActionFilter, setAuditActionFilter] = useState<string>('');
-  const [auditLoading, setAuditLoading] = useState<boolean>(true);
+  const [auditLoading, setAuditLoading] = useState<boolean>(!initialAudit);
   const [auditErrorBanner, setAuditErrorBanner] = useState<string>('');
 
   const [refreshUsersTick, setRefreshUsersTick] = useState<number>(0);
@@ -64,7 +80,16 @@ export function useSuperadminSettings(onAuthError: (error: unknown) => boolean) 
   useEffect(() => {
     const controller = new AbortController();
     void (async () => {
-      setUsersLoading(true);
+      if (
+        debouncedUserSearch.trim() ||
+        userRoleFilter ||
+        userStatusFilter ||
+        userPage > 1 ||
+        refreshUsersTick > 0 ||
+        !peekPortalCache('/system-settings/users?page=1&limit=20')
+      ) {
+        setUsersLoading(true);
+      }
       try {
         const res = await listSystemUsers(
           {
@@ -113,7 +138,14 @@ export function useSuperadminSettings(onAuthError: (error: unknown) => boolean) 
   useEffect(() => {
     const controller = new AbortController();
     void (async () => {
-      setAuditLoading(true);
+      if (
+        auditActionFilter ||
+        auditPage > 1 ||
+        refreshAuditTick > 0 ||
+        !peekPortalCache('/system-settings/audit-logs?page=1&limit=20')
+      ) {
+        setAuditLoading(true);
+      }
       try {
         const response = await listAuditLogs(
           {

@@ -1,6 +1,7 @@
 import {
   buildQueryString,
   API_BASE_URL,
+  fetchPortalCached,
   requestJson,
   type RequestOptions,
 } from '@/lib/api-client';
@@ -144,10 +145,10 @@ export async function reopenSubmission(
 export async function getMyAssignments(
   options?: RequestOptions,
 ): Promise<{ items: StudentAssignmentListItemDto[] }> {
-  return requestJson<{ items: StudentAssignmentListItemDto[] }>('/assignments/me', {
-    method: 'GET',
-    signal: options?.signal,
-  });
+  return fetchPortalCached<{ items: StudentAssignmentListItemDto[] }>(
+    '/assignments/me',
+    options,
+  );
 }
 
 export async function startOrResumeAssignment(

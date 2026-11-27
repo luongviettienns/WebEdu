@@ -50,7 +50,7 @@ export class AssessmentsController {
     @Body() dto: ImportAssessmentDto,
   ) {
     if (!file?.buffer) {
-      throw new BadRequestException('Chỉ hỗ trợ file .docx, .pdf tối đa 20MB');
+      throw new BadRequestException('Chỉ hỗ trợ file Word (.docx) tối đa 20MB');
     }
     return this.imports.importFile(actor.id, decodeUploadFilename(file.originalname), file.buffer, dto);
   }

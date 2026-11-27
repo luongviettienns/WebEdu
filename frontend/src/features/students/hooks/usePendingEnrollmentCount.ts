@@ -5,7 +5,10 @@ import { listPendingEnrollmentStudents } from '@/features/students/api/students.
 
 export const PENDING_ENROLLMENT_UPDATED_EVENT = 'webedu:pending-enrollment-updated';
 
+import { clearPortalReadCache } from '@/lib/api-client';
+
 export function notifyPendingEnrollmentUpdated(): void {
+  clearPortalReadCache();
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(PENDING_ENROLLMENT_UPDATED_EVENT));
   }

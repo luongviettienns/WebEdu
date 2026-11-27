@@ -442,37 +442,28 @@ describe('Phase 5 assessments hardening (real PostgreSQL, HTTP)', () => {
     expect(await search('hsk1')).toBe(2);
   });
 
-  it('imports a real text-layer .pdf with Vietnamese/Russian filename and streams RFC 5987 Content-Disposition', async () => {
+  it('imports a real .docx with Vietnamese/Russian filename, rejects .pdf (Word-only), and streams RFC 5987 Content-Disposition', async () => {
     const owner = await user('owner@webedu.vn', [Role.TEACHER], '0901000001');
-    const stream = [
-      'BT /F1 12 Tf 72 720 Td (1. Ni hao?) Tj',
-      '0 -20 Td (A. Xin chao) Tj',
-      '0 -20 Td (B. Tam biet) Tj',
-      '0 -20 Td (Answer: A) Tj ET',
-    ].join('\n');
-    const objs = [
-      '1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n',
-      '2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n',
-      '3 0 obj<</Type/Page/MediaBox[0 0 612 792]/Parent 2 0 R/Resources<</Font<</F1<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>>>>>>/Contents 4 0 R>>endobj\n',
-      `4 0 obj<</Length ${Buffer.byteLength(stream)}>>stream\n${stream}\nendstream\nendobj\n`,
-    ];
-    let offset = Buffer.byteLength('%PDF-1.4\n');
-    const xref = ['0000000000 65535 f \n'];
-    for (const o of objs) {
-      xref.push(`${String(offset).padStart(10, '0')} 00000 n \n`);
-      offset += Buffer.byteLength(o);
-    }
-    const body = `%PDF-1.4\n${objs.join('')}`;
-    const pdfBuf = Buffer.from(
-      `${body}xref\n0 ${objs.length + 1}\n${xref.join('')}trailer<</Size ${objs.length + 1}/Root 1 0 R>>\nstartxref\n${Buffer.byteLength(body)}\n%%EOF`,
-      'ascii',
+    const pdfBuf = Buffer.from('%PDF-1.4\n', 'ascii');
+    await owner
+      .post('/api/v1/assessments/import')
+      .field('courseId', courseId)
+      .field('type', 'HOMEWORK')
+      .attach('file', pdfBuf, { filename: 'legacy.pdf', contentType: 'application/pdf' })
+      .expect(400);
+
+    const sampleDocx = fs.readFileSync(
+      path.resolve(process.cwd(), '../frontend/e2e/fixtures/sample-questions.docx'),
     );
-    const filename = 'Đề thi Русский.pdf';
+    const filename = 'Đề thi Русский.docx';
     const imported = await owner
       .post('/api/v1/assessments/import')
       .field('courseId', courseId)
       .field('type', 'HOMEWORK')
-      .attach('file', pdfBuf, { filename, contentType: 'application/pdf' })
+      .attach('file', sampleDocx, {
+        filename,
+        contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      })
       .expect(201);
     const id = (imported.body as { assessmentId: string }).assessmentId;
     const detail = (await owner.get(`/api/v1/assessments/${id}`).expect(200)).body as {
@@ -480,12 +471,14 @@ describe('Phase 5 assessments hardening (real PostgreSQL, HTTP)', () => {
       questions: Array<{ type: string; prompt: string }>;
     };
     expect(detail.originalFileName).toBe(filename);
-    expect(detail.questions).toHaveLength(1);
+    expect(detail.questions).toHaveLength(3);
     expect(detail.questions[0]!.type).toBe('SINGLE_CHOICE');
-    expect(detail.questions[0]!.prompt).toContain('Ni hao?');
 
     const orig = await owner.get(`/api/v1/assessments/${id}/original`).expect(200);
-    expect(orig.headers['content-type']).toContain('application/pdf');
+    expect(orig.headers['content-type']).toContain(
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    );
+    expect(Number(orig.headers['content-length'])).toBe(sampleDocx.byteLength);
     expect(String(orig.headers['content-disposition'])).toContain(
       `filename*=UTF-8''${encodeURIComponent(filename)}`,
     );

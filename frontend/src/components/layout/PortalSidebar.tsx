@@ -41,7 +41,7 @@ export function PortalSidebar({
       aria-label="Điều hướng thanh bên"
     >
       <SidebarBrand homeHref={activeRoleView ? getDefaultRouteForRole(activeRoleView) : '/login'} />
-      <SidebarNav groups={groups} />
+      <SidebarNav groups={groups} user={user} />
       <SidebarFooter
         user={user}
         activeRoleView={activeRoleView}

@@ -16,7 +16,7 @@ import { useWindowEventRefreshTick } from '@/features/common/hooks/useWindowEven
 import { NOTIFICATIONS_CHANGED_EVENT } from '@/features/notifications/utils/notification-time.util';
 import type { StudentProgressResponseDto } from '@/features/progress/types/progress.types';
 import { canReviewClassResults } from '@/features/progress/utils/progress-format';
-import { extractErrorMessage } from '@/lib/api-client';
+import { extractErrorMessage, peekPortalCache } from '@/lib/api-client';
 
 const REFRESH_EVENTS = [NOTIFICATIONS_CHANGED_EVENT] as const;
 
@@ -26,15 +26,19 @@ export interface StudentResultsViewProps {
 
 export function StudentResultsView({ onAuthError }: StudentResultsViewProps) {
   const [selectedClassId, setSelectedClassId] = useState<string>('');
-  const [data, setData] = useState<StudentProgressResponseDto | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<StudentProgressResponseDto | null>(
+    () => peekPortalCache<StudentProgressResponseDto>('/progress/me') ?? null,
+  );
+  const [loading, setLoading] = useState(() => !peekPortalCache('/progress/me'));
   const [error, setError] = useState('');
   const syncTick = useWindowEventRefreshTick(REFRESH_EVENTS);
 
   useEffect(() => {
     const controller = new AbortController();
     void (async () => {
-      setLoading(true);
+      if (selectedClassId || !peekPortalCache('/progress/me')) {
+        setLoading(true);
+      }
       setError('');
       try {
         const res = await getMyProgress(selectedClassId || undefined, {

@@ -3,7 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { useEffect, useSyncExternalStore } from 'react';
 import {
-  getSystemConfig,
+  getSystemConfigConditional,
   SYSTEM_CONFIG_UPDATED_EVENT,
   type SystemConfigDto,
 } from '@/features/system-settings/api/system-settings.api';
@@ -24,6 +24,7 @@ const DEFAULT_BRAND: BrandConfig = {
 };
 
 let cachedBrand: BrandConfig = DEFAULT_BRAND;
+let cachedEtag: string | null = null;
 let lastFetchedAt = 0;
 let inFlightFetch: Promise<BrandConfig> | null = null;
 const subscribers = new Set<() => void>();
@@ -51,10 +52,15 @@ export async function refreshSharedBrandConfig(force = false): Promise<BrandConf
   }
   if (inFlightFetch) return inFlightFetch;
 
-  inFlightFetch = getSystemConfig()
-    .then((cfg) => {
+  inFlightFetch = getSystemConfigConditional(force ? null : cachedEtag)
+    .then((res) => {
       lastFetchedAt = Date.now();
-      const next = toBrandConfig(cfg);
+      if (res.notModified) {
+        cachedEtag = res.etag ?? cachedEtag;
+        return cachedBrand;
+      }
+      cachedEtag = res.etag;
+      const next = toBrandConfig(res.config);
       broadcastBrand(next);
       return next;
     })
@@ -73,6 +79,7 @@ function attachSharedListeners(): () => void {
   const onConfigUpdated = (event: Event) => {
     const updated = (event as CustomEvent<SystemConfigDto>).detail;
     if (!updated) return;
+    cachedEtag = null;
     lastFetchedAt = Date.now();
     broadcastBrand(toBrandConfig(updated));
   };

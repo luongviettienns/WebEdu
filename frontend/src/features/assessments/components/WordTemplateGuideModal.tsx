@@ -83,9 +83,9 @@ A. Xin chào   B. Tạm biệt   C. Cảm ơn   D. Xin lỗi`}
         </div>
 
         <div className="rounded-xl border border-[var(--amber)]/40 bg-[var(--amber-soft)] p-3 space-y-1">
-          <div className="font-bold text-[var(--ink)]">4. Lưu ý với PDF &amp; File Nghe/Ảnh</div>
+          <div className="font-bold text-[var(--ink)]">4. Lưu ý với File Word &amp; File Nghe/Ảnh</div>
           <p className="text-[var(--ink-2)] leading-relaxed">
-            Không dùng file PDF chụp ảnh (scan) vì máy không đọc được chữ — hãy ưu tiên file Word (.docx). Với câu
+            Hệ thống chỉ nhận file Word chuẩn (<code>.docx</code>) — hãy soạn theo đúng file mẫu bên dưới. Với câu
             Nghe hoặc Hình ảnh, bạn tải kèm file MP3/JPG ở <strong>Bước 2</strong> bên dưới.
           </p>
         </div>

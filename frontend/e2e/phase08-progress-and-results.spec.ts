@@ -324,7 +324,7 @@ test.describe('Phase 8 — Grading Formula, Progress Tracking, Zero-Leak & Admin
     const classSummary = page.getByRole('region', { name: 'Tổng quan lớp học' });
     await expect(classSummary.getByText('0 / 24 buổi (0%)')).toBeVisible();
     await expect(classSummary.getByText('còn 24 buổi')).toBeVisible();
-    await expect(classSummary.getByText('Buổi tiếp theo')).toBeVisible();
+    await expect(classSummary.getByText('Buổi tiếp theo', { exact: true })).toBeVisible();
     await assertZeroSeriousAxe(page, 'admin-class-detail-enriched');
 
     expect(pageErrors).toEqual([]);

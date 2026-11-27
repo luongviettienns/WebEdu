@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { listCalendarSessions, type LessonSessionItem } from '@/features/schedules/api/schedules.api';
-import { extractErrorMessage } from '@/lib/api-client';
+import { extractErrorMessage, peekPortalCache } from '@/lib/api-client';
 import { getTodayVnIsoDate } from '@/lib/utils/date';
 
 export type CalendarViewMode = 'month' | 'week' | 'list';
@@ -30,15 +30,21 @@ export function getMonthGridBounds(monthAnchor: string): { from: string; to: str
 export function useCalendarSchedule() {
   const vnToday = useMemo(() => toVnTodayYmd(), []);
   const [monthAnchor, setMonthAnchor] = useState<string>(() => vnToday.slice(0, 7));
+  const grid = useMemo(() => getMonthGridBounds(monthAnchor), [monthAnchor]);
   const [mode, setMode] = useState<CalendarViewMode>('month');
   const [classIdFilter, setClassIdFilter] = useState<string>('');
   const [teacherIdFilter, setTeacherIdFilter] = useState<string>('');
-  const [items, setItems] = useState<LessonSessionItem[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [items, setItems] = useState<LessonSessionItem[]>(
+    () =>
+      peekPortalCache<{ items: LessonSessionItem[] }>(
+        `/schedules/calendar?from=${grid.from}&to=${grid.to}`,
+      )?.items ?? [],
+  );
+  const [loading, setLoading] = useState<boolean>(
+    () => !peekPortalCache(`/schedules/calendar?from=${grid.from}&to=${grid.to}`),
+  );
   const [error, setError] = useState<string>('');
   const [reloadTick, setReloadTick] = useState<number>(0);
-
-  const grid = useMemo(() => getMonthGridBounds(monthAnchor), [monthAnchor]);
 
   const reload = useCallback(() => {
     setReloadTick((t) => t + 1);
@@ -60,7 +66,14 @@ export function useCalendarSchedule() {
   useEffect(() => {
     const controller = new AbortController();
     void (async () => {
-      setLoading(true);
+      if (
+        classIdFilter ||
+        teacherIdFilter ||
+        reloadTick > 0 ||
+        !peekPortalCache(`/schedules/calendar?from=${grid.from}&to=${grid.to}`)
+      ) {
+        setLoading(true);
+      }
       setError('');
       try {
         const res = await listCalendarSessions(

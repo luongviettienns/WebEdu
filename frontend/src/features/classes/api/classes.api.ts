@@ -1,5 +1,7 @@
 import {
   buildQueryString,
+  clearPortalReadCache,
+  fetchPortalCached,
   requestJson,
   type RequestOptions,
 } from '@/lib/api-client';
@@ -31,6 +33,10 @@ export function resolveSignal(
   return signalOrOptions.signal;
 }
 
+export function invalidateClassesCache(): void {
+  clearPortalReadCache();
+}
+
 export async function listClasses(
   params?: ListClassesParams,
   signal?: AbortSignal | RequestOptions,
@@ -45,9 +51,21 @@ export async function listClasses(
     page: params?.page,
     limit: params?.limit,
   });
-  return requestJson<PaginatedClassesResponse>(`/classes${qs}`, {
-    method: 'GET',
-    signal: resolveSignal(signal),
+  const resolvedSignal = resolveSignal(signal);
+  const canCache =
+    !params?.search?.trim() &&
+    !params?.courseId &&
+    !params?.excludeClassId &&
+    !params?.status &&
+    (!params?.page || params.page === 1);
+  if (!canCache) {
+    return requestJson<PaginatedClassesResponse>(`/classes${qs}`, {
+      method: 'GET',
+      signal: resolvedSignal,
+    });
+  }
+  return fetchPortalCached<PaginatedClassesResponse>(`/classes${qs}`, {
+    signal: resolvedSignal,
   });
 }
 
@@ -68,40 +86,48 @@ export async function getClassDetail(
 }
 
 export async function createClass(payload: CreateClassPayload): Promise<ClassItem> {
-  return requestJson<ClassItem>('/classes', {
+  const created = await requestJson<ClassItem>('/classes', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
+  invalidateClassesCache();
+  return created;
 }
 
 export async function updateClass(
   classId: string,
   payload: UpdateClassPayload,
 ): Promise<ClassItem> {
-  return requestJson<ClassItem>(`/classes/${encodeURIComponent(classId)}`, {
+  const updated = await requestJson<ClassItem>(`/classes/${encodeURIComponent(classId)}`, {
     method: 'PATCH',
     body: JSON.stringify(payload),
   });
+  invalidateClassesCache();
+  return updated;
 }
 
 export async function completeClass(
   classId: string,
   payload: CompleteClassPayload = {},
 ): Promise<ClassDetail> {
-  return requestJson<ClassDetail>(`/classes/${encodeURIComponent(classId)}/complete`, {
+  const completed = await requestJson<ClassDetail>(`/classes/${encodeURIComponent(classId)}/complete`, {
     method: 'POST',
     body: JSON.stringify(payload),
   });
+  invalidateClassesCache();
+  return completed;
 }
 
 export async function reopenClass(
   classId: string,
   payload?: ReopenClassPayload,
 ): Promise<ClassDetail> {
-  return requestJson<ClassDetail>(`/classes/${encodeURIComponent(classId)}/reopen`, {
+  const reopened = await requestJson<ClassDetail>(`/classes/${encodeURIComponent(classId)}/reopen`, {
     method: 'POST',
     body: JSON.stringify(payload ?? {}),
   });
+  invalidateClassesCache();
+  return reopened;
 }
 
 export async function previewClassSchedule(

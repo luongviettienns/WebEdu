@@ -2,19 +2,29 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { listCourses, type CourseItemDto } from '@/features/courses/api/courses.api';
-import { extractErrorMessage } from '@/lib/api-client';
+import {
+  clearPortalReadCache,
+  extractErrorMessage,
+  peekPortalCache,
+} from '@/lib/api-client';
 
 /** Tải danh mục khóa học cho form; lỗi được hiển thị và có thể thử lại. */
 export function useCourseOptions() {
-  const [courses, setCourses] = useState<CourseItemDto[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [courses, setCourses] = useState<CourseItemDto[]>(
+    () => peekPortalCache<{ items: CourseItemDto[] }>('/courses')?.items ?? [],
+  );
+  const [loading, setLoading] = useState(
+    () => !peekPortalCache('/courses'),
+  );
   const [error, setError] = useState('');
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
     void (async () => {
-      setLoading(true);
+      if (tick > 0 || !peekPortalCache('/courses')) {
+        setLoading(true);
+      }
       setError('');
       try {
         const res = await listCourses(undefined, { signal: controller.signal });
@@ -30,6 +40,9 @@ export function useCourseOptions() {
     return () => controller.abort();
   }, [tick]);
 
-  const retry = useCallback(() => setTick((t) => t + 1), []);
+  const retry = useCallback(() => {
+    clearPortalReadCache();
+    setTick((t) => t + 1);
+  }, []);
   return { courses, loading, error, retry };
 }

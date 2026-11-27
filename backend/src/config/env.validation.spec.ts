@@ -104,4 +104,16 @@ describe('validateEnv', () => {
     });
     expect(prodWithCors.CORS_ORIGIN).toBe('https://webedu.vn');
   });
+
+  it('validates optional REDIS_URL and BULLMQ_ENABLED flags', () => {
+    const base = {
+      DATABASE_URL: 'postgresql://postgres:postgrespassword@localhost:5432/webedu?schema=public',
+      JWT_SECRET: 'test-super-secret-key-1234567890123456',
+    };
+    expect(validateEnv({ ...base, REDIS_URL: 'redis://localhost:6379/0', BULLMQ_ENABLED: 'true' }).REDIS_URL).toBe(
+      'redis://localhost:6379/0',
+    );
+    expect(() => validateEnv({ ...base, REDIS_URL: 'http://localhost:6379' })).toThrow(/REDIS_URL/);
+    expect(() => validateEnv({ ...base, BULLMQ_ENABLED: 'maybe' })).toThrow(/BULLMQ_ENABLED/);
+  });
 });

@@ -7,6 +7,7 @@ import {
 import { Prisma, Role } from '@prisma/client';
 import type { AuthenticatedUser } from '../../../common/auth/auth.types.js';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
+import { RedisService } from '../../../common/redis/redis.service.js';
 import { resolvePagination } from '../../../common/utils/pagination.util.js';
 import type { ListNotificationsQueryDto } from '../dto/notifications.dto.js';
 import { toNotificationItemDto } from '../mappers/notification.mapper.js';
@@ -23,12 +24,14 @@ const NOTIFICATION_ALLOWED_ROLES = new Set<Role>([
   Role.TEACHER,
   Role.STUDENT,
 ]);
+const UNREAD_CACHE_TTL_SECONDS = 30;
 
 @Injectable()
 export class NotificationQueryService {
   constructor(
     private readonly prisma: PrismaService,
     @Optional() private readonly deadlineService?: NotificationDeadlineService,
+    @Optional() private readonly redis?: RedisService,
   ) {}
 
   async listForUser(
@@ -81,9 +84,16 @@ export class NotificationQueryService {
       await this.deadlineService.ensureDueSoonForStudentIfDue(actor.id, 55_000);
     }
 
+    const cacheKey = `notif:unread:${actor.id}`;
+    const cached = await this.redis?.getJson<UnreadCountResponseDto>(cacheKey);
+    if (cached && typeof cached.unreadCount === 'number') {
+      return { unreadCount: cached.unreadCount };
+    }
+
     const unreadCount = await this.prisma.notification.count({
       where: { recipientId: actor.id, isRead: false },
     });
+    await this.redis?.setJson(cacheKey, { unreadCount }, UNREAD_CACHE_TTL_SECONDS);
     return { unreadCount };
   }
 
@@ -115,6 +125,7 @@ export class NotificationQueryService {
       data: { isRead: true, readAt: now },
       select: { id: true, isRead: true, readAt: true },
     });
+    await this.redis?.del(`notif:unread:${actor.id}`);
 
     return {
       id: updated.id,
@@ -130,6 +141,7 @@ export class NotificationQueryService {
       where: { recipientId: actor.id, isRead: false },
       data: { isRead: true, readAt: new Date() },
     });
+    await this.redis?.del(`notif:unread:${actor.id}`);
 
     return {
       markedCount: result.count,

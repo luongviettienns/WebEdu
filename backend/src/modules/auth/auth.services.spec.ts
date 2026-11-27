@@ -1066,37 +1066,44 @@ describe('Auth Services (FUNC-001..005 — Hardened Lockout & Mail Abstraction)'
         phone: '0905557777',
       });
 
-      // Simulate 15 consecutive wrong passwords from the same IP
-      for (let i = 0; i < 15; i++) {
+      // Simulate 60 consecutive wrong passwords from the same IP (mock bcrypt to keep test fast)
+      const compareSpy = vi
+        .spyOn(bcrypt, 'compare')
+        .mockImplementation((raw) => Promise.resolve(raw === credentials.password));
+      try {
+        for (let i = 0; i < 60; i++) {
+          await expect(
+            service.login(
+              { email: 'nonexistent@example.com', password: 'WrongPassword' },
+              clientIp,
+            ),
+          ).rejects.toThrowError(UnauthorizedException);
+        }
+
+        await expect(service.login(credentials, clientIp)).resolves.toHaveProperty('accessToken');
+
+        // The 61st failed request crosses the failure budget.
         await expect(
           service.login(
             { email: 'nonexistent@example.com', password: 'WrongPassword' },
             clientIp,
           ),
-        ).rejects.toThrowError(UnauthorizedException);
+        ).rejects.toThrowError(
+          new HttpException(
+            'Quá nhiều lần đăng nhập từ địa chỉ IP này. Vui lòng thử lại sau 5 phút',
+            429,
+          ),
+        );
+      } finally {
+        compareSpy.mockRestore();
       }
-
-      await expect(service.login(credentials, clientIp)).resolves.toHaveProperty('accessToken');
-
-      // The 16th failed request crosses the failure budget.
-      await expect(
-        service.login(
-          { email: 'nonexistent@example.com', password: 'WrongPassword' },
-          clientIp,
-        ),
-      ).rejects.toThrowError(
-        new HttpException(
-          'Quá nhiều lần đăng nhập từ địa chỉ IP này. Vui lòng thử lại sau 15 phút',
-          429,
-        ),
-      );
     }, 15_000);
 
     it('enforces IP rate limiting on repeated forgot password requests (FIX-04)', async () => {
       const clientIp = '198.51.100.99';
 
-      // 5 requests with different emails from same IP
-      for (let i = 1; i <= 5; i++) {
+      // 25 requests with different emails from same IP
+      for (let i = 1; i <= 25; i++) {
         const res = await service.forgotPassword(
           { email: `victim${i}@example.com` },
           clientIp,
@@ -1104,9 +1111,9 @@ describe('Auth Services (FUNC-001..005 — Hardened Lockout & Mail Abstraction)'
         expect(res.cooldownSeconds).toBe(60);
       }
 
-      // 6th request from this IP must be throttled with 429 Too Many Requests
+      // 26th request from this IP must be throttled with 429 Too Many Requests
       await expect(
-        service.forgotPassword({ email: 'victim6@example.com' }, clientIp),
+        service.forgotPassword({ email: 'victim26@example.com' }, clientIp),
       ).rejects.toThrowError(
         new HttpException(
           'Quá nhiều yêu cầu khôi phục mật khẩu từ địa chỉ IP này. Vui lòng thử lại sau 15 phút',
@@ -1389,14 +1396,14 @@ describe('Auth Services (FUNC-001..005 — Hardened Lockout & Mail Abstraction)'
       hashSpy.mockRestore();
     });
 
-    it('enforces IP rate limiting on sendVerificationCode (15/15m) and resetPassword (10/15m)', async () => {
+    it('enforces IP rate limiting on sendVerificationCode (45/15m) and resetPassword (30/15m)', async () => {
       const otpIp = '203.0.113.10';
-      for (let i = 1; i <= 15; i++) {
+      for (let i = 1; i <= 45; i++) {
         await service.sendVerificationCode(`otp-spam-${i}@example.com`, otpIp);
       }
 
       await expect(
-        service.sendVerificationCode('otp-spam-16@example.com', otpIp),
+        service.sendVerificationCode('otp-spam-46@example.com', otpIp),
       ).rejects.toThrowError(
         new HttpException(
           'Quá nhiều yêu cầu gửi mã xác thực từ địa chỉ IP này. Vui lòng thử lại sau 15 phút',
@@ -1405,7 +1412,7 @@ describe('Auth Services (FUNC-001..005 — Hardened Lockout & Mail Abstraction)'
       );
 
       const resetIp = '203.0.113.11';
-      for (let i = 1; i <= 10; i++) {
+      for (let i = 1; i <= 30; i++) {
         await expect(
           service.resetPassword(
             { token: `nonexistent-token-${i}`, newPassword: 'ValidPassword123' },
@@ -1416,7 +1423,7 @@ describe('Auth Services (FUNC-001..005 — Hardened Lockout & Mail Abstraction)'
 
       await expect(
         service.resetPassword(
-          { token: 'nonexistent-token-11', newPassword: 'ValidPassword123' },
+          { token: 'nonexistent-token-31', newPassword: 'ValidPassword123' },
           resetIp,
         ),
       ).rejects.toThrowError(

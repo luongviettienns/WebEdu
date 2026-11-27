@@ -1,8 +1,10 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import crypto from 'node:crypto';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type { AuthenticatedUser } from '../../../common/auth/auth.types.js';
 import { writeAuditLog } from '../../../common/audit/audit-log.util.js';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
+import { RedisService } from '../../../common/redis/redis.service.js';
 import { validateLogoImageDataUri } from '../../../common/utils/audit-sanitize.util.js';
 import { resolvePagination } from '../../../common/utils/pagination.util.js';
 import type {
@@ -21,23 +23,60 @@ export interface SystemConfigResponseDto {
 }
 
 const SYSTEM_CONFIG_CACHE_TTL_MS = 60_000;
+const SYSTEM_CONFIG_REDIS_KEY = 'webedu:system-config:v1';
+const SYSTEM_CONFIG_REDIS_TTL_SECONDS = 300;
+
+export interface SystemConfigWithEtag {
+  config: SystemConfigResponseDto;
+  etag: string;
+}
+
+export function computeSystemConfigEtag(config: SystemConfigResponseDto): string {
+  const hash = crypto.createHash('sha1').update(JSON.stringify(config)).digest('base64url');
+  return `"${hash}"`;
+}
 
 @Injectable()
 export class SystemConfigService {
-  private cachedConfig: { value: SystemConfigResponseDto; expiresAt: number } | null = null;
+  private cachedConfig: { value: SystemConfigResponseDto; etag: string; expiresAt: number } | null = null;
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly redis?: RedisService,
+  ) {}
 
   invalidateCache(): void {
     this.cachedConfig = null;
+    void this.redis?.del(SYSTEM_CONFIG_REDIS_KEY);
   }
 
   async getSystemConfig(
     cacheTtlMs = process.env.NODE_ENV === 'test' ? 0 : SYSTEM_CONFIG_CACHE_TTL_MS,
   ): Promise<SystemConfigResponseDto> {
+    const { config } = await this.getSystemConfigWithEtag(cacheTtlMs);
+    return config;
+  }
+
+  async getSystemConfigWithEtag(
+    cacheTtlMs = process.env.NODE_ENV === 'test' ? 0 : SYSTEM_CONFIG_CACHE_TTL_MS,
+  ): Promise<SystemConfigWithEtag> {
     const now = Date.now();
     if (cacheTtlMs > 0 && this.cachedConfig && this.cachedConfig.expiresAt > now) {
-      return this.cachedConfig.value;
+      return { config: this.cachedConfig.value, etag: this.cachedConfig.etag };
+    }
+
+    if (cacheTtlMs > 0) {
+      const fromRedis = await this.redis?.getJson<{ value: SystemConfigResponseDto; etag: string }>(
+        SYSTEM_CONFIG_REDIS_KEY,
+      );
+      if (fromRedis?.value && fromRedis.etag) {
+        this.cachedConfig = {
+          value: fromRedis.value,
+          etag: fromRedis.etag,
+          expiresAt: now + cacheTtlMs,
+        };
+        return { config: fromRedis.value, etag: fromRedis.etag };
+      }
     }
 
     const rows = await this.prisma.systemSetting.findMany({
@@ -60,10 +99,16 @@ export class SystemConfigService {
       centerName,
       centerLogoUrl: logoValue,
     };
+    const etag = computeSystemConfigEtag(result);
     if (cacheTtlMs > 0) {
-      this.cachedConfig = { value: result, expiresAt: now + cacheTtlMs };
+      this.cachedConfig = { value: result, etag, expiresAt: now + cacheTtlMs };
+      await this.redis?.setJson(
+        SYSTEM_CONFIG_REDIS_KEY,
+        { value: result, etag },
+        SYSTEM_CONFIG_REDIS_TTL_SECONDS,
+      );
     }
-    return result;
+    return { config: result, etag };
   }
 
   async updateSystemConfig(
@@ -132,7 +177,8 @@ export class SystemConfigService {
       });
     });
 
-    this.invalidateCache();
+    this.cachedConfig = null;
+    await this.redis?.del(SYSTEM_CONFIG_REDIS_KEY);
     return this.getSystemConfig();
   }
 

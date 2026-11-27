@@ -787,8 +787,8 @@ describe('Authentication Flows (e2e — Real PostgreSQL & SMTP FUNC-001..005, FU
       })
       .expect(400);
 
-    // 3. IP rate limiting on reset-password (10 attempts allowed -> 11th returns 429)
-    for (let i = 1; i <= 10; i += 1) {
+    // 3. IP rate limiting on reset-password (30 attempts allowed -> 31st returns 429)
+    for (let i = 1; i <= 30; i += 1) {
       await request(harness.app.getHttpServer())
         .post('/api/v1/auth/reset-password')
         .send({
@@ -800,13 +800,13 @@ describe('Authentication Flows (e2e — Real PostgreSQL & SMTP FUNC-001..005, FU
     await request(harness.app.getHttpServer())
       .post('/api/v1/auth/reset-password')
       .send({
-        token: 'invalid-token-11',
+        token: 'invalid-token-31',
         newPassword: 'Password@123',
       })
       .expect(429);
 
-    // 4. IP rate limiting on send-verification-code (1 used above + 14 more = 15 -> 16th returns 429)
-    for (let i = 1; i <= 14; i += 1) {
+    // 4. IP rate limiting on send-verification-code (1 used above + 44 more = 45 -> 46th returns 429)
+    for (let i = 1; i <= 44; i += 1) {
       await request(harness.app.getHttpServer())
         .post('/api/v1/auth/send-verification-code')
         .send({ email: `ip.otp.${i}@example.com` })
@@ -814,7 +814,7 @@ describe('Authentication Flows (e2e — Real PostgreSQL & SMTP FUNC-001..005, FU
     }
     await request(harness.app.getHttpServer())
       .post('/api/v1/auth/send-verification-code')
-      .send({ email: 'ip.otp.15@example.com' })
+      .send({ email: 'ip.otp.45@example.com' })
       .expect(429);
   });
 });

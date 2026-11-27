@@ -11,6 +11,7 @@ import { ScheduleCalendarGrid } from '@/features/schedules/components/ScheduleCa
 import { SessionDetailModal } from '@/features/schedules/components/SessionDetailModal';
 import { useCalendarSchedule, type CalendarViewMode } from '@/features/schedules/hooks/useCalendarSchedule';
 import { listTeachers, type TeacherItemDto } from '@/features/teachers/api/teachers.api';
+import { peekPortalCache } from '@/lib/api-client';
 
 export interface ScheduleCalendarViewProps {
   isAdmin: boolean;
@@ -26,8 +27,12 @@ type ActiveModal =
 
 export function ScheduleCalendarView({ isAdmin }: ScheduleCalendarViewProps) {
   const cal = useCalendarSchedule();
-  const [classes, setClasses] = useState<ClassItem[]>([]);
-  const [teachers, setTeachers] = useState<TeacherItemDto[]>([]);
+  const [classes, setClasses] = useState<ClassItem[]>(
+    () => peekPortalCache<{ items: ClassItem[] }>('/classes?includeEnded=true&limit=100')?.items ?? [],
+  );
+  const [teachers, setTeachers] = useState<TeacherItemDto[]>(
+    () => (isAdmin ? peekPortalCache<{ items: TeacherItemDto[] }>('/teachers?limit=100')?.items ?? [] : []),
+  );
   const [modal, setModal] = useState<ActiveModal>(null);
   const [banner, setBanner] = useState<{ message: string; warning: string | null } | null>(null);
   const [weekOverride, setWeekOverride] = useState<{ anchor: string; index: number } | null>(null);
@@ -114,16 +119,14 @@ export function ScheduleCalendarView({ isAdmin }: ScheduleCalendarViewProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {cal.loading ? (
-            <span role="status" className="text-xs font-medium text-[var(--ink-3)]">
-              Đang tải lịch...
-            </span>
-          ) : null}
+          <span className="inline-block w-[84px] shrink-0 text-right text-xs font-medium text-[var(--ink-3)] whitespace-nowrap">
+            {cal.loading ? <span role="status">Đang tải lịch...</span> : null}
+          </span>
           <select
             aria-label="Lọc theo lớp học"
             value={cal.classIdFilter}
             onChange={(e) => cal.setClassIdFilter(e.target.value)}
-            className="rounded-lg border border-[var(--line-2)] bg-white px-3 py-1.5 text-xs font-medium text-[var(--ink)]"
+            className="w-full sm:w-[152px] truncate rounded-lg border border-[var(--line-2)] bg-white px-2.5 py-1.5 text-xs font-medium text-[var(--ink)]"
           >
             <option value="">Tất cả lớp học</option>
             {classes.map((cls) => (
@@ -138,7 +141,7 @@ export function ScheduleCalendarView({ isAdmin }: ScheduleCalendarViewProps) {
               aria-label="Lọc theo giáo viên"
               value={cal.teacherIdFilter}
               onChange={(e) => cal.setTeacherIdFilter(e.target.value)}
-              className="rounded-lg border border-[var(--line-2)] bg-white px-3 py-1.5 text-xs font-medium text-[var(--ink)]"
+              className="w-full sm:w-[144px] truncate rounded-lg border border-[var(--line-2)] bg-white px-2.5 py-1.5 text-xs font-medium text-[var(--ink)]"
             >
               <option value="">Tất cả giáo viên</option>
               {teachers.map((t) => (

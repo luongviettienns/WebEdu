@@ -1,6 +1,7 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
 import type { Request } from 'express';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import type { RedisService } from '../redis/redis.service.js';
 
 export interface RateLimitOptions {
   key: string;
@@ -30,7 +31,16 @@ export async function assertRateLimitNotBlocked(
   prisma: PrismaService,
   key: string,
   errorMessage: string,
+  redis?: RedisService,
 ): Promise<void> {
+  if (redis?.isAvailable()) {
+    const blocked = await redis.getJson<{ until: number }>(`rl:block:${key}`);
+    if (blocked && blocked.until > Date.now()) {
+      throw new HttpException(errorMessage, HttpStatus.TOO_MANY_REQUESTS);
+    }
+    return;
+  }
+
   const rows = await prisma.$queryRaw<Array<{ blocked_until: Date }>>`
     SELECT "blocked_until" FROM "auth_rate_limits"
     WHERE "key" = ${key} AND "blocked_until" > ${new Date()}
@@ -39,12 +49,13 @@ export async function assertRateLimitNotBlocked(
 }
 
 /**
- * Multi-instance safe rate limiter powered by PostgreSQL atomic upsert.
- * Enforces sliding/fixed window and block duration across any number of app instances.
+ * Multi-instance safe rate limiter powered by Redis atomic Lua scripts with PostgreSQL fallback.
+ * Enforces window counts and block duration across any number of app instances.
  */
 export async function assertRateLimitNotExceeded(
   prisma: PrismaService,
   options: RateLimitOptions,
+  redis?: RedisService,
 ): Promise<void> {
   const {
     key,
@@ -55,7 +66,30 @@ export async function assertRateLimitNotExceeded(
     fixedWindow = false,
   } = options;
 
-  const now = new Date();
+  const nowMs = Date.now();
+  if (redis?.isAvailable()) {
+    const blockKey = `rl:block:${key}`;
+    const blocked = await redis.getJson<{ until: number }>(blockKey);
+    if (blocked && blocked.until > nowMs) {
+      throw new HttpException(errorMessage, HttpStatus.TOO_MANY_REQUESTS);
+    }
+
+    const res = await redis.incrWithExpiry(`rl:${key}`, windowMs);
+    if (res !== null) {
+      if (res.count > maxPoints) {
+        await redis.setJson(
+          blockKey,
+          { until: nowMs + blockDurationMs },
+          Math.max(1, Math.ceil(blockDurationMs / 1000)),
+        );
+        await redis.del(`rl:${key}`);
+        throw new HttpException(errorMessage, HttpStatus.TOO_MANY_REQUESTS);
+      }
+      return;
+    }
+  }
+
+  const now = new Date(nowMs);
   const windowStart = new Date(now.getTime() - windowMs);
   const blockUntil = new Date(now.getTime() + blockDurationMs);
 
@@ -110,7 +144,18 @@ export async function acquireEmailCooldownOrThrow(
   cooldownMs: number,
   errorMessage: string,
   now = new Date(),
+  redis?: RedisService,
 ): Promise<void> {
+  if (redis?.isAvailable()) {
+    const cd = await redis.acquireCooldown(`rl:cooldown:${emailHash}`, cooldownMs);
+    if (cd !== null) {
+      if (!cd.acquired) {
+        throw new HttpException(errorMessage, HttpStatus.TOO_MANY_REQUESTS);
+      }
+      return;
+    }
+  }
+
   const cutoff = new Date(now.getTime() - cooldownMs);
   const allowedRows = await prisma.$queryRaw<Array<{ email_hash: string }>>`
     INSERT INTO "email_rate_limits" ("email_hash", "last_requested_at")
@@ -124,4 +169,16 @@ export async function acquireEmailCooldownOrThrow(
   if (allowedRows.length === 0) {
     throw new HttpException(errorMessage, HttpStatus.TOO_MANY_REQUESTS);
   }
+}
+
+/** Clears both Redis and PostgreSQL email cooldown entries after an upstream mail failure rollback. */
+export async function releaseEmailCooldown(
+  prisma: PrismaService,
+  emailHash: string,
+  redis?: RedisService,
+): Promise<void> {
+  await Promise.allSettled([
+    prisma.emailRateLimit.deleteMany({ where: { emailHash } }),
+    redis?.del(`rl:cooldown:${emailHash}`) ?? Promise.resolve(),
+  ]);
 }

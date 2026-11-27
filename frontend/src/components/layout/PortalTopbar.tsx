@@ -18,6 +18,7 @@ interface PortalTopbarProps {
 export interface BreadcrumbItem {
   label: string;
   href?: string;
+  showBackArrow?: boolean;
 }
 
 const STATIC_ROUTE_LABELS: Record<string, string> = {
@@ -71,13 +72,19 @@ export function resolveBreadcrumbs(pathname: string): BreadcrumbItem[] {
     return [{ label: 'Quản lý học viên', href: '/admin/students' }, { label: 'Chờ xếp lớp' }];
   }
   if (/^\/admin\/classes\/[^/]+$/.test(normalized)) {
-    return [{ label: 'Quản lý lớp học', href: '/admin/classes' }, { label: 'Chi tiết lớp học' }];
+    return [{ label: 'Quản lý lớp học', href: '/admin/classes', showBackArrow: true }, { label: 'Chi tiết lớp học' }];
   }
   if (/^\/teacher\/classes\/[^/]+$/.test(normalized)) {
-    return [{ label: 'Lớp học phụ trách', href: '/teacher/classes' }, { label: 'Chi tiết lớp học' }];
+    return [
+      { label: 'Lớp học phụ trách', href: '/teacher/classes', showBackArrow: true },
+      { label: 'Chi tiết lớp học' },
+    ];
   }
   if (/^\/student\/assignments\/[^/]+$/.test(normalized)) {
-    return [{ label: 'Bài tập & Đề thi', href: '/student/assignments' }, { label: 'Làm bài & Bài nộp' }];
+    return [
+      { label: 'Bài tập & Đề thi', href: '/student/assignments', showBackArrow: true },
+      { label: 'Làm bài & Bài nộp' },
+    ];
   }
   return [{ label: 'Hệ thống' }, { label: resolveRouteLabel(normalized) }];
 }
@@ -92,7 +99,7 @@ export function PortalTopbar({
   const { centerName } = useBrandConfig();
   const normalizedPath = pathname ?? '';
   const crumbs = resolveBreadcrumbs(normalizedPath);
-  const parentHref = crumbs.length > 1 ? crumbs[0]?.href : undefined;
+  const hasBackCrumb = Boolean(crumbs[0]?.showBackArrow && crumbs[0]?.href);
   const hasAdminTeacherSwitch = Boolean(
     user?.roles?.includes('ADMIN') && user?.roles?.includes('TEACHER') && user?.effectiveRole !== 'SUPERADMIN',
   );
@@ -125,17 +132,8 @@ export function PortalTopbar({
           </svg>
         </button>
 
-        {parentHref ? (
-          <Link
-            href={parentHref}
-            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-[var(--line-2)] bg-white px-2 py-1 text-xs font-semibold text-[var(--ink-2)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--ink)]"
-          >
-            ← Quay lại
-          </Link>
-        ) : null}
-
         {/* Breadcrumb Navigation */}
-        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-[13px] font-medium text-[var(--ink-3)]">
+        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 sm:gap-2 text-[13px] font-medium text-[var(--ink-3)]">
           {crumbs.map((crumb, idx) => {
             const isLast = idx === crumbs.length - 1;
             return (
@@ -146,11 +144,32 @@ export function PortalTopbar({
                   </span>
                 ) : null}
                 {isLast ? (
-                  <span className="truncate font-semibold text-[var(--ink)]">{crumb.label}</span>
+                  <span className={`truncate font-semibold text-[var(--ink)] ${hasBackCrumb ? 'hidden sm:inline' : ''}`}>
+                    {crumb.label}
+                  </span>
+                ) : crumb.href && crumb.showBackArrow ? (
+                  <Link
+                    href={crumb.href}
+                    aria-label={`Quay lại ${crumb.label}`}
+                    className="group inline-flex min-h-10 sm:min-h-8 min-w-0 items-center gap-1.5 rounded-md px-2 -ml-2 text-[var(--ink-2)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-[var(--red)]"
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      strokeWidth="2"
+                      stroke="currentColor"
+                      aria-hidden="true"
+                      className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:-translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
+                    >
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+                    </svg>
+                    <span className="truncate">{crumb.label}</span>
+                  </Link>
                 ) : crumb.href ? (
                   <Link
                     href={crumb.href}
-                    className="hidden sm:inline truncate hover:text-[var(--ink)] transition-colors"
+                    className="hidden sm:inline truncate hover:text-[var(--ink)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--red)] rounded-sm"
                   >
                     {crumb.label}
                   </Link>

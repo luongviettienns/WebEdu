@@ -103,13 +103,16 @@ export function useIdleTimeout(
         }
       }
     };
-    const initial = window.setTimeout(checkIdle, 0);
+    let active = true;
+    queueMicrotask(() => {
+      if (active) checkIdle();
+    });
     const timer = window.setInterval(checkIdle, 1000);
 
     return () => {
+      active = false;
       ACTIVITY_EVENTS.forEach((event) => window.removeEventListener(event, onInteraction, true));
       window.removeEventListener('storage', onStorage);
-      window.clearTimeout(initial);
       window.clearInterval(timer);
     };
   }, [userId, recordActivity, onExpire, onKeepAlive, updateCountdown]);

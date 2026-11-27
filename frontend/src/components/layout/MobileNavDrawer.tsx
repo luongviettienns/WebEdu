@@ -90,7 +90,7 @@ export function MobileNavDrawer({
           </button>
         </div>
 
-        <SidebarNav groups={groups} onItemClick={onClose} />
+        <SidebarNav groups={groups} user={user} onItemClick={onClose} />
         <SidebarFooter
           user={user}
           activeRoleView={activeRoleView}

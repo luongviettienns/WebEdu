@@ -80,7 +80,9 @@ export function AiGradingConfigSection({
       ) : null}
 
       {ai.loading ? (
-        <p className="py-6 text-sm text-[var(--ink-2)]">Đang tải cấu hình AI...</p>
+        <div className="flex min-h-[290px] items-center justify-center text-sm text-[var(--ink-2)]">
+          Đang tải cấu hình AI...
+        </div>
       ) : (
         <form
           onSubmit={(e) => void ai.handleSave(e)}

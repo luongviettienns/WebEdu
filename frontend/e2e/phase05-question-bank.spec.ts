@@ -25,8 +25,8 @@ async function loginThroughUi(page: Page, email: string, password = 'Password@12
 
 async function openUpload(page: Page): Promise<void> {
   await page.goto('/teacher/assessments');
-  await page.getByRole('button', { name: 'Tải đề Word/PDF' }).click();
-  await expect(page.getByRole('heading', { name: 'Tải đề Word/PDF' })).toBeVisible();
+  await page.getByRole('button', { name: 'Tải đề Word' }).click();
+  await expect(page.getByRole('heading', { name: 'Tải đề Word (.docx)' })).toBeVisible();
 }
 
 test.describe('Phase 5 — Question bank & import review', () => {
@@ -55,15 +55,22 @@ test.describe('Phase 5 — Question bank & import review', () => {
     await expect(page.getByText('1. 你好吗？')).toBeVisible();
   });
 
-  test('legacy .doc upload shows a clear error', async ({ page }) => {
+  test('legacy .doc and .pdf uploads show clear Word-only error', async ({ page }) => {
     await loginThroughUi(page, 'teacher.lan@webedu.vn');
     await openUpload(page);
-    await page.getByLabel('Tải đề Word hoặc PDF').setInputFiles({
+    await page.getByLabel('Tải đề Word (.docx)').setInputFiles({
       name: 'de.doc',
       mimeType: 'application/msword',
       buffer: Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]),
     });
-    await expect(page.getByText('Chỉ hỗ trợ file .docx, .pdf tối đa 20MB')).toBeVisible();
+    await expect(page.getByText('Chỉ hỗ trợ file Word (.docx) tối đa 20MB')).toBeVisible();
+
+    await page.getByLabel('Tải đề Word (.docx)').setInputFiles({
+      name: 'de.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4\n'),
+    });
+    await expect(page.getByText('Chỉ hỗ trợ file Word (.docx) tối đa 20MB')).toBeVisible();
   });
 
   test('pre-validates duration and oversized image before calling import API', async ({ page }) => {
@@ -77,7 +84,7 @@ test.describe('Phase 5 — Question bank & import review', () => {
     });
 
     await page.getByLabel('Thời gian làm bài').fill('0');
-    await page.getByLabel('Tải đề Word hoặc PDF').setInputFiles(join(FIXTURES, 'sample-questions.docx'));
+    await page.getByLabel('Tải đề Word (.docx)').setInputFiles(join(FIXTURES, 'sample-questions.docx'));
     await page.getByRole('button', { name: 'Tải đề lên' }).click();
     await expect(page.getByText('Thời gian làm bài phải là số nguyên từ 1 đến 1440 phút')).toBeVisible();
     expect(importCalls).toBe(0);
@@ -94,7 +101,7 @@ test.describe('Phase 5 — Question bank & import review', () => {
   test('publish is blocked while imported questions still need review', async ({ page }) => {
     await loginThroughUi(page, 'teacher.lan@webedu.vn');
     await openUpload(page);
-    await page.getByLabel('Tải đề Word hoặc PDF').setInputFiles(join(FIXTURES, 'sample-questions.docx'));
+    await page.getByLabel('Tải đề Word (.docx)').setInputFiles(join(FIXTURES, 'sample-questions.docx'));
     await page.getByRole('button', { name: 'Tải đề lên' }).click();
     await expect(page.getByText('3 · Hoàn tất')).toBeVisible();
     await expect(page.getByText('Nhận diện 3 câu; 1 câu cần kiểm tra')).toBeVisible();
@@ -171,7 +178,7 @@ test.describe('Phase 5 — Question bank & import review', () => {
   }) => {
     await loginThroughUi(page, 'teacher.lan@webedu.vn');
     await openUpload(page);
-    await page.getByLabel('Tải đề Word hoặc PDF').setInputFiles(join(FIXTURES, 'sample-questions.docx'));
+    await page.getByLabel('Tải đề Word (.docx)').setInputFiles(join(FIXTURES, 'sample-questions.docx'));
     await page.getByRole('button', { name: 'Tải đề lên' }).click();
     await expect(page.getByText('3 · Hoàn tất')).toBeVisible();
     await page.getByRole('button', { name: 'Kiểm tra đề' }).click();

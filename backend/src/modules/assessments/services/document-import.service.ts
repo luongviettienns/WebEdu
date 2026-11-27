@@ -1,6 +1,8 @@
-import { BadRequestException, HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { BadRequestException, HttpException, HttpStatus, Injectable, OnModuleInit, Optional } from '@nestjs/common';
 import { MediaKind, Prisma } from '@prisma/client';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
+import { DOCUMENT_IMPORT_QUEUE } from '../../../common/queues/queue.constants.js';
+import { QueueService } from '../../../common/queues/queue.service.js';
 import {
   assertActiveCourseRow,
   assertActiveCourseWithShareLockInTx,
@@ -14,7 +16,14 @@ import {
   type ParsedDraftQuestion,
 } from '../policies/document-import.parser.js';
 import { toTeacherAssessmentDto } from '../mappers/assessment.mapper.js';
-import { extractDocx, extractPdf, persistMediaBytes, unlinkStoredFile } from './document-extract.js';
+import {
+  extractDocx,
+  persistMediaBytes,
+  readTempImportFile,
+  unlinkStoredFile,
+  unlinkTempImportFile,
+  writeTempImportFile,
+} from './document-extract.js';
 import type { ImportAssessmentDto } from '../dto/import.dto.js';
 import { MAX_ASSESSMENT_QUESTIONS, type TeacherAssessmentDto } from '../assessments.types.js';
 
@@ -34,22 +43,68 @@ export type ImportResult = {
 
 export type DocumentExtractors = {
   extractDocx: (buffer: Buffer, timeoutMs?: number) => Promise<{ text: string; images: ExtractedImage[] }>;
-  extractPdf: (buffer: Buffer, timeoutMs?: number) => Promise<{ text: string; images: ExtractedImage[] }>;
   persistBytes: (bytes: Buffer, mime: string) => Promise<string>;
 };
 
 const defaultExtractors: DocumentExtractors = {
   extractDocx,
-  extractPdf,
   persistBytes: persistMediaBytes,
 };
 
+interface DocumentExtractQueueJob {
+  tempFilePath: string;
+}
+
+interface DocumentExtractQueueResult {
+  text: string;
+  images: Array<{ tempFilePath: string; mime: string }>;
+}
+
 @Injectable()
-export class DocumentImportService {
+export class DocumentImportService implements OnModuleInit {
   extractors: DocumentExtractors = defaultExtractors;
   private activeExtracts = 0;
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly queueService?: QueueService,
+  ) {}
+
+  onModuleInit(): void {
+    this.queueService?.registerRpcWorker<DocumentExtractQueueJob, DocumentExtractQueueResult>(
+      DOCUMENT_IMPORT_QUEUE,
+      async (job) => {
+        const buf = await readTempImportFile(job.tempFilePath);
+        const res = await this.runExtractInline(buf, defaultExtractors);
+        const tempImages: Array<{ tempFilePath: string; mime: string }> = [];
+        try {
+          for (const img of res.images) {
+            tempImages.push({ tempFilePath: await writeTempImportFile(img.bytes), mime: img.mime });
+          }
+          return { text: res.text, images: tempImages };
+        } catch (err) {
+          await Promise.all(tempImages.map((img) => unlinkTempImportFile(img.tempFilePath)));
+          throw err;
+        }
+      },
+      { concurrency: MAX_CONCURRENT_EXTRACTS },
+    );
+  }
+
+  private async runExtractInline(
+    buffer: Buffer,
+    extractors: DocumentExtractors,
+  ): Promise<{ text: string; images: ExtractedImage[] }> {
+    try {
+      await assertSafeDocxZip(buffer);
+      return await withTimeout(
+        extractors.extractDocx(buffer, EXTRACT_TIMEOUT_MS),
+        EXTRACT_TIMEOUT_MS,
+      );
+    } catch (err) {
+      rethrowImportError(err);
+    }
+  }
 
   async importFile(
     actorId: string,
@@ -58,39 +113,52 @@ export class DocumentImportService {
     dto: ImportAssessmentDto,
   ): Promise<ImportResult> {
     const ext = filename.split('.').pop()?.toLowerCase() ?? '';
-    if (ext === 'doc') {
-      throw new BadRequestException('Chỉ hỗ trợ file .docx, .pdf tối đa 20MB');
+    if (ext !== 'docx') {
+      throw new BadRequestException('Chỉ hỗ trợ file Word (.docx) tối đa 20MB');
     }
     const { mime } = assertSafeUpload(buffer, filename);
 
-    if (this.activeExtracts >= MAX_CONCURRENT_EXTRACTS) {
-      throw new HttpException(
-        'Hệ thống đang xử lý tối đa số lượng file đề cùng lúc, vui lòng thử lại sau ít giây',
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
-
-    this.activeExtracts += 1;
     let extracted: { text: string; images: ExtractedImage[] };
-    try {
-      if (ext === 'docx') await assertSafeDocxZip(buffer);
-      extracted = await withTimeout(
-        ext === 'pdf'
-          ? this.extractors.extractPdf(buffer, EXTRACT_TIMEOUT_MS)
-          : this.extractors.extractDocx(buffer, EXTRACT_TIMEOUT_MS),
-        EXTRACT_TIMEOUT_MS,
-      );
-    } catch (err) {
-      rethrowImportError(err);
-    } finally {
-      this.activeExtracts -= 1;
-    }
-    if (!extracted.text.trim()) {
-      if (ext === 'pdf') {
-        throw new BadRequestException(
-          'PDF không có lớp chữ (file scan). Chỉ hỗ trợ .docx và PDF có lớp chữ, tối đa 20MB',
+    if (this.extractors === defaultExtractors && this.queueService?.isEnabled()) {
+      const tempDocPath = await writeTempImportFile(buffer);
+      const imageTempPaths: string[] = [];
+      try {
+        const queued = await this.queueService.enqueueRpc<DocumentExtractQueueJob, DocumentExtractQueueResult>(
+          DOCUMENT_IMPORT_QUEUE,
+          'extract-document',
+          { tempFilePath: tempDocPath },
+          EXTRACT_TIMEOUT_MS + 5_000,
+        );
+        for (const item of queued.images) imageTempPaths.push(item.tempFilePath);
+        const images = await Promise.all(
+          queued.images.map(async (item) => ({
+            bytes: await readTempImportFile(item.tempFilePath),
+            mime: item.mime,
+          })),
+        );
+        extracted = { text: queued.text, images };
+      } finally {
+        await Promise.all([
+          unlinkTempImportFile(tempDocPath),
+          ...imageTempPaths.map((p) => unlinkTempImportFile(p)),
+        ]);
+      }
+    } else {
+      if (this.activeExtracts >= MAX_CONCURRENT_EXTRACTS) {
+        throw new HttpException(
+          'Hệ thống đang xử lý tối đa số lượng file đề cùng lúc, vui lòng thử lại sau ít giây',
+          HttpStatus.TOO_MANY_REQUESTS,
         );
       }
+
+      this.activeExtracts += 1;
+      try {
+        extracted = await this.runExtractInline(buffer, this.extractors);
+      } finally {
+        this.activeExtracts -= 1;
+      }
+    }
+    if (!extracted.text.trim()) {
       throw new BadRequestException('Không nhận diện được câu hỏi nào');
     }
 

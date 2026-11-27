@@ -2,12 +2,14 @@ import {
   BadRequestException,
   Injectable,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import crypto from 'node:crypto';
 import { UserStatus } from '@prisma/client';
 import {
   acquireEmailCooldownOrThrow,
   assertRateLimitNotExceeded,
+  releaseEmailCooldown,
 } from '../../../common/auth/auth-rate-limit.util.js';
 import {
   assertPasswordWithinLimit,
@@ -15,14 +17,15 @@ import {
 } from '../../../common/auth/password-hash.util.js';
 import { MailService } from '../../../common/mail/mail.service.js';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
+import { RedisService } from '../../../common/redis/redis.service.js';
 import { EMAIL_REGEX } from '../../../common/utils/contact-validation.util.js';
 import type { ForgotPasswordDto, ResetPasswordDto } from '../dto/auth.dto.js';
 
 const FORGOT_PASSWORD_COOLDOWN_MS = 60 * 1000;
 const RESET_TOKEN_TTL_MINUTES = 15;
 const RESET_TOKEN_TTL_MS = RESET_TOKEN_TTL_MINUTES * 60 * 1000;
-const MAX_FORGOT_REQUESTS_PER_IP = 5;
-const MAX_RESET_ATTEMPTS_PER_IP = 10;
+const MAX_FORGOT_REQUESTS_PER_IP = 25;
+const MAX_RESET_ATTEMPTS_PER_IP = 30;
 const IP_WINDOW_MS = 15 * 60 * 1000;
 const MIN_FORGOT_PASSWORD_RESPONSE_MS = 250;
 
@@ -33,6 +36,7 @@ export class PasswordRecoveryService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly mailService: MailService,
+    @Optional() private readonly redis?: RedisService,
   ) {}
 
   private async padMinimumDuration(startedAtMs: number): Promise<void> {
@@ -56,14 +60,18 @@ export class PasswordRecoveryService {
     }
 
     if (clientIp && clientIp !== 'unknown') {
-      await assertRateLimitNotExceeded(this.prisma, {
-        key: `forgot:ip:${clientIp}`,
-        maxPoints: MAX_FORGOT_REQUESTS_PER_IP,
-        windowMs: IP_WINDOW_MS,
-        blockDurationMs: IP_WINDOW_MS,
-        errorMessage:
-          'Quá nhiều yêu cầu khôi phục mật khẩu từ địa chỉ IP này. Vui lòng thử lại sau 15 phút',
-      });
+      await assertRateLimitNotExceeded(
+        this.prisma,
+        {
+          key: `forgot:ip:${clientIp}`,
+          maxPoints: MAX_FORGOT_REQUESTS_PER_IP,
+          windowMs: IP_WINDOW_MS,
+          blockDurationMs: IP_WINDOW_MS,
+          errorMessage:
+            'Quá nhiều yêu cầu khôi phục mật khẩu từ địa chỉ IP này. Vui lòng thử lại sau 15 phút',
+        },
+        this.redis,
+      );
     }
 
     const emailHash = crypto
@@ -79,6 +87,7 @@ export class PasswordRecoveryService {
       FORGOT_PASSWORD_COOLDOWN_MS,
       'Vui lòng đợi trước khi gửi lại yêu cầu',
       now,
+      this.redis,
     );
 
     const startedAt = Date.now();
@@ -112,9 +121,7 @@ export class PasswordRecoveryService {
           await this.prisma.passwordResetToken.deleteMany({
             where: { id: createdToken.id },
           });
-          await this.prisma.emailRateLimit.deleteMany({
-            where: { emailHash },
-          });
+          await releaseEmailCooldown(this.prisma, emailHash, this.redis);
           const reason = err instanceof Error ? err.message : 'Unknown mail error';
           this.logger.error(
             `Password reset email delivery failed for hash=${emailHash.slice(0, 12)}: ${reason}`,
@@ -137,14 +144,18 @@ export class PasswordRecoveryService {
     clientIp?: string,
   ): Promise<{ message: string }> {
     if (clientIp && clientIp !== 'unknown') {
-      await assertRateLimitNotExceeded(this.prisma, {
-        key: `reset:ip:${clientIp}`,
-        maxPoints: MAX_RESET_ATTEMPTS_PER_IP,
-        windowMs: IP_WINDOW_MS,
-        blockDurationMs: IP_WINDOW_MS,
-        errorMessage:
-          'Quá nhiều yêu cầu đặt lại mật khẩu từ địa chỉ IP này. Vui lòng thử lại sau 15 phút',
-      });
+      await assertRateLimitNotExceeded(
+        this.prisma,
+        {
+          key: `reset:ip:${clientIp}`,
+          maxPoints: MAX_RESET_ATTEMPTS_PER_IP,
+          windowMs: IP_WINDOW_MS,
+          blockDurationMs: IP_WINDOW_MS,
+          errorMessage:
+            'Quá nhiều yêu cầu đặt lại mật khẩu từ địa chỉ IP này. Vui lòng thử lại sau 15 phút',
+        },
+        this.redis,
+      );
     }
 
     const rawToken = (dto.token ?? '').trim();

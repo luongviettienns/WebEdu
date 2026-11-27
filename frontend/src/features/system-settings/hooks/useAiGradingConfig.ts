@@ -9,7 +9,7 @@ import {
   type AiGradingProvider,
   type TestAiGradingConnectionResult,
 } from '@/features/system-settings/api/system-settings.api';
-import { extractErrorMessage } from '@/lib/api-client';
+import { extractErrorMessage, peekPortalCache } from '@/lib/api-client';
 
 export const AI_PROVIDER_PRESETS: Record<
   AiGradingProvider,
@@ -61,13 +61,20 @@ export function useAiGradingConfig(
   onAuthError: (error: unknown) => boolean,
   onConfigSaved: () => void,
 ) {
-  const [config, setConfig] = useState<AiGradingConfigResponse | null>(null);
-  const [enabled, setEnabled] = useState(false);
-  const [provider, setProvider] = useState<AiGradingProvider>('OPENAI');
-  const [baseUrl, setBaseUrlState] = useState(AI_PROVIDER_PRESETS.OPENAI.baseUrl);
-  const [model, setModel] = useState(AI_PROVIDER_PRESETS.OPENAI.model);
+  const [initialConfig] = useState<AiGradingConfigResponse | null>(
+    () => peekPortalCache<AiGradingConfigResponse>('/system-settings/ai-grading') ?? null,
+  );
+  const [config, setConfig] = useState<AiGradingConfigResponse | null>(initialConfig);
+  const [enabled, setEnabled] = useState(initialConfig?.enabled ?? false);
+  const [provider, setProvider] = useState<AiGradingProvider>(initialConfig?.provider ?? 'OPENAI');
+  const [baseUrl, setBaseUrlState] = useState(
+    initialConfig
+      ? normalizeAiBaseUrlForKeyTarget(initialConfig.provider, initialConfig.baseUrl)
+      : AI_PROVIDER_PRESETS.OPENAI.baseUrl,
+  );
+  const [model, setModel] = useState(initialConfig?.model ?? AI_PROVIDER_PRESETS.OPENAI.model);
   const [apiKeyInput, setApiKeyInput] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialConfig);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState('');
@@ -77,7 +84,9 @@ export function useAiGradingConfig(
   useEffect(() => {
     const controller = new AbortController();
     void (async () => {
-      setLoading(true);
+      if (!peekPortalCache('/system-settings/ai-grading')) {
+        setLoading(true);
+      }
       try {
         const res = await getAiGradingConfig({ signal: controller.signal });
         if (controller.signal.aborted) return;

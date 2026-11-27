@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { PaginationBar } from '@/features/common/components/PaginationBar';
+import { TableSkeletonRows } from '@/features/common/components/TableSkeletonRows';
 import { type AuditLogItemDto } from '@/features/system-settings/api/system-settings.api';
 import { formatDateTimeVn } from '@/lib/utils/date';
 import { ROLE_LABELS } from '@/types/user';
@@ -70,7 +71,7 @@ export function AuditLogsSection({
             aria-label="Lọc theo hành động"
             value={auditActionFilter}
             onChange={(e) => onAuditActionChange(e.target.value)}
-            className="rounded-lg border border-[var(--line-2)] bg-white px-3.5 py-2 text-sm text-[var(--ink)] focus:border-[var(--blue)] focus:outline-none"
+            className="w-full truncate sm:w-[220px] rounded-lg border border-[var(--line-2)] bg-white px-3.5 py-2 text-sm text-[var(--ink)] focus:border-[var(--blue)] focus:outline-none"
           >
             <option value="">Tất cả hành động</option>
             {AUDIT_ACTION_OPTIONS.map((opt) => (
@@ -100,30 +101,28 @@ export function AuditLogsSection({
       ) : null}
 
       <div
-        className="mt-4 overflow-x-auto"
+        className="mt-4 min-h-[280px] overflow-x-auto"
         tabIndex={0}
         role="region"
         aria-label="Bảng nhật ký kiểm toán"
+        aria-busy={auditLoading}
       >
         <table className="min-w-full divide-y divide-[var(--line)] text-left text-sm">
           <thead className="bg-[var(--surface-2)] text-xs font-semibold uppercase tracking-wider text-[var(--ink-2)]">
             <tr>
-              <th className="px-4 py-3">Thời gian</th>
-              <th className="px-4 py-3">Người thao tác</th>
-              <th className="px-4 py-3">Hành động</th>
-              <th className="px-4 py-3">Đối tượng</th>
+              <th className="w-[155px] px-4 py-3">Thời gian</th>
+              <th className="min-w-[180px] px-4 py-3">Người thao tác</th>
+              <th className="min-w-[200px] px-4 py-3">Hành động</th>
+              <th className="min-w-[160px] px-4 py-3">Đối tượng</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[var(--line)] bg-white">
-            {auditLoading ? (
-              <tr>
-                <td
-                  colSpan={4}
-                  className="px-4 py-8 text-center text-sm text-[var(--ink-2)]"
-                >
-                  Đang tải nhật ký hệ thống...
-                </td>
-              </tr>
+          <tbody className={`divide-y divide-[var(--line)] bg-white transition-opacity ${auditLoading && auditLogs.length > 0 ? 'opacity-60' : ''}`}>
+            {auditLoading && auditLogs.length === 0 ? (
+              <TableSkeletonRows
+                statusLabel="Đang tải nhật ký hệ thống..."
+                cellClassName="px-4 py-3"
+                columnWidths={['w-28', 'w-36', 'w-40', 'w-28']}
+              />
             ) : auditLogs.length === 0 ? (
               <tr>
                 <td

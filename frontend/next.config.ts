@@ -7,6 +7,7 @@ const isHttpsProduction =
 const NOINDEX_HEADER = { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' };
 
 const nextConfig: NextConfig = {
+  output: 'standalone',
   poweredByHeader: false,
   cacheComponents: true,
   partialPrefetching: true,
@@ -14,8 +15,8 @@ const nextConfig: NextConfig = {
   async headers() {
     const baseSecurityHeaders = [
       { key: 'X-Content-Type-Options', value: 'nosniff' },
-      // SAMEORIGIN preserves same-origin blob: PDF iframe previews in OriginalPaperPreview.
-      { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+      // Word-only uploads eliminate PDF iframes, allowing strict DENY clickjacking protection.
+      { key: 'X-Frame-Options', value: 'DENY' },
       { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
       { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
       ...(isHttpsProduction

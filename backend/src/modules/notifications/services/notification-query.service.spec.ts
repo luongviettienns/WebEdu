@@ -109,4 +109,38 @@ describe('NotificationQueryService', () => {
     const allRes = await service.markAllAsRead(actor);
     expect(allRes).toEqual({ markedCount: 3, unreadCount: 0 });
   });
+
+  it('serves unreadCount from Redis cache on hit and invalidates on markAsRead / markAllAsRead', async () => {
+    const countMock = vi.fn().mockResolvedValue(4);
+    const prisma = {
+      notification: {
+        count: countMock,
+        findFirst: vi.fn().mockResolvedValue({ id: 'n-1', isRead: false, readAt: null }),
+        update: vi.fn().mockResolvedValue({ id: 'n-1', isRead: true, readAt: new Date() }),
+        updateMany: vi.fn().mockResolvedValue({ count: 3 }),
+      },
+    } as never;
+    const redis = {
+      getJson: vi.fn().mockResolvedValueOnce({ unreadCount: 7 }).mockResolvedValueOnce(null),
+      setJson: vi.fn().mockResolvedValue(true),
+      del: vi.fn().mockResolvedValue(undefined),
+    } as never;
+
+    const service = new NotificationQueryService(prisma, undefined, redis);
+    const actor = makeActor([Role.TEACHER], Role.TEACHER, 'teacher-2');
+
+    await expect(service.getUnreadCount(actor)).resolves.toEqual({ unreadCount: 7 });
+    expect(countMock).not.toHaveBeenCalled();
+
+    await expect(service.getUnreadCount(actor)).resolves.toEqual({ unreadCount: 4 });
+    expect((redis as { setJson: ReturnType<typeof vi.fn> }).setJson).toHaveBeenCalledWith(
+      'notif:unread:teacher-2',
+      { unreadCount: 4 },
+      30,
+    );
+
+    await service.markAsRead(actor, 'n-1');
+    await service.markAllAsRead(actor);
+    expect((redis as { del: ReturnType<typeof vi.fn> }).del).toHaveBeenCalledTimes(2);
+  });
 });

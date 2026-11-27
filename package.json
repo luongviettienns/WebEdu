@@ -19,6 +19,9 @@
     "prisma:migrate": "npm --prefix backend run prisma:migrate",
     "seed": "npm --prefix backend run seed",
     "test:mail": "node scripts/test-smtp.mjs",
+    "demo:start": "node scripts/demo-tunnel.mjs start",
+    "demo:rebuild": "node scripts/demo-tunnel.mjs start --build",
+    "demo:stop": "node scripts/demo-tunnel.mjs stop",
     "mcp:chrome": "npx chrome-devtools-mcp@latest",
     "playwright-cli": "playwright-cli"
   },

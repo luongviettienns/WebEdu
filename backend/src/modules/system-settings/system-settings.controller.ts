@@ -10,7 +10,10 @@ import {
   Post,
   Put,
   Query,
+  Req,
+  Res,
 } from '@nestjs/common';
+import type { Request, Response } from 'express';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Role } from '@prisma/client';
 import { AiGradingConfigService } from './services/ai-grading-config.service.js';
@@ -73,10 +76,29 @@ export class SystemSettingsController {
 
   @Public()
   @Get('config')
-  @Header('Cache-Control', 'no-store')
+  @Header('Cache-Control', 'no-cache')
   @ApiOperation({ summary: 'Lấy cấu hình Tên trung tâm và Logo' })
-  async getSystemConfig() {
-    return this.systemConfigService.getSystemConfig();
+  async getSystemConfig(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { config, etag } = await this.systemConfigService.getSystemConfigWithEtag();
+    res.setHeader('ETag', etag);
+    const ifNoneMatch = req.headers['if-none-match'];
+    const rawHeader = Array.isArray(ifNoneMatch) ? ifNoneMatch.join(',') : ifNoneMatch;
+    if (
+      rawHeader &&
+      rawHeader
+        .split(',')
+        .some((token) => {
+          const normalized = token.trim().replace(/^W\//, '');
+          return normalized === '*' || normalized === etag;
+        })
+    ) {
+      res.status(HttpStatus.NOT_MODIFIED);
+      return;
+    }
+    return config;
   }
 
   @Put('config')

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { Prisma, Role, UserStatus } from '@prisma/client';
+import { RedisService } from '../../../common/redis/redis.service.js';
 import type {
   DispatchNotificationInput,
   UpsertDedupNotificationInput,
@@ -12,6 +13,8 @@ import {
 
 @Injectable()
 export class NotificationDispatchService {
+  constructor(@Optional() private readonly redis?: RedisService) {}
+
   async resolveActiveAdminRecipientIdsTx(
     tx: Prisma.TransactionClient,
     excludeActorId?: string,
@@ -67,6 +70,10 @@ export class NotificationDispatchService {
       data: rows,
       skipDuplicates: true,
     });
+    if (result.count > 0) {
+      const keys = [...new Set(rows.map((row) => `notif:unread:${row.recipientId}`))];
+      await this.redis?.del(...keys);
+    }
     return result.count;
   }
 
@@ -107,5 +114,6 @@ export class NotificationDispatchService {
         "read_at" = NULL,
         "created_at" = EXCLUDED."created_at"
     `;
+    await this.redis?.del(`notif:unread:${input.recipientId}`);
   }
 }

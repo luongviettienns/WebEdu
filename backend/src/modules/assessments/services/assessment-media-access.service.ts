@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException, StreamableFile } from '@nestjs/common';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
 import { collectPayloadMediaIds } from '../policies/payload-media.util.js';
-import { mimeFromFilename, readStoredFile } from './document-extract.js';
+import { mimeFromFilename, openStoredFileStream } from './document-extract.js';
 
 @Injectable()
 export class AssessmentMediaAccessService {
@@ -40,20 +40,21 @@ export class AssessmentMediaAccessService {
     );
   }
 
-  /** Reads a stored media or original document key from disk and wraps it in a StreamableFile with safe headers. */
+  /** Streams a stored media or original document key from disk without buffering the full file in RAM. */
   async streamStoredFile(
     storageKey: string,
     filename: string,
     asDownload: boolean,
     mimeOverride?: string,
   ): Promise<StreamableFile> {
-    const bytes = await readStoredFile(storageKey);
-    if (!bytes) throw new NotFoundException('Không tìm thấy file đính kèm');
+    const opened = await openStoredFileStream(storageKey);
+    if (!opened) throw new NotFoundException('Không tìm thấy file đính kèm');
     const safe = filename.replace(/[\r\n"]/g, '_');
     const ascii = safe.replace(/[^\x20-\x7E]/g, '_');
     const kind = asDownload ? 'attachment' : 'inline';
-    return new StreamableFile(bytes, {
+    return new StreamableFile(opened.stream, {
       type: mimeOverride || mimeFromFilename(filename),
+      length: opened.size,
       disposition: `${kind}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(safe)}`,
     });
   }

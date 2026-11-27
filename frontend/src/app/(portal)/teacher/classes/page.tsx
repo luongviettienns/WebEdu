@@ -2,15 +2,16 @@
 
 import Link from 'next/link';
 import React, { useCallback, useEffect, useState } from 'react';
+import type { AuthUserDto } from '@/features/auth/api/auth.api';
 import { PortalGuardView } from '@/features/auth/components/AccessDeniedState';
-import { usePortalProfileSession } from '@/features/auth/hooks/usePortalSession';
+import { usePortalSession } from '@/features/auth/hooks/usePortalSession';
 import { listClasses } from '@/features/classes/api/classes.api';
 import { ClassListFilters, ListBanners } from '@/features/classes/components/ClassListFilters';
 import { ClassesTableSection } from '@/features/classes/components/ClassesTableSection';
 import { useClassList } from '@/features/classes/hooks/useClassList';
 import { resolveClassListPermissions } from '@/features/classes/permissions/class-permissions';
 import { StatusTag, getUserStatusTone } from '@/features/common/components/StatusTag';
-import type { UserProfileDto } from '@/features/profile/api/profile.api';
+import { buildQueryString, clearPortalReadCache, peekPortalCache } from '@/lib/api-client';
 import { ROLE_LABELS, STATUS_LABELS, type Role } from '@/types/user';
 
 const ALLOWED_ROLES: readonly Role[] = ['TEACHER', 'ADMIN'];
@@ -24,7 +25,14 @@ function useResponsibleClassCount(
   onAuthError: (error: unknown) => boolean,
   refreshKey: number,
 ) {
-  const [count, setCount] = useState<number | null>(null);
+  const endpoint = `/classes${buildQueryString({
+    teacherId: teacherId || undefined,
+    page: 1,
+    limit: 1,
+  })}`;
+  const [count, setCount] = useState<number | null>(
+    () => peekPortalCache<{ total: number }>(endpoint)?.total ?? null,
+  );
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -50,7 +58,7 @@ function TeacherClassesContent({
   profile,
   onAuthError,
 }: {
-  profile: UserProfileDto;
+  profile: AuthUserDto;
   onAuthError: (error: unknown) => boolean;
 }) {
   const hasAdminRole = resolveClassListPermissions(profile.roles).canViewAllClasses;
@@ -65,6 +73,7 @@ function TeacherClassesContent({
   const responsible = useResponsibleClassCount(fixedTeacherId, onAuthError, refreshKey);
 
   const retry = useCallback(() => {
+    clearPortalReadCache();
     list.refresh();
     setRefreshKey((k) => k + 1);
   }, [list]);
@@ -163,7 +172,7 @@ function TeacherClassesContent({
 }
 
 export default function TeacherClassesPage() {
-  const { status, user, errorMessage, handleApiAuthError } = usePortalProfileSession(ALLOWED_ROLES);
+  const { status, user, errorMessage, handleApiAuthError } = usePortalSession(ALLOWED_ROLES);
 
   if (status !== 'authorized' || !user) {
     return (

@@ -54,7 +54,7 @@ export function ClassListFilters({
             aria-label="Lọc theo khóa học HSK"
             value={courseId ?? ''}
             onChange={(e) => onCourseChange(e.target.value)}
-            className={`w-full sm:w-auto ${FIELD_CLS}`}
+            className={`w-full truncate sm:w-[184px] ${FIELD_CLS}`}
           >
             <option value="">Tất cả khóa học</option>
             {courses.map((c) => (
@@ -68,7 +68,7 @@ export function ClassListFilters({
           aria-label="Lọc theo trạng thái lớp"
           value={status}
           onChange={(e) => onStatusChange(e.target.value as ClassStatus | '')}
-          className={`w-full sm:w-auto ${FIELD_CLS}`}
+          className={`w-full sm:w-[158px] ${FIELD_CLS}`}
         >
           <option value="">Tất cả trạng thái</option>
           <option value="UPCOMING">Sắp mở</option>

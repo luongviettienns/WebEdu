@@ -193,4 +193,36 @@ describe('MailService & SmtpEmailProvider (FUNC-005)', () => {
       skip: 200,
     });
   });
+
+  it('enqueues emails via BullMQ QueueService when enabled and falls back inline otherwise', async () => {
+    const sendEmailSpy = vi.fn().mockResolvedValue(undefined);
+    const fakeProvider: EmailProvider = { sendEmail: sendEmailSpy };
+    const configService = { get: vi.fn(() => undefined) } as unknown as ConfigService;
+    const registerWorkerSpy = vi.fn();
+    const enqueueSpy = vi.fn().mockResolvedValue(true);
+    const queueService = {
+      registerWorker: registerWorkerSpy,
+      isEnabled: vi.fn().mockReturnValueOnce(true).mockReturnValueOnce(false),
+      enqueue: enqueueSpy,
+    };
+
+    const mailService = new MailService(fakeProvider, configService, queueService as never);
+    mailService.onModuleInit();
+    expect(registerWorkerSpy).toHaveBeenCalledTimes(1);
+
+    await mailService.sendVerificationCodeEmail({
+      toEmail: 'q@example.com',
+      code: '123456',
+      expiresInMinutes: 10,
+    });
+    expect(enqueueSpy).toHaveBeenCalledTimes(1);
+    expect(sendEmailSpy).not.toHaveBeenCalled();
+
+    await mailService.sendVerificationCodeEmail({
+      toEmail: 'q@example.com',
+      code: '123456',
+      expiresInMinutes: 10,
+    });
+    expect(sendEmailSpy).toHaveBeenCalledTimes(1);
+  });
 });

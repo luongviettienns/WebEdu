@@ -15,7 +15,7 @@ import {
 import { AssignInitialClassModal } from '@/features/students/components/AssignInitialClassModal';
 import { PendingStudentListTable } from '@/features/students/components/PendingStudentListTable';
 import { PENDING_ENROLLMENT_UPDATED_EVENT } from '@/features/students/hooks/usePendingEnrollmentCount';
-import { extractErrorMessage } from '@/lib/api-client';
+import { extractErrorMessage, peekPortalCache } from '@/lib/api-client';
 import { type Role } from '@/types/user';
 
 const ALLOWED_ROLES: readonly Role[] = ['ADMIN'];
@@ -33,13 +33,24 @@ function PendingEnrollmentStudentsContent({
   onAuthError,
 }: PendingEnrollmentStudentsContentProps) {
   const [pendingStudents, setPendingStudents] = useState<PendingStudentDto[]>(
-    [],
+    () => peekPortalCache<{ items: PendingStudentDto[] }>('/students/pending-enrollment')?.items ?? [],
   );
   const [availableClasses, setAvailableClasses] = useState<AvailableClassDto[]>(
-    [],
+    () => peekPortalCache<{ items: AvailableClassDto[] }>('/students/available-classes')?.items ?? [],
   );
-  const [totalPending, setTotalPending] = useState<number>(0);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [totalPending, setTotalPending] = useState<number>(() => {
+    const cached = peekPortalCache<{ items: PendingStudentDto[]; totalPending: number }>(
+      '/students/pending-enrollment',
+    );
+    return cached?.totalPending ?? cached?.items?.length ?? 0;
+  });
+  const [loading, setLoading] = useState<boolean>(
+    () =>
+      !(
+        peekPortalCache('/students/pending-enrollment') &&
+        peekPortalCache('/students/available-classes')
+      ),
+  );
   const [errorBanner, setErrorBanner] = useState<string>('');
   const [successBanner, setSuccessBanner] = useState<string>('');
   const [refreshTick, setRefreshTick] = useState<number>(0);

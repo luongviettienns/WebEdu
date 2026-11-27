@@ -1,6 +1,8 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, OnModuleInit, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { EMAIL_PROVIDER, type EmailProvider } from './mail.types.js';
+import { MAIL_QUEUE } from '../queues/queue.constants.js';
+import { QueueService } from '../queues/queue.service.js';
+import { EMAIL_PROVIDER, type EmailProvider, type SendEmailPayload } from './mail.types.js';
 
 export interface PasswordResetEmailInput {
   toEmail: string;
@@ -28,11 +30,33 @@ function escapeHtml(input: string): string {
 }
 
 @Injectable()
-export class MailService {
+export class MailService implements OnModuleInit {
   constructor(
     @Inject(EMAIL_PROVIDER) private readonly emailProvider: EmailProvider,
     private readonly configService: ConfigService,
+    @Optional() private readonly queueService?: QueueService,
   ) {}
+
+  onModuleInit(): void {
+    this.queueService?.registerWorker<SendEmailPayload, void>(
+      MAIL_QUEUE,
+      async (job) => {
+        await this.emailProvider.sendEmail(job.data);
+      },
+      { concurrency: 5 },
+    );
+  }
+
+  private async dispatchEmail(payload: SendEmailPayload): Promise<void> {
+    if (this.queueService?.isEnabled()) {
+      const queued = await this.queueService.enqueue(MAIL_QUEUE, 'send-email', payload, {
+        attempts: 3,
+        backoff: { type: 'exponential', delay: 2000 },
+      });
+      if (queued) return;
+    }
+    await this.emailProvider.sendEmail(payload);
+  }
 
   buildPasswordResetLink(rawToken: string): string {
     const baseAppUrl = (
@@ -76,7 +100,7 @@ export class MailService {
       '</div>',
     ].join('\n');
 
-    await this.emailProvider.sendEmail({
+    await this.dispatchEmail({
       to: input.toEmail,
       subject,
       text,
@@ -113,7 +137,7 @@ export class MailService {
       '</div>',
     ].join('\n');
 
-    await this.emailProvider.sendEmail({
+    await this.dispatchEmail({
       to: input.toEmail,
       subject,
       text,

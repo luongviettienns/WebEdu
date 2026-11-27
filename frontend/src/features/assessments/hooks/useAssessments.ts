@@ -34,21 +34,21 @@ import {
   type QuestionUpdatePatch,
 } from '@/features/assessments/utils/question-payload';
 import { useDebounce } from '@/features/common/hooks/useDebounce';
-import { extractErrorMessage } from '@/lib/api-client';
+import { extractErrorMessage, peekPortalCache } from '@/lib/api-client';
 
 const PAGE_SIZE = 20;
 
 export function useAssessments() {
-  const [items, setItems] = useState<TeacherAssessmentDto[]>([]);
-  const [total, setTotal] = useState(0);
+  const [items, setItems] = useState<TeacherAssessmentDto[]>(() => peekPortalCache<{ items: TeacherAssessmentDto[] }>('/assessments?page=1&limit=20')?.items ?? []);
+  const [total, setTotal] = useState(() => peekPortalCache<{ total: number }>('/assessments?page=1&limit=20')?.total ?? 0);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(PAGE_SIZE);
-  const [courses, setCourses] = useState<CourseItemDto[]>([]);
+  const [courses, setCourses] = useState<CourseItemDto[]>(() => peekPortalCache<{ items: CourseItemDto[] }>('/courses')?.items ?? []);
   const [search, setSearch] = useState('');
   const [type, setType] = useState<AssessmentType | ''>('');
   const [courseId, setCourseId] = useState('');
   const [status, setStatus] = useState<AssessmentStatus | ''>('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !peekPortalCache('/assessments?page=1&limit=20'));
   const [error, setError] = useState('');
   const [reloadTick, setReloadTick] = useState(0);
   const debouncedSearch = useDebounce(search, 300);
@@ -72,7 +72,7 @@ export function useAssessments() {
   useEffect(() => {
     const controller = new AbortController();
     void (async () => {
-      setLoading(true);
+      if (debouncedSearch.trim() || type || courseId || status || page > 1 || reloadTick > 0 || !peekPortalCache('/assessments?page=1&limit=20')) setLoading(true);
       setError('');
       try {
         const res = await listAssessments(

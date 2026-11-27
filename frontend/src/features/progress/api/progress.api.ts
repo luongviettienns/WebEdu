@@ -6,6 +6,7 @@ import type {
 } from '@/features/progress/types/progress.types';
 import {
   buildQueryString,
+  fetchPortalCached,
   requestJson,
   type RequestOptions,
 } from '@/lib/api-client';
@@ -14,7 +15,10 @@ export async function getMyProgress(
   classId?: string,
   options?: RequestOptions,
 ): Promise<StudentProgressResponseDto> {
-  const qs = buildQueryString({ classId: classId || undefined });
+  if (!classId) {
+    return fetchPortalCached<StudentProgressResponseDto>('/progress/me', options);
+  }
+  const qs = buildQueryString({ classId });
   return requestJson<StudentProgressResponseDto>(`/progress/me${qs}`, {
     method: 'GET',
     signal: options?.signal,
@@ -49,6 +53,9 @@ export async function getAdminOverview(
     status: params?.status || undefined,
     includeEnded: params?.includeEnded ? 'true' : undefined,
   });
+  if (!qs) {
+    return fetchPortalCached<AdminOverviewResponseDto>('/progress/admin-overview', options);
+  }
   return requestJson<AdminOverviewResponseDto>(`/progress/admin-overview${qs}`, {
     method: 'GET',
     signal: options?.signal,

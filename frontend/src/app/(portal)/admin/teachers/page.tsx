@@ -13,7 +13,7 @@ import { BlockedTeacherDeactivationModal } from '@/features/teachers/components/
 import { TeacherFormModal } from '@/features/teachers/components/TeacherFormModal';
 import { TeacherListTable } from '@/features/teachers/components/TeacherListTable';
 import { useDebounce } from '@/features/common/hooks/useDebounce';
-import { extractErrorMessage } from '@/lib/api-client';
+import { extractErrorMessage, peekPortalCache } from '@/lib/api-client';
 import { type Role, type UserStatus } from '@/types/user';
 
 const PAGE_LIMIT = 20;
@@ -31,13 +31,13 @@ function AdminTeachersContent({
   currentUser,
   onAuthError,
 }: AdminTeachersContentProps) {
-  const [teachers, setTeachers] = useState<TeacherItemDto[]>([]);
-  const [total, setTotal] = useState<number>(0);
+  const [teachers, setTeachers] = useState<TeacherItemDto[]>(() => peekPortalCache<{ items: TeacherItemDto[] }>('/teachers?page=1&limit=20')?.items ?? []);
+  const [total, setTotal] = useState<number>(() => peekPortalCache<{ total: number }>('/teachers?page=1&limit=20')?.total ?? 0);
   const [page, setPage] = useState<number>(1);
   const [search, setSearch] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [refreshTick, setRefreshTick] = useState<number>(0);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(() => !peekPortalCache('/teachers?page=1&limit=20'));
   const [errorBanner, setErrorBanner] = useState<string>('');
   const [successBanner, setSuccessBanner] = useState<string>('');
   const [modalState, setModalState] = useState<ModalState>(null);
@@ -49,7 +49,7 @@ function AdminTeachersContent({
     const controller = new AbortController();
     void (async () => {
       try {
-        setLoading(true);
+        if (debouncedSearch.trim() || statusFilter || page > 1 || refreshTick > 0 || !peekPortalCache('/teachers?page=1&limit=20')) setLoading(true);
         const response = await listTeachers(
           {
             search: debouncedSearch.trim() || undefined,
@@ -160,7 +160,7 @@ function AdminTeachersContent({
               setStatusFilter(e.target.value);
               setPage(1);
             }}
-            className="rounded-lg border border-[var(--line-2)] bg-white px-3.5 py-2 text-sm text-[var(--ink)] focus:border-[var(--blue)] focus:outline-none"
+            className="w-full sm:w-[172px] rounded-lg border border-[var(--line-2)] bg-white px-3.5 py-2 text-sm text-[var(--ink)] focus:border-[var(--blue)] focus:outline-none"
           >
             <option value="">Tất cả trạng thái</option>
             <option value="ACTIVE">Đang hoạt động</option>

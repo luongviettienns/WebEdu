@@ -5,7 +5,7 @@ import { PrismaService } from '../../../common/prisma/prisma.service.js';
 import { formatIsoDateUtc } from '../../../common/utils/timezone.util.js';
 import { AttendancePolicy } from '../../attendance/policies/attendance.policy.js';
 import { ClassAccessService } from '../../classes/services/class-access.service.js';
-import { sumQuestionMaxScore } from '../../grading/policies/answer-normalizer.policy.js';
+import { getAssessmentMaxScoresMap } from '../utils/progress-query.util.js';
 import {
   findNextScheduledFromList,
   groupByKey,
@@ -91,11 +91,14 @@ export class ClassProgressService {
         }),
         this.prisma.classAssignment.findMany({
           where: { classId },
-          include: {
+          select: {
+            id: true,
+            assessmentId: true,
+            assignedAt: true,
+            dueAt: true,
             assessment: {
               select: {
                 type: true,
-                questions: { select: { points: true } },
               },
             },
           },
@@ -132,12 +135,16 @@ export class ClassProgressService {
       (sub) => `${sub.studentId}:${sub.classAssignmentId}`,
     );
 
+    const maxScoreMap = await getAssessmentMaxScoresMap(
+      this.prisma,
+      assignments.map((assignment) => assignment.assessmentId),
+    );
     const assignmentMeta = assignments.map((assignment) => ({
       id: assignment.id,
       type: assignment.assessment.type,
       assignedAt: assignment.assignedAt,
       dueAt: assignment.dueAt,
-      maxScore: sumQuestionMaxScore(assignment.assessment.questions),
+      maxScore: maxScoreMap.get(assignment.assessmentId) ?? 0,
     }));
 
     const students: ClassProgressStudentRowDto[] = [];

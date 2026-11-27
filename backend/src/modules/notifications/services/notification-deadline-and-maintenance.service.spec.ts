@@ -99,4 +99,36 @@ describe('NotificationDeadlineService & NotificationMaintenanceService', () => {
     );
     expect(summary).toEqual({ deletedRead: 4, deletedUnread: 2 });
   });
+
+  it('registers BullMQ repeatable schedulers when QueueService is configured and respects Redis locks', async () => {
+    const upsertRepeatableJob = vi.fn().mockResolvedValue(true);
+    const registerNamedWorkerHandler = vi.fn().mockReturnValue(true);
+    const queueService = {
+      isEnabled: vi.fn().mockReturnValue(true),
+      registerNamedWorkerHandler,
+      upsertRepeatableJob,
+    } as never;
+    const redis = {
+      acquireLock: vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true),
+      releaseLock: vi.fn().mockResolvedValue(undefined),
+    } as never;
+    const prisma = { $executeRaw: vi.fn().mockResolvedValueOnce(1).mockResolvedValueOnce(0) } as never;
+
+    const deadlineService = new NotificationDeadlineService(
+      prisma,
+      { dispatchManyTx: vi.fn() } as never,
+      redis,
+      queueService,
+    );
+    deadlineService.onModuleInit();
+    await expect(deadlineService.runDueSoonScanWithLock()).resolves.toBe(0);
+
+    const maintenanceService = new NotificationMaintenanceService(prisma, redis, queueService);
+    maintenanceService.onModuleInit();
+    await expect(maintenanceService.runCleanupWithLock()).resolves.toEqual({
+      deletedRead: 1,
+      deletedUnread: 0,
+    });
+    expect(upsertRepeatableJob).toHaveBeenCalledTimes(2);
+  });
 });

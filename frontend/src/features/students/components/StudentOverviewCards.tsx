@@ -8,9 +8,9 @@ import {
   isSubmittedAssignmentStatus,
   type StudentAssignmentListItemDto,
 } from '@/features/assignments/api/assignments.api';
+import type { AuthUserDto } from '@/features/auth/api/auth.api';
 import type { StudentMyAttendance } from '@/features/attendance/api/attendance.api';
 import { StatusTag } from '@/features/common/components/StatusTag';
-import type { UserProfileDto } from '@/features/profile/api/profile.api';
 import type { StudentProgressResponseDto } from '@/features/progress/types/progress.types';
 import { formatRemainingSessionsSummary } from '@/features/progress/utils/progress-format';
 import {
@@ -33,7 +33,7 @@ export {
 };
 
 interface StudentOverviewCardsProps {
-  profile: UserProfileDto;
+  profile: AuthUserDto;
   studentDetail: StudentItemDto | null;
   assignedClass: string | null;
   enrolledAt: string | null;

@@ -12,7 +12,7 @@ import { useWindowEventRefreshTick } from '@/features/common/hooks/useWindowEven
 import { NOTIFICATIONS_CHANGED_EVENT } from '@/features/notifications/utils/notification-time.util';
 import { formatShortDdMm, SessionStatusBadge } from '@/features/schedules/components/SessionStatusBadge';
 import { getMonthGridBounds } from '@/features/schedules/hooks/useCalendarSchedule';
-import { extractErrorMessage } from '@/lib/api-client';
+import { extractErrorMessage, peekPortalCache } from '@/lib/api-client';
 import { getTodayVnIsoDate } from '@/lib/utils/date';
 
 const STUDENT_ATTENDANCE_REFRESH_EVENTS = [NOTIFICATIONS_CHANGED_EVENT] as const;
@@ -37,8 +37,8 @@ export function StudentAttendanceView() {
   const vnToday = useMemo(() => getTodayVnIsoDate(), []);
   const [selectedClassId, setSelectedClassId] = useState<string>('');
   const [monthAnchor, setMonthAnchor] = useState<string>(() => vnToday.slice(0, 7));
-  const [data, setData] = useState<StudentMyAttendance | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<StudentMyAttendance | null>(() => peekPortalCache<StudentMyAttendance>('/attendance/me') ?? null);
+  const [loading, setLoading] = useState(() => !peekPortalCache('/attendance/me'));
   const [error, setError] = useState('');
   const [selectedSession, setSelectedSession] = useState<StudentSessionItem | null>(null);
   const syncTick = useWindowEventRefreshTick(STUDENT_ATTENDANCE_REFRESH_EVENTS);
@@ -46,7 +46,7 @@ export function StudentAttendanceView() {
   useEffect(() => {
     const controller = new AbortController();
     void (async () => {
-      setLoading(true);
+      if (selectedClassId || !peekPortalCache('/attendance/me')) setLoading(true);
       setError('');
       try {
         const res = await getMyAttendance(selectedClassId || undefined, controller.signal);

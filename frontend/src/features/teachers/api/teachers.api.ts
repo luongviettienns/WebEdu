@@ -1,6 +1,7 @@
 import {
   buildQueryString,
   fetchApi,
+  fetchPortalCached,
   type RequestOptions,
 } from '@/lib/api-client';
 import type { Role, UserStatus } from '@/types/user';
@@ -62,6 +63,13 @@ export async function listTeachers(
     page: params?.page,
     limit: params?.limit,
   });
+  const canCache =
+    !params?.search?.trim() &&
+    !params?.status &&
+    (!params?.page || params.page === 1);
+  if (canCache) {
+    return fetchPortalCached<TeacherListResponse>(`/teachers${qs}`, options);
+  }
   return fetchApi<TeacherListResponse>(`/teachers${qs}`, {
     method: 'GET',
     signal: options?.signal,

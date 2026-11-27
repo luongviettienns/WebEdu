@@ -39,9 +39,6 @@ function detectMime(buffer: Buffer): string | null {
   if (buffer.length >= 4 && buffer[0] === 0x50 && buffer[1] === 0x4b && buffer[2] === 0x03 && buffer[3] === 0x04) {
     return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
   }
-  if (buffer.length >= 4 && buffer.toString('ascii', 0, 4) === '%PDF') {
-    return 'application/pdf';
-  }
   return null;
 }
 
@@ -55,7 +52,6 @@ export function assertSafeUpload(buffer: Buffer, filename: string): { mime: stri
   const audioExts: Record<string, string> = { mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4' };
   const docExts: Record<string, string> = {
     docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    pdf: 'application/pdf',
   };
 
   const expected = imageExts[ext] ?? audioExts[ext] ?? docExts[ext];

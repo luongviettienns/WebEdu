@@ -11,6 +11,7 @@ import type { AuthenticatedUser } from '../../../common/auth/auth.types.js';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
 import { formatIsoDateUtc, resolveVnToday } from '../../../common/utils/timezone.util.js';
 import { AttendancePolicy } from '../../attendance/policies/attendance.policy.js';
+import { getCompletedSessionsCountMap } from '../../classes/policies/class-session-lifecycle.util.js';
 import type { AdminOverviewQueryDto } from '../dto/progress.dto.js';
 import {
   computeAverageAttendanceRate,
@@ -62,6 +63,7 @@ export class AdminOverviewService {
 
     const todayVn = resolveVnToday(new Date());
     const plus5DaysVn = new Date(todayVn.getTime() + 5 * 86_400_000);
+    const classLimit = Math.min(200, Math.max(1, query.limit ?? 100));
 
     const [
       activeClassesCount,
@@ -83,6 +85,8 @@ export class AdminOverviewService {
       }),
       this.prisma.class.findMany({
         where: classWhere,
+        orderBy: [{ status: 'asc' }, { startDate: 'desc' }, { code: 'asc' }],
+        take: classLimit,
         select: {
           id: true,
           code: true,
@@ -132,11 +136,16 @@ export class AdminOverviewService {
     ]);
 
     const classIds = matchingClasses.map((cls) => cls.id);
-    const [classSessions, classEnrollments, classAttendance] =
+    const [completedCountMap, upcomingClassSessions, classEnrollments, classAttendance] =
       classIds.length > 0
         ? await Promise.all([
+            getCompletedSessionsCountMap(this.prisma, classIds),
             this.prisma.lessonSession.findMany({
-              where: { classId: { in: classIds } },
+              where: {
+                classId: { in: classIds },
+                status: SessionStatus.SCHEDULED,
+                sessionDate: { gte: todayVn },
+              },
               orderBy: [{ sessionDate: 'asc' }, { startTime: 'asc' }, { createdAt: 'asc' }],
               select: {
                 id: true,
@@ -164,12 +173,18 @@ export class AdminOverviewService {
                 classId: { in: classIds },
                 session: { status: SessionStatus.COMPLETED },
               },
-              select: { classId: true, sessionId: true, studentId: true, status: true },
+              select: {
+                classId: true,
+                sessionId: true,
+                studentId: true,
+                status: true,
+                session: { select: { status: true, sessionDate: true } },
+              },
             }),
           ])
-        : [[], [], []];
+        : [new Map<string, number>(), [], [], []];
 
-    const sessionsByClass = groupByKey(classSessions, (s) => s.classId);
+    const sessionsByClass = groupByKey(upcomingClassSessions, (s) => s.classId);
     const enrollmentsByClass = groupByKey(classEnrollments, (e) => e.classId);
     const attendanceByClass = groupByKey(classAttendance, (r) => r.classId);
 
@@ -182,14 +197,13 @@ export class AdminOverviewService {
       return a.code.localeCompare(b.code);
     });
 
+    const emptySessionMap = new Map<string, { status: SessionStatus; sessionDate: Date }>();
     const classes: AdminOverviewClassItemDto[] = sortedClasses.map((cls) => {
       const sessions = sessionsByClass.get(cls.id) ?? [];
       const enrollments = enrollmentsByClass.get(cls.id) ?? [];
       const records = attendanceByClass.get(cls.id) ?? [];
 
-      const completedSessionsCount = sessions.filter(
-        (s) => s.status === SessionStatus.COMPLETED,
-      ).length;
+      const completedSessionsCount = completedCountMap.get(cls.id) ?? 0;
       const progress = computeSessionProgressStats(cls.totalSessions, completedSessionsCount);
       const isEnded = cls.status === ClassStatus.COMPLETED || cls.status === ClassStatus.ARCHIVED;
       const enrolledCount = enrollments.filter((e) =>
@@ -198,11 +212,10 @@ export class AdminOverviewService {
           : e.status === EnrollmentStatus.ACTIVE,
       ).length;
 
-      const sessionById = new Map(sessions.map((s) => [s.id, s]));
       const enrollmentsByStudent = groupByKey(enrollments, (e) => e.studentId);
       const averageAttendanceRatePercent = computeAverageAttendanceRate(
         records,
-        sessionById,
+        emptySessionMap,
         enrollmentsByStudent,
         this.attendancePolicy,
       );

@@ -13,7 +13,7 @@ import { listClasses, type ClassItem } from '@/features/classes/api/classes.api'
 import { StudentDetailModal } from '@/features/students/components/StudentDetailModal';
 import { StudentListTable } from '@/features/students/components/StudentListTable';
 import { useDebounce } from '@/features/common/hooks/useDebounce';
-import { extractErrorMessage } from '@/lib/api-client';
+import { extractErrorMessage, peekPortalCache } from '@/lib/api-client';
 import { type Role } from '@/types/user';
 
 const PAGE_LIMIT = 20;
@@ -28,15 +28,15 @@ function AdminStudentsContent({
   currentUser,
   onAuthError,
 }: AdminStudentsContentProps) {
-  const [students, setStudents] = useState<StudentItemDto[]>([]);
-  const [total, setTotal] = useState<number>(0);
+  const [students, setStudents] = useState<StudentItemDto[]>(() => peekPortalCache<{ items: StudentItemDto[] }>('/students?page=1&limit=20')?.items ?? []);
+  const [total, setTotal] = useState<number>(() => peekPortalCache<{ total: number }>('/students?page=1&limit=20')?.total ?? 0);
   const [page, setPage] = useState<number>(1);
   const [search, setSearch] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [classFilter, setClassFilter] = useState<string>('');
-  const [availableClasses, setAvailableClasses] = useState<ClassItem[]>([]);
+  const [availableClasses, setAvailableClasses] = useState<ClassItem[]>(() => peekPortalCache<{ items: ClassItem[] }>('/classes?limit=100')?.items ?? []);
   const [refreshTick, setRefreshTick] = useState<number>(0);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(() => !peekPortalCache('/students?page=1&limit=20'));
   const [errorBanner, setErrorBanner] = useState<string>('');
   const [successBanner, setSuccessBanner] = useState<string>('');
 
@@ -48,18 +48,22 @@ function AdminStudentsContent({
 
   useEffect(() => {
     if (!currentUser.roles.includes('ADMIN')) return;
-    void listClasses({ limit: 100 })
+    const controller = new AbortController();
+    void listClasses({ limit: 100 }, { signal: controller.signal })
       .then((res) => {
-        setAvailableClasses(res.items ?? []);
+        if (!controller.signal.aborted) {
+          setAvailableClasses(res.items ?? []);
+        }
       })
       .catch(() => {});
+    return () => controller.abort();
   }, [currentUser.roles]);
 
   useEffect(() => {
     const controller = new AbortController();
     void (async () => {
       try {
-        setLoading(true);
+        if (debouncedSearch.trim() || statusFilter || classFilter.trim() || page > 1 || refreshTick > 0 || !peekPortalCache('/students?page=1&limit=20')) setLoading(true);
         const response = await listStudents(
           {
             search: debouncedSearch.trim() || undefined,
@@ -145,7 +149,7 @@ function AdminStudentsContent({
                 setClassFilter(e.target.value);
                 setPage(1);
               }}
-              className="rounded-lg border border-[var(--line-2)] bg-white px-3.5 py-2 text-sm text-[var(--ink)] focus:border-[var(--blue)] focus:outline-none"
+              className="w-full truncate sm:w-[140px] rounded-lg border border-[var(--line-2)] bg-white px-3.5 py-2 text-sm text-[var(--ink)] focus:border-[var(--blue)] focus:outline-none"
             >
               <option value="">Mọi lớp</option>
               {availableClasses.map((c) => (
@@ -162,7 +166,7 @@ function AdminStudentsContent({
               setStatusFilter(e.target.value);
               setPage(1);
             }}
-            className="rounded-lg border border-[var(--line-2)] bg-white px-3.5 py-2 text-sm text-[var(--ink)] focus:border-[var(--blue)] focus:outline-none"
+            className="w-full sm:w-[176px] rounded-lg border border-[var(--line-2)] bg-white px-3.5 py-2 text-sm text-[var(--ink)] focus:border-[var(--blue)] focus:outline-none"
           >
             <option value="">Tất cả trạng thái</option>
             <option value="ACTIVE">Đang hoạt động</option>

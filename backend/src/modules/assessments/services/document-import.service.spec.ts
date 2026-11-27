@@ -60,16 +60,12 @@ describe('DocumentImportService (Task 5.3 TDD)', () => {
     ).rejects.toThrow(BadRequestException);
   });
 
-  it('rejects a PDF with no text layer', async () => {
+  it('rejects .pdf uploads with 400 BadRequestException (Word-only policy)', async () => {
     const prisma = makePrisma();
     const service = new DocumentImportService(prisma as never);
-    service.extractors = {
-      extractDocx: vi.fn(),
-      extractPdf: vi.fn(async () => ({ text: '   ', images: [] })),
-      persistBytes: vi.fn(),
-    };
     await expect(service.importFile('teacher-1', 'de.pdf', PDF_MAGIC, dto)).rejects.toMatchObject({
-      message: expect.stringContaining('scan'),
+      status: HttpStatus.BAD_REQUEST,
+      message: 'Chỉ hỗ trợ file Word (.docx) tối đa 20MB',
     });
   });
 
@@ -80,7 +76,6 @@ describe('DocumentImportService (Task 5.3 TDD)', () => {
       extractDocx: vi.fn(async () => {
         throw new Error('corrupt zip');
       }),
-      extractPdf: vi.fn(),
       persistBytes: vi.fn(),
     };
     await expect(service.importFile('teacher-1', 'de.docx', DOCX, dto)).rejects.toThrow(BadRequestException);
@@ -92,7 +87,6 @@ describe('DocumentImportService (Task 5.3 TDD)', () => {
     const persistBytes = vi.fn(async () => 'uploads/media/orig.docx');
     service.extractors = {
       extractDocx: vi.fn(async () => ({ text: THREE_QUESTIONS, images: [] })),
-      extractPdf: vi.fn(),
       persistBytes,
     };
     const result = await service.importFile('teacher-1', 'de.docx', DOCX, dto);
@@ -127,7 +121,6 @@ describe('DocumentImportService (Task 5.3 TDD)', () => {
         text: THREE_QUESTIONS,
         images: [{ mime: 'image/png', bytes: png }],
       })),
-      extractPdf: vi.fn(),
       persistBytes: vi.fn(async () => 'uploads/media/test.png'),
     };
     await service.importFile('teacher-1', 'de.docx', DOCX, dto);
@@ -142,7 +135,6 @@ describe('DocumentImportService (Task 5.3 TDD)', () => {
     const service = new DocumentImportService(prisma as never);
     service.extractors = {
       extractDocx: vi.fn(async () => ({ text: 'Văn bản không đánh số câu', images: [] })),
-      extractPdf: vi.fn(),
       persistBytes: vi.fn(async () => 'uploads/media/rollback.docx'),
     };
     await expect(service.importFile('teacher-1', 'none.docx', DOCX, dto)).rejects.toThrow(BadRequestException);
@@ -152,7 +144,6 @@ describe('DocumentImportService (Task 5.3 TDD)', () => {
         text: THREE_QUESTIONS,
         images: [{ mime: 'image/png', bytes: Buffer.from([0x89, 0x50, 0x4e, 0x47]) }],
       })),
-      extractPdf: vi.fn(),
       persistBytes: vi.fn(async () => 'uploads/media/rollback.docx'),
     };
     prisma.$transaction.mockRejectedValueOnce(new Error('db down'));
@@ -189,7 +180,6 @@ describe('DocumentImportService (Task 5.3 TDD)', () => {
     const service = new DocumentImportService(prisma as never);
     service.extractors = {
       extractDocx: vi.fn(async () => ({ text: THREE_QUESTIONS, images: [] })),
-      extractPdf: vi.fn(),
       persistBytes,
     };
     await expect(service.importFile('teacher-1', 'de.docx', DOCX, dto)).rejects.toMatchObject({
@@ -213,7 +203,6 @@ describe('DocumentImportService (Task 5.3 TDD)', () => {
         text: THREE_QUESTIONS,
         images: [{ mime, bytes }],
       })),
-      extractPdf: vi.fn(),
       persistBytes,
     };
     await expect(service.importFile('teacher-1', 'de.docx', DOCX, dto)).rejects.toMatchObject({
@@ -238,7 +227,6 @@ describe('DocumentImportService (Task 5.3 TDD)', () => {
           { mime: 'image/png', bytes: jpeg },
         ],
       })),
-      extractPdf: vi.fn(),
       persistBytes,
     };
     await service.importFile('teacher-1', 'de.docx', DOCX, dto);
@@ -259,7 +247,6 @@ describe('DocumentImportService (Task 5.3 TDD)', () => {
     const service = new DocumentImportService(prisma as never);
     service.extractors = {
       extractDocx: vi.fn(async () => ({ text: THREE_QUESTIONS, images: [] })),
-      extractPdf: vi.fn(),
       persistBytes: vi.fn(async () => 'uploads/media/orig.docx'),
     };
     await expect(service.importFile('teacher-1', 'de.docx', DOCX, dto)).rejects.toMatchObject({
@@ -285,7 +272,6 @@ describe('DocumentImportService (Task 5.3 TDD)', () => {
         await gate;
         return { text: THREE_QUESTIONS, images: [] };
       }),
-      extractPdf: vi.fn(),
       persistBytes: vi.fn(async () => 'uploads/media/orig.docx'),
     };
 

@@ -5,6 +5,7 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import { PortalGuardStatus } from '@/features/auth/components/AccessDeniedState';
 import {
   AuthUserDto,
+  clearCurrentUserCache,
   getActiveLogoutRedirect,
   getCurrentUser,
 } from '@/features/auth/api/auth.api';
@@ -23,6 +24,7 @@ import {
 import type { Role } from '@/types/user';
 
 export const PORTAL_PROFILE_UPDATED_EVENT = 'webedu:portal-profile-updated';
+const FOCUS_RECHECK_MIN_INTERVAL_MS = 15_000;
 
 export type PortalProfilePatch = Partial<Pick<AuthUserDto, 'fullName' | 'email' | 'phone'>>;
 
@@ -40,9 +42,12 @@ export interface PortalSessionState<TUser extends AuthUserDto> {
   handleApiAuthError: (error: unknown) => boolean;
 }
 
+type SessionRequestOptions = RequestOptions & { fresh?: boolean };
+
 function usePortalSessionBase<TUser extends AuthUserDto>(
-  fetchSessionUser: (options?: RequestOptions) => Promise<TUser>,
+  fetchSessionUser: (options?: SessionRequestOptions) => Promise<TUser>,
   allowedRoles?: readonly Role[],
+  enabled = true,
 ): PortalSessionState<TUser> {
   const router = useRouter();
   const [status, setStatus] = useState<PortalGuardStatus>('checking');
@@ -52,6 +57,7 @@ function usePortalSessionBase<TUser extends AuthUserDto>(
   const handleApiAuthError = useCallback(
     (error: unknown): boolean => {
       if (isUnauthorizedError(error)) {
+        clearCurrentUserCache();
         purgeLegacyWebStorageTokens();
         setStatus('unauthorized');
         if (!getActiveLogoutRedirect()) {
@@ -69,6 +75,9 @@ function usePortalSessionBase<TUser extends AuthUserDto>(
   );
 
   useEffect(() => {
+    if (!enabled) {
+      return;
+    }
     const controller = new AbortController();
 
     void (async () => {
@@ -104,12 +113,18 @@ function usePortalSessionBase<TUser extends AuthUserDto>(
       }
     })();
 
+    let lastRecheckAt = Date.now();
     const recheckSession = async () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
         return;
       }
+      const now = Date.now();
+      if (now - lastRecheckAt < FOCUS_RECHECK_MIN_INTERVAL_MS) {
+        return;
+      }
+      lastRecheckAt = now;
       try {
-        const fresh = await fetchSessionUser();
+        const fresh = await fetchSessionUser({ fresh: true });
         setUser((prev) => {
           if (!prev) return fresh;
           const rolesOrAccessChanged =
@@ -158,7 +173,7 @@ function usePortalSessionBase<TUser extends AuthUserDto>(
       document.removeEventListener('visibilitychange', recheckSession);
       window.removeEventListener(PORTAL_PROFILE_UPDATED_EVENT, handleProfileUpdated);
     };
-  }, [fetchSessionUser, allowedRoles, handleApiAuthError]);
+  }, [fetchSessionUser, allowedRoles, handleApiAuthError, enabled]);
 
   return {
     status,
@@ -171,7 +186,7 @@ function usePortalSessionBase<TUser extends AuthUserDto>(
 
 export function usePortalIdentity(): PortalSessionState<AuthUserDto> {
   const fetchSessionUser = useCallback(
-    (options?: RequestOptions) => getCurrentUser(options),
+    (options?: SessionRequestOptions) => getCurrentUser(options),
     [],
   );
   return usePortalSessionBase(fetchSessionUser);
@@ -207,11 +222,22 @@ export function usePortalSession(allowedRoles?: readonly Role[]): PortalSessionS
 export function useProfileSession(
   allowedRoles?: readonly Role[],
 ): PortalSessionState<UserProfileDto> {
+  const shellSession = useContext(PortalSessionContext);
+  const shellBlocked = shellSession !== null && shellSession.status !== 'authorized';
   const fetchSessionUser = useCallback(
     (options?: RequestOptions) => getMyProfile(options),
     [],
   );
-  return usePortalSessionBase(fetchSessionUser, allowedRoles);
+  const profileSession = usePortalSessionBase(fetchSessionUser, allowedRoles, !shellBlocked);
+  if (shellBlocked && shellSession) {
+    return {
+      ...profileSession,
+      status: shellSession.status,
+      user: shellSession.status === 'unauthorized' ? null : profileSession.user,
+      errorMessage: shellSession.errorMessage || profileSession.errorMessage,
+    };
+  }
+  return profileSession;
 }
 
 export const usePortalProfileSession = useProfileSession;

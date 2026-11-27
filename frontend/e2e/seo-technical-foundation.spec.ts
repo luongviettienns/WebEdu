@@ -72,7 +72,7 @@ test.describe('SEO Technical Foundation', () => {
     const headers = loginRes?.headers() ?? {};
     expect(headers['x-powered-by']).toBeUndefined();
     expect(headers['x-content-type-options']).toBe('nosniff');
-    expect(headers['x-frame-options']).toBe('SAMEORIGIN');
+    expect(headers['x-frame-options']).toBe('DENY');
     expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
 
     await expect(page.locator('html')).toHaveAttribute('lang', 'vi');

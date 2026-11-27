@@ -58,6 +58,21 @@ async function loginThroughUi(page: Page, email: string, password = 'Password@12
   await expect(page).not.toHaveURL(/\/login(?:\?|$)/);
 }
 
+function nextFutureOffDayIso(index: number): string {
+  const vnNow = new Date(Date.now() + 7 * 3600_000);
+  const base = new Date(Date.UTC(vnNow.getUTCFullYear(), vnNow.getUTCMonth(), vnNow.getUTCDate()));
+  let seen = 0;
+  for (let offset = 1; offset <= 30; offset += 1) {
+    const candidate = new Date(base.getTime() + offset * 86_400_000);
+    // Avoid Mon/Wed/Fri (1/3/5) where seeded T2-T4-T6 sessions sit.
+    if (candidate.getUTCDay() === 4 || candidate.getUTCDay() === 6) {
+      if (seen === index) return candidate.toISOString().slice(0, 10);
+      seen += 1;
+    }
+  }
+  return new Date(base.getTime() + (index + 1) * 86_400_000).toISOString().slice(0, 10);
+}
+
 test.describe('Phase 4 Browser QA — Schedules, Attendance, 30% Warning & Audit Logs', () => {
   test.beforeEach(async () => {
     await reseedQaDatabase();
@@ -97,7 +112,7 @@ test.describe('Phase 4 Browser QA — Schedules, Attendance, 30% Warning & Audit
     // Reschedule session 1
     await sessionsTable.locator('tbody tr', { hasText: 'Buổi 1' }).first().getByRole('button', { name: 'Chi tiết' }).click();
     await page.getByRole('button', { name: 'Đổi lịch' }).click();
-    await page.getByLabel(/Ngày học mới/i).fill('2026-11-21');
+    await page.getByLabel(/Ngày học mới/i).fill(nextFutureOffDayIso(0));
     await page.getByLabel(/Lý do đổi lịch/i).fill('GV bận công tác E2E');
     await page.getByRole('button', { name: 'Xác nhận đổi lịch' }).click();
     await expect(page.getByText('Đã đổi lịch buổi học thành công.')).toBeVisible();
@@ -111,7 +126,7 @@ test.describe('Phase 4 Browser QA — Schedules, Attendance, 30% Warning & Audit
       .getByRole('button', { name: 'Chi tiết' }).click();
     await page.getByRole('button', { name: '+ Tạo buổi học bù' }).click();
     const makeupDialog = page.getByRole('dialog', { name: 'Xếp lịch buổi học bù' });
-    await makeupDialog.getByLabel(/Ngày học/i).fill('2026-12-03');
+    await makeupDialog.getByLabel(/Ngày học/i).fill(nextFutureOffDayIso(1));
     await makeupDialog.getByRole('button', { name: 'Tạo buổi học bù', exact: true }).click();
     await expect(page.getByText('Đã tạo buổi học bù thành công.')).toBeVisible();
 

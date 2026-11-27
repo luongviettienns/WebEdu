@@ -28,6 +28,7 @@ import {
 import { getHighestRole } from '../../common/auth/role-hierarchy.util.js';
 import { TokenService } from '../../common/auth/token.service.js';
 import { MailService } from '../../common/mail/mail.service.js';
+import { RedisService } from '../../common/redis/redis.service.js';
 import type {
   ChangePasswordDto,
   SendEmailChangeCodeDto,
@@ -65,6 +66,7 @@ export class ProfileService {
     private readonly prisma: PrismaService,
     private readonly tokenService: TokenService,
     @Optional() private readonly mailService?: MailService,
+    @Optional() private readonly redis?: RedisService,
   ) {}
 
   private async assertCurrentPasswordValid(
@@ -113,7 +115,14 @@ export class ProfileService {
     if (!this.mailService) {
       throw new ServiceUnavailableException('Dịch vụ gửi email chưa sẵn sàng');
     }
-    return issueProfileEmailChangeOtp(this.prisma, this.mailService, userId, newEmail, clientIp);
+    return issueProfileEmailChangeOtp(
+      this.prisma,
+      this.mailService,
+      userId,
+      newEmail,
+      clientIp,
+      this.redis,
+    );
   }
 
   async updateMyProfile(

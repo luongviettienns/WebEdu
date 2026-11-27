@@ -190,9 +190,9 @@ export function NotificationBellPopover({
           </div>
 
           {/* Notification List */}
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="min-h-[192px] flex-1 overflow-y-auto">
             {errorMessage ? (
-              <div className="flex flex-col items-center gap-2 px-4 py-6 text-center">
+              <div className="flex min-h-[192px] flex-col items-center justify-center gap-2 px-4 py-6 text-center">
                 <p className="text-xs text-[var(--red-ink)]">{errorMessage}</p>
                 <button
                   type="button"
@@ -209,7 +209,7 @@ export function NotificationBellPopover({
                 <div className="h-12 animate-pulse rounded bg-[var(--surface-2)]" />
               </div>
             ) : items.length === 0 ? (
-              <div className="px-4 py-8 text-center text-xs text-[var(--ink-2)]">
+              <div className="flex min-h-[192px] items-center justify-center px-4 py-8 text-center text-xs text-[var(--ink-2)]">
                 {filterStatus === 'unread'
                   ? 'Bạn đã đọc hết tất cả thông báo.'
                   : 'Chưa có thông báo nào.'}

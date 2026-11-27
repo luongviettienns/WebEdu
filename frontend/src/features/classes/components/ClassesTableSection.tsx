@@ -7,6 +7,7 @@ import { hasClassStarted } from '@/features/classes/utils/enrollment-status';
 import { formatClassStatusLabel } from '@/features/classes/utils/schedule.util';
 import { PaginationBar } from '@/features/common/components/PaginationBar';
 import { StatusTag, type StatusTagTone } from '@/features/common/components/StatusTag';
+import { TableSkeletonRows } from '@/features/common/components/TableSkeletonRows';
 import { formatDateDdMmYyyy } from '@/lib/utils/date';
 
 const CLASS_STATUS_TONE: Record<ClassStatus, StatusTagTone> = {
@@ -62,26 +63,31 @@ export function ClassesTableSection({
 
   return (
     <div className="overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)] shadow-xs" aria-busy={loading}>
-      <div tabIndex={0} role="region" aria-label="Danh sách lớp học" className="overflow-x-auto">
+      <div tabIndex={0} role="region" aria-label="Danh sách lớp học" className="min-h-[340px] overflow-x-auto">
         <table className="w-full min-w-[760px] text-left text-sm">
           <thead className="border-b border-[var(--line)] bg-[var(--surface-2)] text-xs font-semibold uppercase tracking-wider text-[var(--ink-2)]">
             <tr>
-              <th className="whitespace-nowrap px-4 py-3">Mã lớp</th>
-              <th className="whitespace-nowrap px-4 py-3">Khóa học HSK</th>
-              <th className="whitespace-nowrap px-4 py-3">Lịch học &amp; Thời gian</th>
-              {showTeacherColumn ? <th className="whitespace-nowrap px-4 py-3">Giáo viên phụ trách</th> : null}
-              <th className="whitespace-nowrap px-4 py-3 text-center">Sĩ số</th>
-              <th className="whitespace-nowrap px-4 py-3">Trạng thái</th>
-              <th className="whitespace-nowrap px-4 py-3 text-right">Thao tác</th>
+              <th className="w-[118px] whitespace-nowrap px-4 py-3">Mã lớp</th>
+              <th className="min-w-[170px] whitespace-nowrap px-4 py-3">Khóa học HSK</th>
+              <th className="min-w-[215px] whitespace-nowrap px-4 py-3">Lịch học &amp; Thời gian</th>
+              {showTeacherColumn ? <th className="min-w-[160px] whitespace-nowrap px-4 py-3">Giáo viên phụ trách</th> : null}
+              <th className="w-[104px] whitespace-nowrap px-4 py-3 text-center">Sĩ số</th>
+              <th className="w-[122px] whitespace-nowrap px-4 py-3">Trạng thái</th>
+              <th className="w-[168px] whitespace-nowrap px-4 py-3 text-right">Thao tác</th>
             </tr>
           </thead>
-          <tbody className={`divide-y divide-[var(--line)] ${loading && !isInitialLoading ? 'opacity-60' : ''}`}>
+          <tbody className={`divide-y divide-[var(--line)] transition-opacity ${loading && !isInitialLoading ? 'opacity-60' : ''}`}>
             {isInitialLoading ? (
-              <tr>
-                <td colSpan={colSpan} className="px-4 py-8 text-center text-[var(--ink-3)]">
-                  Đang tải danh sách lớp học...
-                </td>
-              </tr>
+              <TableSkeletonRows
+                statusLabel="Đang tải danh sách lớp học..."
+                rows={4}
+                cellClassName="px-4 py-5"
+                columnWidths={
+                  showTeacherColumn
+                    ? ['w-20', 'w-36', 'w-44', 'w-32', 'w-14 mx-auto', 'w-20 rounded-full', 'w-28 ml-auto']
+                    : ['w-20', 'w-36', 'w-44', 'w-14 mx-auto', 'w-20 rounded-full', 'w-28 ml-auto']
+                }
+              />
             ) : classes.length === 0 ? (
               <tr>
                 <td colSpan={colSpan} className="px-4 py-10 text-center">

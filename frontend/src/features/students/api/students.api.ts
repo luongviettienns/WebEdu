@@ -1,6 +1,7 @@
 import {
   buildQueryString,
   fetchApi,
+  fetchPortalCached,
   type RequestOptions,
 } from '@/lib/api-client';
 import type { UserStatus } from '@/types/user';
@@ -141,6 +142,14 @@ export async function listStudents(
     page: params?.page,
     limit: params?.limit,
   });
+  const canCache =
+    !params?.search?.trim() &&
+    !params?.status &&
+    !params?.className &&
+    (!params?.page || params.page === 1);
+  if (canCache) {
+    return fetchPortalCached<StudentListResponse>(`/students${qs}`, options);
+  }
   return fetchApi<StudentListResponse>(`/students${qs}`, {
     method: 'GET',
     signal: options?.signal,
@@ -156,6 +165,13 @@ export async function listPendingEnrollmentStudents(
     page: params?.page,
     limit: params?.limit,
   });
+  const canCache = !params?.search?.trim() && (!params?.page || params.page === 1);
+  if (canCache) {
+    return fetchPortalCached<PendingEnrollmentResponse>(
+      `/students/pending-enrollment${qs}`,
+      options,
+    );
+  }
   return fetchApi<PendingEnrollmentResponse>(
     `/students/pending-enrollment${qs}`,
     {
@@ -168,20 +184,20 @@ export async function listPendingEnrollmentStudents(
 export async function listAvailableClasses(
   options?: RequestOptions,
 ): Promise<AvailableClassesResponse> {
-  return fetchApi<AvailableClassesResponse>('/students/available-classes', {
-    method: 'GET',
-    signal: options?.signal,
-  });
+  return fetchPortalCached<AvailableClassesResponse>(
+    '/students/available-classes',
+    options,
+  );
 }
 
 export async function getStudentDetail(
   id: string,
   options?: RequestOptions,
 ): Promise<StudentItemDto> {
-  return fetchApi<StudentItemDto>(`/students/${encodeURIComponent(id)}`, {
-    method: 'GET',
-    signal: options?.signal,
-  });
+  return fetchPortalCached<StudentItemDto>(
+    `/students/${encodeURIComponent(id)}`,
+    options,
+  );
 }
 
 export async function updateStudent(

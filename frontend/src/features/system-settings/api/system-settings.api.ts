@@ -1,6 +1,9 @@
 import {
+  API_BASE_URL,
   buildQueryString,
+  clearPortalReadCache,
   fetchApi,
+  fetchPortalCached,
   type RequestOptions,
 } from '@/lib/api-client';
 import type { Role, UserStatus } from '@/types/user';
@@ -133,6 +136,16 @@ export interface TestAiGradingConnectionResult {
 // Superadmin System Settings APIs (/system-settings/*)
 // ============================================================================
 
+export function normalizeSystemUsersResponse(
+  res: PaginatedResponse<SystemUserDto> | SystemUserDto[],
+  page = 1,
+  limit = 20,
+): PaginatedResponse<SystemUserDto> {
+  if (Array.isArray(res)) return { items: res, total: res.length, page, limit };
+  const items = res.items ?? [];
+  return { items, total: res.total ?? items.length, page: res.page ?? page, limit: res.limit ?? limit };
+}
+
 export async function listSystemUsers(
   query?: ListSystemUsersParams,
   options?: RequestOptions,
@@ -144,27 +157,12 @@ export async function listSystemUsers(
     page: query?.page,
     limit: query?.limit,
   });
-  const res = await fetchApi<
-    PaginatedResponse<SystemUserDto> | SystemUserDto[]
-  >(`/system-settings/users${qs}`, {
-    method: 'GET',
-    signal: options?.signal,
-  });
-  if (Array.isArray(res)) {
-    return {
-      items: res,
-      total: res.length,
-      page: query?.page ?? 1,
-      limit: query?.limit ?? 20,
-    };
-  }
-  const items = res.items ?? [];
-  return {
-    items,
-    total: res.total ?? items.length,
-    page: res.page ?? query?.page ?? 1,
-    limit: res.limit ?? query?.limit ?? 20,
-  };
+  const canCache = !query?.search?.trim() && !query?.role && !query?.status && (!query?.page || query.page === 1);
+  const endpoint = `/system-settings/users${qs}`;
+  const res = canCache
+    ? await fetchPortalCached<PaginatedResponse<SystemUserDto> | SystemUserDto[]>(endpoint, options)
+    : await fetchApi<PaginatedResponse<SystemUserDto> | SystemUserDto[]>(endpoint, { method: 'GET', signal: options?.signal });
+  return normalizeSystemUsersResponse(res, query?.page ?? 1, query?.limit ?? 20);
 }
 
 export async function createSystemUser(
@@ -195,8 +193,28 @@ export async function getSystemConfig(
   return fetchApi<SystemConfigDto>('/system-settings/config', {
     method: 'GET',
     signal: options?.signal,
-    cache: 'no-store',
+    cache: 'no-cache',
   });
+}
+
+export async function getSystemConfigConditional(
+  etag?: string | null,
+  options?: RequestOptions,
+): Promise<
+  | { notModified: true; etag: string | null }
+  | { notModified: false; config: SystemConfigDto; etag: string | null }
+> {
+  const res = await fetch(`${API_BASE_URL}/system-settings/config`, {
+    method: 'GET',
+    cache: 'no-cache',
+    credentials: 'include',
+    signal: options?.signal,
+    headers: etag ? { 'If-None-Match': etag } : undefined,
+  });
+  const nextEtag = res.headers.get('etag');
+  if (res.status === 304) return { notModified: true, etag: nextEtag ?? etag ?? null };
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return { notModified: false, config: (await res.json()) as SystemConfigDto, etag: nextEtag };
 }
 
 export async function updateSystemConfig(
@@ -225,29 +243,44 @@ export async function listAuditLogs(
     limit: params?.limit,
     action: params?.action?.trim() || undefined,
   });
+  const canCache = !params?.action?.trim() && (!params?.page || params.page === 1);
+  if (canCache) {
+    return fetchPortalCached<AuditLogListResponse>(
+      `/system-settings/audit-logs${qs}`,
+      options,
+    );
+  }
   return fetchApi<AuditLogListResponse>(`/system-settings/audit-logs${qs}`, {
     method: 'GET',
     signal: options?.signal,
   });
 }
 
+export function invalidateAiGradingConfigCache(): void {
+  clearPortalReadCache();
+}
+
 export async function getAiGradingConfig(
   options?: RequestOptions,
 ): Promise<AiGradingConfigResponse> {
-  return fetchApi<AiGradingConfigResponse>('/system-settings/ai-grading', {
-    method: 'GET',
-    signal: options?.signal,
-    cache: 'no-store',
-  });
+  return fetchPortalCached<AiGradingConfigResponse>(
+    '/system-settings/ai-grading',
+    {
+      ...options,
+      cache: 'no-store',
+    },
+  );
 }
 
 export async function updateAiGradingConfig(
   payload: UpdateAiGradingConfigPayload,
 ): Promise<AiGradingConfigResponse> {
-  return fetchApi<AiGradingConfigResponse>('/system-settings/ai-grading', {
+  const updated = await fetchApi<AiGradingConfigResponse>('/system-settings/ai-grading', {
     method: 'PUT',
     body: JSON.stringify(payload),
   });
+  invalidateAiGradingConfigCache();
+  return updated;
 }
 
 export async function testAiGradingConnection(

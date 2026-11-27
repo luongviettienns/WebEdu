@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { StatusTag } from '@/features/common/components/StatusTag';
 import { ConfirmDialog } from '@/features/common/components/ConfirmDialog';
 import { PaginationBar } from '@/features/common/components/PaginationBar';
+import { TableSkeletonRows } from '@/features/common/components/TableSkeletonRows';
 import type { CourseItemDto } from '@/features/courses/api/courses.api';
 import {
   ASSESSMENT_TYPE_LABELS,
@@ -15,6 +16,8 @@ import {
 } from '@/features/assessments/api/assessments.api';
 import { extractErrorMessage } from '@/lib/api-client';
 import { formatDateDdMmYyyy } from '@/lib/utils/date';
+
+const SKELETON_COLS = ['w-32', 'w-16', 'w-24', 'w-6 mx-auto', 'w-8 mx-auto', 'w-20', 'w-16 mx-auto', 'w-6 mx-auto', 'w-20 rounded-full', 'w-32 mx-auto'] as const;
 
 const FIELD =
   'rounded-lg border border-[var(--line-2)] bg-white px-3.5 py-2 text-sm text-[var(--ink)] shadow-2xs transition-colors hover:border-[var(--ink-3)] focus:border-[var(--blue)] focus:outline-none';
@@ -94,19 +97,19 @@ export function AssessmentList({
                 <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
               </svg>
             </div>
-            <select aria-label="Loại đề" className={`${FIELD} max-w-full`} value={type} onChange={(e) => onType(e.target.value as AssessmentType | '')}>
+            <select aria-label="Loại đề" className={`${FIELD} w-full sm:w-[144px]`} value={type} onChange={(e) => onType(e.target.value as AssessmentType | '')}>
               <option value="">Tất cả loại</option>
               {Object.entries(ASSESSMENT_TYPE_LABELS).map(([k, v]) => (
                 <option key={k} value={k}>{v}</option>
               ))}
             </select>
-            <select aria-label="Khóa HSK" className={`${FIELD} min-w-0 max-w-full sm:max-w-[190px] truncate`} value={courseId} onChange={(e) => onCourse(e.target.value)}>
+            <select aria-label="Khóa HSK" className={`${FIELD} w-full sm:w-[180px] truncate`} value={courseId} onChange={(e) => onCourse(e.target.value)}>
               <option value="">Tất cả khóa</option>
               {courses.map((c) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
             </select>
-            <select aria-label="Trạng thái" className={`${FIELD} max-w-full`} value={status} onChange={(e) => onStatus(e.target.value as AssessmentStatus | '')}>
+            <select aria-label="Trạng thái" className={`${FIELD} w-full sm:w-[152px]`} value={status} onChange={(e) => onStatus(e.target.value as AssessmentStatus | '')}>
               <option value="">Tất cả trạng thái</option>
               <option value="DRAFT">Nháp</option>
               <option value="PUBLISHED">Đã phát hành</option>
@@ -121,7 +124,7 @@ export function AssessmentList({
               <svg className="h-4 w-4 text-[var(--ink-2)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
               </svg>
-              <span>Tải đề Word/PDF</span>
+              <span>Tải đề Word</span>
             </button>
             <button
               type="button"
@@ -144,26 +147,27 @@ export function AssessmentList({
         tabIndex={0}
         role="region"
         aria-label="Danh sách đề và bài tập"
-        className="overflow-x-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] shadow-2xs"
+        aria-busy={loading}
+        className="min-h-[280px] overflow-x-auto rounded-xl border border-[var(--line)] bg-[var(--surface)] shadow-2xs"
       >
         <table className="w-full text-left text-xs xl:text-[13px]">
           <thead className="border-b border-[var(--line)] bg-[var(--surface-2)] text-[11px] font-semibold uppercase text-[var(--ink-2)]">
             <tr>
-              <th className="px-2.5 py-2.5 whitespace-nowrap">Tên đề</th>
-              <th className="px-2 py-2.5 whitespace-nowrap">Loại</th>
-              <th className="px-2 py-2.5 whitespace-nowrap">Khóa</th>
-              <th className="px-1.5 py-2.5 text-center leading-tight">Số <br />câu</th>
-              <th className="px-1.5 py-2.5 text-center leading-tight">Tổng <br />điểm</th>
-              <th className="px-2 py-2.5 whitespace-nowrap">Người tạo</th>
-              <th className="px-1.5 py-2.5 text-center leading-tight">Ngày <br />cập nhật</th>
-              <th className="px-1.5 py-2.5 text-center leading-tight">Lớp <br />đã giao</th>
-              <th className="px-2 py-2.5 whitespace-nowrap">Trạng thái</th>
-              <th className="px-2.5 py-2.5 text-center whitespace-nowrap">Thao tác</th>
+              <th className="w-[165px] px-2.5 py-2.5 whitespace-nowrap">Tên đề</th>
+              <th className="w-[96px] px-2 py-2.5 whitespace-nowrap">Loại</th>
+              <th className="w-[130px] px-2 py-2.5 whitespace-nowrap">Khóa</th>
+              <th className="w-[56px] px-1.5 py-2.5 text-center leading-tight">Số <br />câu</th>
+              <th className="w-[60px] px-1.5 py-2.5 text-center leading-tight">Tổng <br />điểm</th>
+              <th className="w-[105px] px-2 py-2.5 whitespace-nowrap">Người tạo</th>
+              <th className="w-[96px] px-1.5 py-2.5 text-center leading-tight">Ngày <br />cập nhật</th>
+              <th className="w-[64px] px-1.5 py-2.5 text-center leading-tight">Lớp <br />đã giao</th>
+              <th className="w-[115px] px-2 py-2.5 whitespace-nowrap">Trạng thái</th>
+              <th className="w-[190px] px-2.5 py-2.5 text-center whitespace-nowrap">Thao tác</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[var(--line)]">
-            {loading ? (
-              <tr><td colSpan={10} className="px-4 py-8 text-center text-[var(--ink-3)]">Đang tải ngân hàng đề...</td></tr>
+          <tbody className={`divide-y divide-[var(--line)] transition-opacity ${loading && items.length > 0 ? 'opacity-60' : ''}`}>
+            {loading && items.length === 0 ? (
+              <TableSkeletonRows statusLabel="Đang tải ngân hàng đề..." cellClassName="px-2.5 py-3" columnWidths={SKELETON_COLS} />
             ) : items.length === 0 ? (
               <tr><td colSpan={10} className="px-4 py-8 text-center text-[var(--ink-3)]">Chưa có đề nào</td></tr>
             ) : (
@@ -266,14 +270,7 @@ export function AssessmentList({
             )}
           </tbody>
         </table>
-        <PaginationBar
-          page={page}
-          limit={limit}
-          total={total}
-          loading={loading}
-          itemLabel="đề"
-          onPageChange={onPage}
-        />
+        <PaginationBar page={page} limit={limit} total={total} loading={loading} itemLabel="đề" onPageChange={onPage} />
       </div>
 
       {pendingDelete ? (

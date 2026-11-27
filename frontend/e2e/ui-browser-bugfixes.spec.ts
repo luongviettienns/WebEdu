@@ -1,11 +1,62 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, request as playwrightRequest, test, type Page } from '@playwright/test';
 import { Buffer } from 'node:buffer';
-import { resolve } from 'node:path';
+import { crc32, deflateRawSync } from 'node:zlib';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/v1';
 const INSPECTOR_URL = `http://127.0.0.1:${process.env.QA_MAIL_INSPECTOR_PORT || 4026}`;
-const MINI_TEST_PDF = resolve(__dirname, '../../Test/MINI_TEST_01 (2).pdf');
+
+function buildDocxFromLines(lines: string[]): Buffer {
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const bodyXml = lines.map((l) => `<w:p><w:r><w:t>${esc(l)}</w:t></w:r></w:p>`).join('');
+  const entries = [
+    {
+      name: '[Content_Types].xml',
+      data: Buffer.from('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'),
+    },
+    {
+      name: '_rels/.rels',
+      data: Buffer.from('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'),
+    },
+    {
+      name: 'word/document.xml',
+      data: Buffer.from(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${bodyXml}</w:body></w:document>`),
+    },
+  ];
+  const localParts: Buffer[] = [];
+  const centralParts: Buffer[] = [];
+  let offset = 0;
+  for (const e of entries) {
+    const nb = Buffer.from(e.name, 'utf8');
+    const comp = deflateRawSync(e.data);
+    const sum = crc32(e.data) >>> 0;
+    const local = Buffer.alloc(30 + nb.length);
+    local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4); local.writeUInt16LE(8, 8);
+    local.writeUInt32LE(sum, 14); local.writeUInt32LE(comp.length, 18); local.writeUInt32LE(e.data.length, 22);
+    local.writeUInt16LE(nb.length, 26); nb.copy(local, 30);
+    localParts.push(local, comp);
+    const cent = Buffer.alloc(46 + nb.length);
+    cent.writeUInt32LE(0x02014b50, 0); cent.writeUInt16LE(20, 4); cent.writeUInt16LE(20, 6); cent.writeUInt16LE(8, 10);
+    cent.writeUInt32LE(sum, 16); cent.writeUInt32LE(comp.length, 20); cent.writeUInt32LE(e.data.length, 24);
+    cent.writeUInt16LE(nb.length, 28); cent.writeUInt32LE(offset, 42); nb.copy(cent, 46);
+    centralParts.push(cent);
+    offset += local.length + comp.length;
+  }
+  const cd = Buffer.concat(centralParts);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0); eocd.writeUInt16LE(entries.length, 8); eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(cd.length, 12); eocd.writeUInt32LE(offset, 16);
+  return Buffer.concat([...localParts, cd, eocd]);
+}
+
+const LISTENING_DOCX = buildDocxFromLines([
+  'Phần nghe',
+  'Câu 1. Nghe đoạn hội thoại và chọn đáp án đúng',
+  'A. Xin chào',
+  'B. Tạm biệt',
+  'C. Cảm ơn',
+  'D. Xin lỗi',
+]);
 const MINIMAL_MP3 = Buffer.from([0x49, 0x44, 0x33, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff, 0xfb, 0x90, 0x00, 0x00]);
 const MINIMAL_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
@@ -146,7 +197,13 @@ test.describe('UI Browser Bugfixes Verification (M1-M9)', () => {
     await expect(page.getByText('Lưu cấu hình hệ thống thành công')).toBeVisible();
 
     const cfgRes = await studentPage.request.get(`${API_BASE_URL}/system-settings/config`);
-    expect(cfgRes.headers()['cache-control']).toContain('no-store');
+    expect(cfgRes.headers()['cache-control']).toContain('no-cache');
+    const etag = cfgRes.headers()['etag'];
+    expect(etag).toBeTruthy();
+    const notModRes = await studentPage.request.get(`${API_BASE_URL}/system-settings/config`, {
+      headers: { 'If-None-Match': etag },
+    });
+    expect(notModRes.status()).toBe(304);
     const config = await cfgRes.json();
     const logo = `data:image/png;base64,${MINIMAL_PNG.toString('base64')}`;
     expect(config.centerLogoUrl).toBe(logo);
@@ -244,7 +301,7 @@ test.describe('UI Browser Bugfixes Verification (M1-M9)', () => {
     await expect(page.getByText('HSK2-K26-01')).toHaveCount(0);
   });
 
-  test('M6, M7, M8 & M9-01: PDF import zero dup keys + listening MCQ + preview clean + responsive + grading validation & media', async ({
+  test('M6, M7, M8 & M9-01: Word (.docx) import zero dup keys + listening MCQ + preview clean + responsive + grading validation & media', async ({
     browser,
     page,
   }, testInfo) => {
@@ -267,20 +324,34 @@ test.describe('UI Browser Bugfixes Verification (M1-M9)', () => {
 
     await loginThroughUi(page, 'teacher.lan@webedu.vn');
 
-    // BUG-M6-03 & M6-08 note: 375x812 upload pane zero document overflow + MINI_TEST preset duration
+    // BUG-M6-03 & M6-08 note: 375x812 upload pane zero document overflow + MINI_TEST preset duration + Word-only PDF block
     await page.goto('/teacher/assessments');
     await page.setViewportSize({ width: 375, height: 812 });
-    await page.getByRole('button', { name: 'Tải đề Word/PDF' }).click();
-    await page.getByLabel('Tải đề Word hoặc PDF').setInputFiles(MINI_TEST_PDF);
+    await page.getByRole('button', { name: 'Tải đề Word' }).click();
+    await page.getByLabel('Tải đề Word (.docx)').setInputFiles({
+      name: 'blocked.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4\n'),
+    });
+    await expect(page.getByText('Chỉ hỗ trợ file Word (.docx) tối đa 20MB')).toBeVisible();
+    await page.getByLabel('Tải đề Word (.docx)').setInputFiles({
+      name: 'listening-qa.docx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      buffer: LISTENING_DOCX,
+    });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBeTruthy();
     await page.getByLabel('Loại đề').selectOption('MINI_TEST');
     await expect(page.getByLabel('Thời gian làm bài')).toHaveValue('15');
     await page.getByLabel('Loại đề').selectOption('HOMEWORK');
 
-    // BUG-M6-07, M6-01, M6-02, M6-06: import MINI_TEST_01 (2).pdf + check Q1 listening options + clean preview + unsaved confirm
+    // BUG-M6-07, M6-01, M6-02, M6-06: import LISTENING_DOCX + check Q1 listening options + clean preview + unsaved confirm
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.getByLabel('Tên đề').fill('QA PDF Listening Verification');
-    await page.getByLabel('Tải đề Word hoặc PDF').setInputFiles(MINI_TEST_PDF);
+    await page.getByLabel('Tên đề').fill('QA Word Listening Verification');
+    await page.getByLabel('Tải đề Word (.docx)').setInputFiles({
+      name: 'listening-qa.docx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      buffer: LISTENING_DOCX,
+    });
     await page.getByLabel('Thêm audio').setInputFiles({ name: 'q1.mp3', mimeType: 'audio/mpeg', buffer: MINIMAL_MP3 });
     await page.getByRole('button', { name: 'Tải đề lên' }).click();
     await expect(page.getByText('3 · Hoàn tất')).toBeVisible({ timeout: 25_000 });
@@ -301,7 +372,7 @@ test.describe('UI Browser Bugfixes Verification (M1-M9)', () => {
     await page.getByRole('button', { name: 'Đóng xem trước' }).click();
 
     // BUG-M6-06: unsaved confirm when clicking back after title edit
-    await page.getByLabel('Tên đề').fill('QA PDF Modified Unsaved');
+    await page.getByLabel('Tên đề').fill('QA Word Modified Unsaved');
     await page.getByRole('button', { name: '← Danh sách đề' }).click();
     await expect(page.getByRole('dialog', { name: /Rời trang khi chưa lưu/ })).toBeVisible();
     await page.getByRole('button', { name: 'Rời trang' }).click();

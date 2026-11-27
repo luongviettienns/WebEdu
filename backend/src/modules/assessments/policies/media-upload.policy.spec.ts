@@ -10,9 +10,10 @@ function buf(bytes: number[], size: number): Buffer {
 }
 
 describe('media-upload.policy (Task 5.1 TDD)', () => {
-  it('rejects PDF bytes disguised as mp3', () => {
-    const fakeMp3 = buf([0x25, 0x50, 0x44, 0x46], 1024);
-    expect(() => assertSafeUpload(fakeMp3, 'audio.mp3')).toThrow(BadRequestException);
+  it('rejects PDF bytes disguised as mp3 and rejects .pdf uploads (Word-only)', () => {
+    const fakePdf = buf([0x25, 0x50, 0x44, 0x46], 1024);
+    expect(() => assertSafeUpload(fakePdf, 'audio.mp3')).toThrow(BadRequestException);
+    expect(() => assertSafeUpload(fakePdf, 'de.pdf')).toThrow(BadRequestException);
   });
 
   it('rejects oversized PNG image', () => {

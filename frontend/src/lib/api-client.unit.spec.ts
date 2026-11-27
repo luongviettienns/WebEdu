@@ -1,0 +1,271 @@
+import { expect, test } from '@playwright/test';
+import {
+  PORTAL_FRESH_DEDUPE_MS,
+  PORTAL_SWR_TTL_MS,
+  awaitWithAbort,
+  clearPortalReadCache,
+  fetchApi,
+  fetchPortalCached,
+  peekPortalCache,
+} from './api-client';
+import { clearCurrentUserCache, getCurrentUser } from '@/features/auth/api/auth.api';
+import { invalidateCoursesCache, listCourses } from '@/features/courses/api/courses.api';
+import { invalidateClassesCache, listClasses } from '@/features/classes/api/classes.api';
+import {
+  getAiGradingConfig,
+  invalidateAiGradingConfigCache,
+} from '@/features/system-settings/api/system-settings.api';
+
+test.describe('API request dedupe & abort helper', () => {
+  test('awaitWithAbort rejects immediately when caller aborts without rejecting the shared promise', async () => {
+    const controller = new AbortController();
+    let resolveShared!: (val: string) => void;
+    const shared = new Promise<string>((resolve) => {
+      resolveShared = resolve;
+    });
+
+    const caller1 = awaitWithAbort(shared, controller.signal);
+    const caller2 = awaitWithAbort(shared);
+    controller.abort();
+
+    await expect(caller1).rejects.toThrow(/aborted/i);
+    resolveShared('ok');
+    await expect(caller2).resolves.toBe('ok');
+  });
+
+  test('getCurrentUser deduplicates in-flight & short-TTL calls while allowing fresh bypass', async () => {
+    const origFetch = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = (async () => {
+      calls += 1;
+      return new Response(JSON.stringify({
+        id: 'u1',
+        email: 'a@webedu.vn',
+        fullName: 'User',
+        phone: '0900000000',
+        roles: ['ADMIN'],
+        effectiveRole: 'ADMIN',
+        status: 'ACTIVE',
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+
+    try {
+      clearCurrentUserCache();
+      const c1 = new AbortController();
+      const [r1, r2] = await Promise.all([
+        getCurrentUser({ signal: c1.signal }),
+        getCurrentUser(),
+      ]);
+      expect(r1.id).toBe('u1');
+      expect(r2.id).toBe('u1');
+      expect(calls).toBe(1);
+
+      const r3 = await getCurrentUser({ fresh: true });
+      expect(r3.id).toBe('u1');
+      expect(calls).toBe(2);
+    } finally {
+      clearCurrentUserCache();
+      globalThis.fetch = origFetch;
+    }
+  });
+
+  test('listCourses deduplicates StrictMode double-mounts even if first caller aborts', async () => {
+    const origFetch = globalThis.fetch;
+    let calls = 0;
+    let releaseFetch!: () => void;
+    const barrier = new Promise<void>((resolve) => {
+      releaseFetch = resolve;
+    });
+    globalThis.fetch = (async () => {
+      calls += 1;
+      await barrier;
+      return new Response(JSON.stringify({ items: [], total: 0 }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }) as typeof fetch;
+
+    try {
+      invalidateCoursesCache();
+      const c1 = new AbortController();
+      const first = listCourses({}, { signal: c1.signal });
+      c1.abort();
+      const second = listCourses({});
+      releaseFetch();
+
+      await expect(first).rejects.toThrow(/aborted/i);
+      await expect(second).resolves.toEqual({ items: [], total: 0 });
+      expect(calls).toBe(1);
+    } finally {
+      invalidateCoursesCache();
+      globalThis.fetch = origFetch;
+    }
+  });
+
+  test('listClasses dropdown and getAiGradingConfig deduplicate duplicate mounts', async () => {
+    const origFetch = globalThis.fetch;
+    const urls: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      urls.push(String(input));
+      return new Response(JSON.stringify({ items: [], total: 0, page: 1, limit: 100 }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }) as typeof fetch;
+
+    try {
+      invalidateClassesCache();
+      invalidateAiGradingConfigCache();
+      await Promise.all([
+        listClasses({ limit: 100 }),
+        listClasses({ limit: 100 }),
+        getAiGradingConfig(),
+        getAiGradingConfig(),
+      ]);
+      expect(urls).toEqual(['/api/v1/classes?limit=100', '/api/v1/system-settings/ai-grading']);
+    } finally {
+      invalidateClassesCache();
+      invalidateAiGradingConfigCache();
+      globalThis.fetch = origFetch;
+    }
+  });
+
+  test('fetchPortalCached deduplicates 2.5s window, keeps 30s SWR seed, and evicts oldest beyond LRU 40', async () => {
+    const origFetch = globalThis.fetch;
+    const origNow = Date.now;
+    const hadWindow = 'window' in globalThis;
+    const origWindow = (globalThis as { window?: unknown }).window;
+    let fakeNow = 1_000_000;
+    let calls = 0;
+
+    if (!hadWindow) {
+      Object.defineProperty(globalThis, 'window', { value: {}, configurable: true, writable: true });
+    }
+    Date.now = () => fakeNow;
+    globalThis.fetch = (async () => {
+      calls += 1;
+      return new Response(JSON.stringify({ version: calls }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }) as typeof fetch;
+
+    try {
+      clearPortalReadCache();
+      const first = await fetchPortalCached<{ version: number }>('/students?page=1&limit=20');
+      expect(first.version).toBe(1);
+      expect(peekPortalCache<{ version: number }>('/students?page=1&limit=20')).toEqual({ version: 1 });
+
+      // Within 2.5s fresh dedupe window -> returns cached value without network request.
+      fakeNow += PORTAL_FRESH_DEDUPE_MS - 500;
+      const deduped = await fetchPortalCached<{ version: number }>('/students?page=1&limit=20');
+      expect(deduped.version).toBe(1);
+      expect(calls).toBe(1);
+
+      // Past 2.5s but under 30s SWR TTL -> peekPortalCache still returns warm seed, fetchPortalCached revalidates.
+      fakeNow += 1_000;
+      expect(peekPortalCache<{ version: number }>('/students?page=1&limit=20')).toEqual({ version: 1 });
+      const revalidated = await fetchPortalCached<{ version: number }>('/students?page=1&limit=20');
+      expect(revalidated.version).toBe(2);
+      expect(peekPortalCache<{ version: number }>('/students?page=1&limit=20')).toEqual({ version: 2 });
+
+      // Bounded LRU cap (40 entries): writing 41 more entries evicts the earliest key.
+      for (let i = 0; i < 40; i += 1) {
+        await fetchPortalCached<{ version: number }>(`/students?lru=${i}`);
+      }
+      expect(peekPortalCache('/students?page=1&limit=20')).toBeUndefined();
+
+      // Past 30s TTL -> peekPortalCache returns undefined.
+      fakeNow += PORTAL_SWR_TTL_MS + 1;
+      expect(peekPortalCache('/students?lru=39')).toBeUndefined();
+    } finally {
+      clearPortalReadCache();
+      Date.now = origNow;
+      globalThis.fetch = origFetch;
+      if (!hadWindow) {
+        Reflect.deleteProperty(globalThis, 'window');
+      } else {
+        Object.defineProperty(globalThis, 'window', { value: origWindow, configurable: true, writable: true });
+      }
+    }
+  });
+
+  test('fetchApi non-GET mutation and 401 clear portal cache and ignore stale pre-mutation in-flight GET', async () => {
+    const origFetch = globalThis.fetch;
+    const hadWindow = 'window' in globalThis;
+    const origWindow = (globalThis as { window?: unknown }).window;
+    if (!hadWindow) {
+      Object.defineProperty(globalThis, 'window', { value: {}, configurable: true, writable: true });
+    }
+
+    let releaseSlowGet!: () => void;
+    const slowBarrier = new Promise<void>((resolve) => {
+      releaseSlowGet = resolve;
+    });
+    let step = 0;
+
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith('/courses') && (init?.method ?? 'GET') === 'GET') {
+        step += 1;
+        if (step === 1) {
+          return new Response(JSON.stringify({ tag: 'initial' }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        if (step === 2) {
+          await slowBarrier;
+          return new Response(JSON.stringify({ tag: 'stale-inflight' }), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        return new Response(JSON.stringify({ tag: 'fresh' }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (url.endsWith('/teachers') && init?.method === 'POST') {
+        return new Response(JSON.stringify({ id: 't1' }), {
+          status: 201,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify({ title: 'Unauthorized', status: 401 }), {
+        status: 401,
+        headers: { 'content-type': 'application/json' },
+      });
+    }) as typeof fetch;
+
+    try {
+      clearPortalReadCache();
+      await fetchPortalCached('/courses');
+      expect(peekPortalCache('/courses')).toEqual({ tag: 'initial' });
+
+      // Start a slow fresh GET before a POST mutation finishes.
+      const staleGetPromise = fetchPortalCached('/courses', { fresh: true });
+      await fetchApi('/teachers', { method: 'POST', body: JSON.stringify({ fullName: 'A' }) });
+      expect(peekPortalCache('/courses')).toBeUndefined();
+
+      releaseSlowGet();
+      await staleGetPromise;
+      // Stale pre-mutation GET must NOT overwrite the invalidated cache.
+      expect(peekPortalCache('/courses')).toBeUndefined();
+
+      // Re-populate cache, then trigger 401 -> cache cleared.
+      await fetchPortalCached('/courses');
+      expect(peekPortalCache('/courses')).toEqual({ tag: 'fresh' });
+      await expect(fetchApi('/protected', { method: 'GET' })).rejects.toThrow();
+      expect(peekPortalCache('/courses')).toBeUndefined();
+    } finally {
+      clearPortalReadCache();
+      globalThis.fetch = origFetch;
+      if (!hadWindow) {
+        Reflect.deleteProperty(globalThis, 'window');
+      } else {
+        Object.defineProperty(globalThis, 'window', { value: origWindow, configurable: true, writable: true });
+      }
+    }
+  });
+});

@@ -15,20 +15,22 @@ import { CourseTable } from '@/features/courses/components/CourseTable';
 import { ListBanners } from '@/features/classes/components/ClassListFilters';
 import { ConfirmDialog } from '@/features/common/components/ConfirmDialog';
 import { useDebounce } from '@/features/common/hooks/useDebounce';
-import { extractErrorMessage } from '@/lib/api-client';
+import { extractErrorMessage, peekPortalCache } from '@/lib/api-client';
 import type { Role } from '@/types/user';
 
 const ALLOWED_ROLES: readonly Role[] = ['ADMIN'];
 type ModalState = { mode: 'create' | 'edit'; course: CourseItemDto | null } | null;
 
 function AdminCoursesContent({ onAuthError }: { onAuthError: (error: unknown) => boolean }) {
-  const [courses, setCourses] = useState<CourseItemDto[]>([]);
+  const [courses, setCourses] = useState<CourseItemDto[]>(
+    () => peekPortalCache<{ items: CourseItemDto[] }>('/courses')?.items ?? [],
+  );
   const [search, setSearch] = useState('');
   const [levelFilter, setLevelFilter] = useState<CourseLevel | ''>('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
   const [refreshTick, setRefreshTick] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [loaded, setLoaded] = useState(false);
+  const [loading, setLoading] = useState(() => !peekPortalCache('/courses'));
+  const [loaded, setLoaded] = useState(() => Boolean(peekPortalCache('/courses')));
   const [listError, setListError] = useState('');
   const [mutationError, setMutationError] = useState('');
   const [successBanner, setSuccessBanner] = useState('');
@@ -41,7 +43,9 @@ function AdminCoursesContent({ onAuthError }: { onAuthError: (error: unknown) =>
     const controller = new AbortController();
     void (async () => {
       try {
-        setLoading(true);
+        if (debouncedSearch.trim() || levelFilter || refreshTick > 0 || !peekPortalCache('/courses')) {
+          setLoading(true);
+        }
         const response = await listCourses(
           { search: debouncedSearch.trim() || undefined, level: levelFilter || undefined },
           { signal: controller.signal },

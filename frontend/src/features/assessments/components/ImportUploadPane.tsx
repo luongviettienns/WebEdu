@@ -57,8 +57,8 @@ export function ImportUploadPane({
   const pickDoc = (file: File | undefined) => {
     if (!file) return;
     const ext = getFileExtension(file.name);
-    if ((ext !== 'docx' && ext !== 'pdf') || file.size === 0 || file.size > MAX_DOC_BYTES) {
-      setError('Chỉ hỗ trợ file .docx, .pdf tối đa 20MB');
+    if (ext !== 'docx' || file.size === 0 || file.size > MAX_DOC_BYTES) {
+      setError('Chỉ hỗ trợ file Word (.docx) tối đa 20MB');
       setStep('err');
       setDocFile(null);
       setFileName(file.name);
@@ -89,7 +89,7 @@ export function ImportUploadPane({
 
   const runImport = async () => {
     if (!docFile) {
-      setError('Chọn file đề Word hoặc PDF trước');
+      setError('Chọn file đề Word (.docx) trước');
       return;
     }
     setError('');
@@ -142,7 +142,7 @@ export function ImportUploadPane({
         ← Danh sách đề
       </button>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-bold">Tải đề Word/PDF</h2>
+        <h2 className="text-lg font-bold">Tải đề Word (.docx)</h2>
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -197,18 +197,18 @@ export function ImportUploadPane({
         >
           <input
             type="file"
-            accept=".docx,.pdf"
+            accept=".docx"
             className="hidden"
-            aria-label="Tải đề Word hoặc PDF"
+            aria-label="Tải đề Word (.docx)"
             onChange={(e) => { pickDoc(e.target.files?.[0]); e.target.value = ''; }}
           />
           <span className="rounded-full bg-[var(--red-soft)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--red-ink)]">
-            Bước 1 · Chọn file đề gốc (.docx hoặc .pdf)
+            Bước 1 · Chọn file đề gốc (.docx)
           </span>
           <b className="max-w-full break-all">{docFile ? docFile.name : 'Kéo thả file vào đây hoặc bấm để chọn'}</b>
           <span className="text-xs text-[var(--ink-2)]">Dùng file mẫu Word · tối đa 20MB</span>
           <span className="max-w-xl text-xs text-[var(--ink-2)]">
-            Hỗ trợ 5 dạng câu chữ trong mẫu (không dùng PDF ảnh scan). Khẩu ngữ không import.
+            Hỗ trợ 5 dạng câu chữ theo file mẫu Word (.docx). Khẩu ngữ không import.
           </span>
         </label>
         <div className="md:col-span-2 min-w-0 space-y-2 rounded-xl border border-[var(--line)] bg-[var(--surface-2)]/60 p-3.5">

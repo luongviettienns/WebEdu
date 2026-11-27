@@ -1,17 +1,21 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import type { AuthUserDto } from '@/features/auth/api/auth.api';
+import { prefetchSidebarRoute } from './portal-prefetch';
 import React from 'react';
 import type { NavGroup } from './nav-links';
 
 interface SidebarNavProps {
   groups: NavGroup[];
+  user?: Pick<AuthUserDto, 'id' | 'roles'> | null;
   onItemClick?: () => void;
 }
 
-export function SidebarNav({ groups, onItemClick }: SidebarNavProps) {
+export function SidebarNav({ groups, user, onItemClick }: SidebarNavProps) {
   const pathname = usePathname();
+  const router = useRouter();
 
   return (
     <nav className="flex-1 overflow-y-auto px-2 py-3 space-y-4" aria-label="Điều hướng chính">
@@ -30,6 +34,8 @@ export function SidebarNav({ groups, onItemClick }: SidebarNavProps) {
                 <Link
                   key={item.href}
                   href={item.href}
+                  onMouseEnter={() => prefetchSidebarRoute(item.href, router.prefetch, user)}
+                  onFocus={() => prefetchSidebarRoute(item.href, router.prefetch, user)}
                   onClick={onItemClick}
                   className={`relative flex items-center justify-between gap-2 px-2.5 py-2 rounded-[7px] text-[13.5px] font-medium transition-colors ${
                     isActive

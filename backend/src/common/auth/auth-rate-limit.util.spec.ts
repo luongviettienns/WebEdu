@@ -3,9 +3,13 @@ import { HttpException, HttpStatus } from '@nestjs/common';
 import type { Request } from 'express';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
+  acquireEmailCooldownOrThrow,
+  assertRateLimitNotBlocked,
   assertRateLimitNotExceeded,
+  releaseEmailCooldown,
   resolveClientIp,
 } from './auth-rate-limit.util.js';
+import type { RedisService } from '../redis/redis.service.js';
 
 describe('auth-rate-limit.util', () => {
   afterEach(() => {
@@ -139,5 +143,54 @@ describe('auth-rate-limit.util', () => {
     );
   });
 
+  it('uses Redis rate limit, cooldown, and release when RedisService is ready', async () => {
+    const queryRawMock = vi.fn();
+    const deleteManyMock = vi.fn().mockResolvedValue({ count: 1 });
+    const prismaMock = {
+      $queryRaw: queryRawMock,
+      emailRateLimit: { deleteMany: deleteManyMock },
+    } as unknown as PrismaService;
 
+    const delSpy = vi.fn().mockResolvedValue(undefined);
+    const redisMock = {
+      isAvailable: vi.fn().mockReturnValue(true),
+      getJson: vi.fn().mockResolvedValueOnce({ until: Date.now() + 60_000 }).mockResolvedValueOnce(null),
+      incrWithExpiry: vi.fn().mockResolvedValueOnce({ count: 1, ttlMs: 60_000 }).mockResolvedValueOnce({ count: 6, ttlMs: 60_000 }),
+      setJson: vi.fn().mockResolvedValue(true),
+      acquireCooldown: vi.fn().mockResolvedValueOnce({ acquired: true, remainingMs: 0 }).mockResolvedValueOnce({ acquired: false, remainingMs: 30_000 }),
+      del: delSpy,
+    } as unknown as RedisService;
+
+    await expect(
+      assertRateLimitNotBlocked(prismaMock, 'login:ip:1.2.3.4', 'Blocked', redisMock),
+    ).rejects.toThrow('Blocked');
+
+    await expect(
+      assertRateLimitNotExceeded(
+        prismaMock,
+        { key: 'rl:1', maxPoints: 5, windowMs: 60_000, blockDurationMs: 60_000, errorMessage: 'Too fast' },
+        redisMock,
+      ),
+    ).resolves.toBeUndefined();
+
+    await expect(
+      assertRateLimitNotExceeded(
+        prismaMock,
+        { key: 'rl:2', maxPoints: 5, windowMs: 60_000, blockDurationMs: 60_000, errorMessage: 'Too fast' },
+        redisMock,
+      ),
+    ).rejects.toThrow('Too fast');
+
+    await expect(
+      acquireEmailCooldownOrThrow(prismaMock, 'hash1', 60_000, 'Cooldown', new Date(), redisMock),
+    ).resolves.toBeUndefined();
+    await expect(
+      acquireEmailCooldownOrThrow(prismaMock, 'hash1', 60_000, 'Cooldown', new Date(), redisMock),
+    ).rejects.toThrow('Cooldown');
+
+    await releaseEmailCooldown(prismaMock, 'hash1', redisMock);
+    expect(delSpy).toHaveBeenCalledWith('rl:cooldown:hash1');
+    expect(deleteManyMock).toHaveBeenCalledTimes(1);
+    expect(queryRawMock).not.toHaveBeenCalled();
+  });
 });

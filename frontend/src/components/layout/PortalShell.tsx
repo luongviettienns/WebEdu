@@ -2,14 +2,24 @@
 
 import { useRouter } from 'next/navigation';
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { getCurrentUser, logoutUser, setActiveLogoutRedirect } from '@/features/auth/api/auth.api';
-import { PortalSessionContext, usePortalIdentity } from '@/features/auth/hooks/usePortalSession';
+import { type PortalGuardStatus } from '@/features/auth/components/AccessDeniedState';
+import {
+  getCurrentUser,
+  logoutUser,
+  preloadCurrentUser,
+  setActiveLogoutRedirect,
+  type AuthUserDto,
+} from '@/features/auth/api/auth.api';
+import { PortalSessionContext, usePortalIdentity, type PortalSessionState } from '@/features/auth/hooks/usePortalSession';
 import { IdleTimeoutWarningModal } from '@/features/auth/components/IdleTimeoutWarningModal';
 import { useIdleTimeout } from '@/features/auth/hooks/useIdleTimeout';
 import { usePendingEnrollmentCount } from '@/features/students/hooks/usePendingEnrollmentCount';
 import { PortalSidebar } from './PortalSidebar';
 import { PortalTopbar } from './PortalTopbar';
 import { MobileNavDrawer } from './MobileNavDrawer';
+import { PortalRouteTransition } from './PortalRouteTransition';
+
+preloadCurrentUser();
 
 export function PortalShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -20,6 +30,8 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
   const [logoutFailed, setLogoutFailed] = useState(false);
   const [preferredRoleView, setPreferredRoleView] = useState<'ADMIN' | 'TEACHER'>('ADMIN');
   const loggingOutRef = useRef(false);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const mainRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -79,7 +91,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
   const { handleApiAuthError } = session;
   const keepAlive = useCallback(async () => {
     try {
-      await getCurrentUser({ signal: AbortSignal.timeout(10_000) });
+      await getCurrentUser({ fresh: true, signal: AbortSignal.timeout(10_000) });
     } catch (error) {
       handleApiAuthError(error);
       throw error;
@@ -94,6 +106,23 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
 
   const canRenderChildren =
     session.status !== 'checking' && !checkingIdle && remainingSeconds !== 0 && !loggingOut;
+
+  const childStatus: PortalGuardStatus =
+    remainingSeconds === 0 || loggingOut
+      ? 'unauthorized'
+      : session.status === 'checking' || checkingIdle
+        ? 'checking'
+        : session.status;
+
+  // Keep child route segments mounted during auth/idle checks so Next.js instant validation never sees a dropped segment.
+  const contextSession: PortalSessionState<AuthUserDto> =
+    childStatus === session.status
+      ? session
+      : {
+          ...session,
+          status: childStatus,
+          user: childStatus === 'unauthorized' ? null : session.user,
+        };
 
   const hasAdminRole = Boolean(user?.roles?.includes('ADMIN'));
   const hasAdminTeacherSwitch = Boolean(
@@ -135,6 +164,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
         </Suspense>
         <div className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
           <Suspense fallback={null}>
+            <PortalRouteTransition mainRef={mainRef} scrollRef={scrollRef} />
             <PortalTopbar
               user={user}
               preferredRoleView={preferredRoleView}
@@ -143,12 +173,13 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
             />
           </Suspense>
           <div
+            ref={scrollRef}
             tabIndex={0}
             className="portal-scroll flex-1 overflow-y-auto [scrollbar-gutter:stable] focus:outline-none"
           >
-            <main className="p-4 sm:p-6 lg:p-7 max-w-[1240px] w-full mx-auto">
-              <PortalSessionContext.Provider value={session}>
-                {canRenderChildren ? children : null}
+            <main ref={mainRef} className="p-4 sm:p-6 lg:p-7 max-w-[1240px] w-full mx-auto">
+              <PortalSessionContext.Provider value={contextSession}>
+                {children}
               </PortalSessionContext.Provider>
             </main>
           </div>

@@ -1,4 +1,5 @@
-import { copyFile, mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
+import { createReadStream, type ReadStream } from 'node:fs';
+import { copyFile, mkdir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { Worker } from 'node:worker_threads';
@@ -7,7 +8,6 @@ import type { ExtractedImage } from '../policies/document-import.parser.js';
 
 export type ExtractedDocument = { text: string; images: ExtractedImage[] };
 
-const MAX_PDF_PAGES = 50;
 const MAX_IMPORT_IMAGES = 30;
 const MAX_IMPORT_IMAGE_BYTES = 5 * 1024 * 1024;
 const DEFAULT_EXTRACT_TIMEOUT_MS = 15_000;
@@ -20,15 +20,8 @@ const EXTRACT_WORKER_SCRIPT = `
 import { parentPort, workerData } from 'node:worker_threads';
 
 function htmlToPlainText(html) {
-  const images = [];
-  const withoutImgs = html.replace(
-    /<img\\b[^>]*src="data:([^;]+);base64,([^"]+)"[^>]*>/gi,
-    (_m, mime, b64) => {
-      images.push({ mime, bytes: Buffer.from(b64, 'base64') });
-      return '\\n';
-    },
-  );
-  const text = withoutImgs
+  return html
+    .replace(/<img\\b[^>]*>/gi, '\\n')
     .replace(/<(?:br|\\/p|\\/div|\\/li|\\/h[1-6])\\s*\\/?>/gi, '\\n')
     .replace(/<[^>]+>/g, '')
     .replace(/&nbsp;/g, ' ')
@@ -36,75 +29,47 @@ function htmlToPlainText(html) {
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&amp;/g, '&');
-  return { text, images };
 }
 
 (async () => {
-  if (workerData.kind === 'docx') {
-    const mammothMod = await import(workerData.mammothUrl);
-    const mammoth = mammothMod.default ?? mammothMod;
-    let imageCount = 0;
-    let imageBadRequest = null;
-    const result = await mammoth.convertToHtml(
-      { buffer: Buffer.from(workerData.buffer) },
-      {
-        convertImage: mammoth.images.imgElement(async (image) => {
-          if (imageBadRequest) return { src: '' };
-          imageCount += 1;
-          if (imageCount > workerData.maxImportImages) return { src: '' };
-          const rawBuffer = await image.read();
-          if (rawBuffer.byteLength > workerData.maxImportImageBytes) {
-            imageBadRequest = 'Ảnh nhúng vượt quá 5MB';
-            return { src: '' };
-          }
-          return { src: 'data:' + image.contentType + ';base64,' + rawBuffer.toString('base64') };
-        }),
-      },
-    );
-    if (imageBadRequest) {
-      parentPort.postMessage({ ok: false, badRequest: imageBadRequest });
-      return;
-    }
-    parentPort.postMessage({ ok: true, ...htmlToPlainText(result.value ?? '') });
+  const mammothMod = await import(workerData.mammothUrl);
+  const mammoth = mammothMod.default ?? mammothMod;
+  let imageCount = 0;
+  let imageBadRequest = null;
+  const images = [];
+  const result = await mammoth.convertToHtml(
+    { buffer: Buffer.from(workerData.buffer) },
+    {
+      convertImage: mammoth.images.imgElement(async (image) => {
+        if (imageBadRequest) return { src: '' };
+        imageCount += 1;
+        if (imageCount > workerData.maxImportImages) return { src: '' };
+        const rawBuffer = await image.read();
+        if (rawBuffer.byteLength > workerData.maxImportImageBytes) {
+          imageBadRequest = 'Ảnh nhúng vượt quá 5MB';
+          return { src: '' };
+        }
+        images.push({
+          mime: image.contentType || 'application/octet-stream',
+          bytes: new Uint8Array(rawBuffer),
+        });
+        return { src: '' };
+      }),
+    },
+  );
+  if (imageBadRequest) {
+    parentPort.postMessage({ ok: false, badRequest: imageBadRequest });
     return;
   }
-
-  const pdfjs = await import(workerData.pdfjsUrl);
-  const doc = await pdfjs.getDocument({
-    data: new Uint8Array(workerData.buffer),
-    verbosity: 0,
-  }).promise;
-  if (doc.numPages > workerData.maxPdfPages) {
-    parentPort.postMessage({ ok: false, badRequest: 'PDF vượt quá 50 trang' });
-    return;
-  }
-  const lines = [];
-  for (let pageNo = 1; pageNo <= doc.numPages; pageNo += 1) {
-    const page = await doc.getPage(pageNo);
-    const content = await page.getTextContent();
-    let lastY = null;
-    let line = '';
-    for (const item of content.items) {
-      if (!('str' in item)) continue;
-      const y = 'transform' in item ? Number(item.transform[5]) : 0;
-      if (lastY !== null && Math.abs(y - lastY) > 2) {
-        if (line.trim()) lines.push(line.trim());
-        line = '';
-      }
-      line += (line ? ' ' : '') + item.str;
-      lastY = y;
-    }
-    if (line.trim()) lines.push(line.trim());
-  }
-  parentPort.postMessage({ ok: true, text: lines.join('\\n'), images: [] });
+  const transfer = images.map((img) => img.bytes.buffer);
+  parentPort.postMessage({ ok: true, text: htmlToPlainText(result.value ?? ''), images }, transfer);
 })().catch((err) => {
   const message = err instanceof Error ? err.message : String(err);
   parentPort.postMessage({ ok: false, error: message });
 });
 `;
 
-function runExtractInWorker(
-  kind: 'docx' | 'pdf',
+function runDocxExtractInWorker(
   buffer: Buffer,
   timeoutMs = DEFAULT_EXTRACT_TIMEOUT_MS,
 ): Promise<ExtractedDocument> {
@@ -112,23 +77,19 @@ function runExtractInWorker(
     return Promise.reject(new BadRequestException('File quá phức tạp, vượt thời gian xử lý'));
   }
 
+  const inputCopy = new Uint8Array(buffer);
   const worker = new Worker(EXTRACT_WORKER_SCRIPT, {
     eval: true,
+    transferList: [inputCopy.buffer],
     workerData: {
-      kind,
-      buffer: new Uint8Array(buffer),
+      buffer: inputCopy,
       mammothUrl: import.meta.resolve('mammoth'),
-      pdfjsUrl: import.meta.resolve('pdfjs-dist/legacy/build/pdf.mjs'),
-      maxPdfPages: MAX_PDF_PAGES,
       maxImportImages: MAX_IMPORT_IMAGES,
       maxImportImageBytes: MAX_IMPORT_IMAGE_BYTES,
     },
   });
 
-  const corruptMsg =
-    kind === 'pdf'
-      ? 'File PDF bị hỏng hoặc không đọc được'
-      : 'File Word bị hỏng hoặc không đọc được';
+  const corruptMsg = 'File Word bị hỏng hoặc không đọc được';
 
   return new Promise<ExtractedDocument>((resolve, reject) => {
     let settled = false;
@@ -178,14 +139,7 @@ export async function extractDocx(
   buffer: Buffer,
   timeoutMs = DEFAULT_EXTRACT_TIMEOUT_MS,
 ): Promise<ExtractedDocument> {
-  return runExtractInWorker('docx', buffer, timeoutMs);
-}
-
-export async function extractPdf(
-  buffer: Buffer,
-  timeoutMs = DEFAULT_EXTRACT_TIMEOUT_MS,
-): Promise<ExtractedDocument> {
-  return runExtractInWorker('pdf', buffer, timeoutMs);
+  return runDocxExtractInWorker(buffer, timeoutMs);
 }
 
 const MIME_EXT: Record<string, string> = {
@@ -194,7 +148,6 @@ const MIME_EXT: Record<string, string> = {
   'audio/mpeg': 'mp3',
   'audio/wav': 'wav',
   'audio/mp4': 'm4a',
-  'application/pdf': 'pdf',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
 };
 
@@ -227,6 +180,45 @@ export async function readStoredFile(storageKey: string): Promise<Buffer | null>
     return await readFile(path);
   } catch {
     return null;
+  }
+}
+
+export async function openStoredFileStream(
+  storageKey: string,
+): Promise<{ stream: ReadStream; size: number } | null> {
+  const path = resolveStoredPath(storageKey);
+  if (!path) return null;
+  try {
+    const info = await stat(path);
+    if (!info.isFile()) return null;
+    return { stream: createReadStream(path), size: info.size };
+  } catch {
+    return null;
+  }
+}
+
+export async function writeTempImportFile(bytes: Buffer): Promise<string> {
+  await mkdir(mediaRoot(), { recursive: true });
+  const target = join(mediaRoot(), `tmp-import-${randomUUID()}.bin`);
+  await writeFile(target, bytes);
+  return target;
+}
+
+export async function readTempImportFile(filePath: string): Promise<Buffer> {
+  const name = basename(filePath);
+  if (!name.startsWith('tmp-import-') || filePath.includes('..') || join(mediaRoot(), name) !== filePath) {
+    throw new BadRequestException('Đường dẫn tệp tạm không hợp lệ');
+  }
+  return readFile(filePath);
+}
+
+export async function unlinkTempImportFile(filePath: string): Promise<void> {
+  const name = basename(filePath);
+  if (!name.startsWith('tmp-import-') || filePath.includes('..') || join(mediaRoot(), name) !== filePath) return;
+  try {
+    await unlink(filePath);
+  } catch {
+    return;
   }
 }
 

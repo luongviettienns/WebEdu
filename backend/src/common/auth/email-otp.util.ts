@@ -3,14 +3,16 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type { MailService } from '../mail/mail.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import type { RedisService } from '../redis/redis.service.js';
 import { EMAIL_REGEX, normalizeEmail } from '../utils/contact-validation.util.js';
 import {
   acquireEmailCooldownOrThrow,
   assertRateLimitNotExceeded,
+  releaseEmailCooldown,
 } from './auth-rate-limit.util.js';
 
 export const MAX_OTP_ATTEMPTS = 5;
-export const MAX_OTP_REQUESTS_PER_IP = 15;
+export const MAX_OTP_REQUESTS_PER_IP = 45;
 export const IP_OTP_WINDOW_MS = 15 * 60 * 1000;
 export const EMAIL_OTP_COOLDOWN_MS = 60_000;
 export const EMAIL_OTP_EXPIRES_MINUTES = 10;
@@ -25,6 +27,7 @@ interface AtomicVerifyRow {
 export type IssueEmailVerificationOtpParams = {
   prisma: PrismaService;
   mailService: MailService;
+  redis?: RedisService;
   rawEmail: string;
   clientIp?: string;
   ipRateLimitKeyPrefix?: string;
@@ -54,18 +57,22 @@ export async function issueEmailVerificationOtp(
 
   const ipPrefix = params.ipRateLimitKeyPrefix ?? 'otp:ip';
   if (params.clientIp && params.clientIp !== 'unknown') {
-    await assertRateLimitNotExceeded(params.prisma, {
-      key: `${ipPrefix}:${params.clientIp}`,
-      maxPoints: MAX_OTP_REQUESTS_PER_IP,
-      windowMs: IP_OTP_WINDOW_MS,
-      blockDurationMs: IP_OTP_WINDOW_MS,
-      errorMessage:
-        'Quá nhiều yêu cầu gửi mã xác thực từ địa chỉ IP này. Vui lòng thử lại sau 15 phút',
-    });
+    await assertRateLimitNotExceeded(
+      params.prisma,
+      {
+        key: `${ipPrefix}:${params.clientIp}`,
+        maxPoints: MAX_OTP_REQUESTS_PER_IP,
+        windowMs: IP_OTP_WINDOW_MS,
+        blockDurationMs: IP_OTP_WINDOW_MS,
+        errorMessage:
+          'Quá nhiều yêu cầu gửi mã xác thực từ địa chỉ IP này. Vui lòng thử lại sau 15 phút',
+      },
+      params.redis,
+    );
   }
 
   if (params.extraRateLimit) {
-    await assertRateLimitNotExceeded(params.prisma, params.extraRateLimit);
+    await assertRateLimitNotExceeded(params.prisma, params.extraRateLimit, params.redis);
   }
 
   if (params.duplicateCheckWhere) {
@@ -90,6 +97,8 @@ export async function issueEmailVerificationOtp(
     emailCooldownHash,
     EMAIL_OTP_COOLDOWN_MS,
     'Vui lòng đợi 60 giây trước khi yêu cầu mã xác thực mới',
+    new Date(),
+    params.redis,
   );
 
   const code = crypto.randomInt(100000, 1000000).toString();
@@ -117,9 +126,7 @@ export async function issueEmailVerificationOtp(
       params.prisma.emailVerification.deleteMany({
         where: { id: createdVerification.id },
       }),
-      params.prisma.emailRateLimit.deleteMany({
-        where: { emailHash: emailCooldownHash },
-      }),
+      releaseEmailCooldown(params.prisma, emailCooldownHash, params.redis),
     ]);
     throw err;
   }
@@ -199,10 +206,12 @@ export async function issueProfileEmailChangeOtp(
   userId: string,
   newEmail: string,
   clientIp?: string,
+  redis?: RedisService,
 ): Promise<{ message: string; expiresInSeconds: number }> {
   return issueEmailVerificationOtp({
     prisma,
     mailService,
+    redis,
     rawEmail: newEmail,
     purpose: 'email_change',
     accountId: userId,

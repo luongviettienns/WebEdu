@@ -1,4 +1,4 @@
-import { buildQueryString, requestJson } from '@/lib/api-client';
+import { buildQueryString, fetchPortalCached, requestJson } from '@/lib/api-client';
 
 export type SessionType = 'REGULAR' | 'MANUAL' | 'MAKEUP';
 export type SessionStatus = 'SCHEDULED' | 'COMPLETED' | 'CANCELLED';
@@ -127,6 +127,9 @@ export async function listCalendarSessions(
     teacherId: params.teacherId || undefined,
     status: params.status || undefined,
   });
+  if (!params.classId && !params.teacherId && !params.status) {
+    return fetchPortalCached<CalendarSessionsResponse>(`/schedules/calendar${qs}`, { signal });
+  }
   return requestJson<CalendarSessionsResponse>(`/schedules/calendar${qs}`, { method: 'GET', signal });
 }
 
@@ -208,6 +211,18 @@ export async function listScheduleChangeLogs(
     page: params?.page,
     limit: params?.limit,
   });
+  const canCache =
+    !params?.classId &&
+    !params?.action &&
+    !params?.from &&
+    !params?.to &&
+    (!params?.page || params.page === 1);
+  if (canCache) {
+    return fetchPortalCached<SessionChangeLogListResponse>(
+      `/schedules/change-logs${qs}`,
+      { signal },
+    );
+  }
   return requestJson<SessionChangeLogListResponse>(`/schedules/change-logs${qs}`, {
     method: 'GET',
     signal,

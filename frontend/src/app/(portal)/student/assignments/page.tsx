@@ -15,7 +15,7 @@ import { StatusTag } from '@/features/common/components/StatusTag';
 import { useWindowEventRefreshTick } from '@/features/common/hooks/useWindowEventRefreshTick';
 import { NOTIFICATIONS_CHANGED_EVENT } from '@/features/notifications/utils/notification-time.util';
 import { isStudentScoreVisible } from '@/features/grading/utils/grading-status';
-import { extractErrorMessage } from '@/lib/api-client';
+import { extractErrorMessage, peekPortalCache } from '@/lib/api-client';
 import { formatDateDdMmYyyy, formatDateTimeVn } from '@/lib/utils/date';
 import type { Role } from '@/types/user';
 
@@ -24,8 +24,10 @@ const REFRESH_EVENTS = [NOTIFICATIONS_CHANGED_EVENT] as const;
 type AssignmentFilter = 'all' | 'pending' | 'submitted';
 
 function StudentAssignmentsContent({ onAuthError }: { onAuthError: (err: unknown) => boolean }) {
-  const [items, setItems] = useState<StudentAssignmentListItemDto[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useState<StudentAssignmentListItemDto[]>(
+    () => peekPortalCache<{ items: StudentAssignmentListItemDto[] }>('/assignments/me')?.items ?? [],
+  );
+  const [loading, setLoading] = useState(() => !peekPortalCache('/assignments/me'));
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<AssignmentFilter>('all');
   const syncTick = useWindowEventRefreshTick(REFRESH_EVENTS);
@@ -33,7 +35,9 @@ function StudentAssignmentsContent({ onAuthError }: { onAuthError: (err: unknown
   useEffect(() => {
     const controller = new AbortController();
     void (async () => {
-      setLoading(true);
+      if (!peekPortalCache('/assignments/me')) {
+        setLoading(true);
+      }
       setError('');
       try {
         const res = await getMyAssignments({ signal: controller.signal });

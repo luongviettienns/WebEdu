@@ -1,5 +1,7 @@
 import {
   buildQueryString,
+  clearPortalReadCache,
+  fetchPortalCached,
   requestJson,
   type RequestOptions,
 } from '@/lib/api-client';
@@ -94,6 +96,10 @@ export interface UpdateCoursePayload {
   isActive?: boolean;
 }
 
+export function invalidateCoursesCache(): void {
+  clearPortalReadCache();
+}
+
 export async function listCourses(
   params?: ListCoursesParams,
   options?: RequestOptions,
@@ -103,27 +109,35 @@ export async function listCourses(
     search: params?.search?.trim() || undefined,
     level: params?.level || undefined,
   });
-  return requestJson<CourseListResponseDto>(`/courses${qs}`, {
-    method: 'GET',
-    signal: options?.signal,
-  });
+  const canCache = !params?.search?.trim() && !params?.level;
+  if (!canCache) {
+    return requestJson<CourseListResponseDto>(`/courses${qs}`, {
+      method: 'GET',
+      signal: options?.signal,
+    });
+  }
+  return fetchPortalCached<CourseListResponseDto>(`/courses${qs}`, options);
 }
 
 export async function createCourse(
   payload: CreateCoursePayload,
 ): Promise<CourseItemDto> {
-  return requestJson<CourseItemDto>('/courses', {
+  const created = await requestJson<CourseItemDto>('/courses', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
+  invalidateCoursesCache();
+  return created;
 }
 
 export async function updateCourse(
   id: string,
   payload: UpdateCoursePayload,
 ): Promise<CourseItemDto> {
-  return requestJson<CourseItemDto>(`/courses/${encodeURIComponent(id)}`, {
+  const updated = await requestJson<CourseItemDto>(`/courses/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     body: JSON.stringify(payload),
   });
+  invalidateCoursesCache();
+  return updated;
 }

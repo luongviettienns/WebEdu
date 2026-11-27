@@ -116,6 +116,11 @@ export async function fetchApi<T>(
     },
   });
 
+  const method = (options.method ?? 'GET').toUpperCase();
+  if (response.status === 401 || (response.ok && method !== 'GET')) {
+    clearPortalReadCache();
+  }
+
   if (!response.ok) {
     let problem: ProblemDetails;
     try {
@@ -157,6 +162,180 @@ export const requestJson = fetchApi;
  */
 export interface RequestOptions {
   signal?: AbortSignal;
+}
+
+/** Rejects with AbortError if caller aborts while still allowing shared underlying requests to finish. */
+export function awaitWithAbort<T>(
+  promise: Promise<T>,
+  signal?: AbortSignal,
+): Promise<T> {
+  if (!signal) {
+    return promise;
+  }
+  if (signal.aborted) {
+    return Promise.reject(new DOMException('The operation was aborted.', 'AbortError'));
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => {
+      reject(new DOMException('The operation was aborted.', 'AbortError'));
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(value);
+      },
+      (error) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(error);
+      },
+    );
+  });
+}
+
+/** Deduplicates concurrent identical GET calls and caches resolved data for a short TTL. */
+export function createRequestDeduper<T>(ttlMs: number) {
+  const inFlight = new Map<string, Promise<T>>();
+  const recent = new Map<string, { data: T; fetchedAt: number }>();
+
+  return {
+    run(key: string, fetcher: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+      const cached = recent.get(key);
+      if (cached && Date.now() - cached.fetchedAt < ttlMs) {
+        return awaitWithAbort(Promise.resolve(cached.data), signal);
+      }
+      let promise = inFlight.get(key);
+      if (!promise) {
+        const req = fetcher()
+          .then((res) => {
+            recent.set(key, { data: res, fetchedAt: Date.now() });
+            return res;
+          })
+          .finally(() => {
+            if (inFlight.get(key) === req) {
+              inFlight.delete(key);
+            }
+          });
+        inFlight.set(key, req);
+        promise = req;
+      }
+      return awaitWithAbort(promise, signal);
+    },
+    clear() {
+      inFlight.clear();
+      recent.clear();
+    },
+  };
+}
+
+export const PORTAL_SWR_TTL_MS = 30_000;
+export const PORTAL_FRESH_DEDUPE_MS = 2_500;
+const MAX_PORTAL_CACHE = 40;
+
+interface PortalCacheEntry {
+  data: unknown;
+  updatedAt: number;
+}
+
+const portalReadCache = new Map<string, PortalCacheEntry>();
+const portalInFlight = new Map<string, Promise<unknown>>();
+let portalCacheEpoch = 0;
+
+/** Xóa toàn bộ SWR read cache khi đăng xuất, đổi role, hoặc sau khi mutation thành công. */
+export function clearPortalReadCache(): void {
+  portalCacheEpoch += 1;
+  portalReadCache.clear();
+  portalInFlight.clear();
+}
+
+/** Đọc dữ liệu SWR còn hạn (tối đa 30s) để seed state đồng bộ khi mở lại route. */
+export function peekPortalCache<T>(endpoint: string): T | undefined {
+  if (typeof window === 'undefined') {
+    return undefined;
+  }
+  const entry = portalReadCache.get(endpoint);
+  if (!entry) {
+    return undefined;
+  }
+  if (Date.now() - entry.updatedAt >= PORTAL_SWR_TTL_MS) {
+    portalReadCache.delete(endpoint);
+    return undefined;
+  }
+  portalReadCache.delete(endpoint);
+  portalReadCache.set(endpoint, entry);
+  return entry.data as T;
+}
+
+function setPortalCacheEntry(endpoint: string, data: unknown): void {
+  if (portalReadCache.has(endpoint)) {
+    portalReadCache.delete(endpoint);
+  } else if (portalReadCache.size >= MAX_PORTAL_CACHE) {
+    const oldestKey = portalReadCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      portalReadCache.delete(oldestKey);
+    }
+  }
+  portalReadCache.set(endpoint, { data, updatedAt: Date.now() });
+}
+
+export interface CachedRequestOptions extends RequestOptions {
+  fresh?: boolean;
+  cache?: RequestCache;
+}
+
+/** Gọi GET qua bounded SWR cache + gộp request trùng trong 2.5s (StrictMode / hover prefetch + mount). */
+export async function fetchPortalCached<T>(
+  endpoint: string,
+  options: CachedRequestOptions = {},
+): Promise<T> {
+  const { fresh = false, ...requestOptions } = options;
+  if (!fresh) {
+    const cached = portalReadCache.get(endpoint);
+    if (cached && Date.now() - cached.updatedAt < PORTAL_FRESH_DEDUPE_MS) {
+      return cached.data as T;
+    }
+    const existing = portalInFlight.get(endpoint) as Promise<T> | undefined;
+    if (existing) {
+      return awaitWithAbort(existing, requestOptions.signal);
+    }
+  }
+
+  const epochAtStart = portalCacheEpoch;
+  const promise = requestJson<T>(endpoint, {
+    ...requestOptions,
+    signal: undefined,
+  }).then(
+    (data) => {
+      if (epochAtStart === portalCacheEpoch) {
+        setPortalCacheEntry(endpoint, data);
+      }
+      if (portalInFlight.get(endpoint) === promise) {
+        portalInFlight.delete(endpoint);
+      }
+      return data;
+    },
+    (error) => {
+      if (portalInFlight.get(endpoint) === promise) {
+        portalInFlight.delete(endpoint);
+      }
+      throw error;
+    },
+  );
+
+  portalInFlight.set(endpoint, promise);
+  return awaitWithAbort(promise, requestOptions.signal);
+}
+
+/** Pre-warm endpoint GET khi hover/focus link Sidebar (bỏ qua nếu vừa lấy trong 30s gần đây). */
+export function prefetchPortalEndpoint(endpoint: string): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  const entry = portalReadCache.get(endpoint);
+  if (entry && Date.now() - entry.updatedAt < PORTAL_SWR_TTL_MS) {
+    return;
+  }
+  void fetchPortalCached(endpoint).catch(() => undefined);
 }
 
 /**

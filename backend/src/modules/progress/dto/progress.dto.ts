@@ -1,7 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { ClassStatus } from '@prisma/client';
-import { Transform } from 'class-transformer';
-import { IsBoolean, IsEnum, IsOptional, IsUUID } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { IsBoolean, IsEnum, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
 
 function emptyStringToUndefined({ value }: { value: unknown }): unknown {
   if (typeof value !== 'string') return value;
@@ -53,4 +53,12 @@ export class AdminOverviewQueryDto {
   @Transform(parseOptionalBooleanQuery)
   @IsBoolean({ message: 'Giá trị includeEnded không hợp lệ' })
   includeEnded?: boolean | string;
+
+  @ApiPropertyOptional({ description: 'Giới hạn số lớp hiển thị (tối đa 200)', maximum: 200 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'Giá trị limit không hợp lệ' })
+  @Min(1)
+  @Max(200)
+  limit?: number;
 }

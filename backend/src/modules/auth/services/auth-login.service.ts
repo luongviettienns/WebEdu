@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import { UserStatus } from '@prisma/client';
@@ -10,6 +11,7 @@ import { assertRateLimitNotBlocked, assertRateLimitNotExceeded } from '../../../
 import { comparePassword } from '../../../common/auth/password-hash.util.js';
 import { IDLE_TIMEOUT_MS } from '../../../common/guards/jwt-auth.guard.js';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
+import { RedisService } from '../../../common/redis/redis.service.js';
 import { EMAIL_REGEX } from '../../../common/utils/contact-validation.util.js';
 import type { LoginDto } from '../dto/auth.dto.js';
 import { AuthSessionService } from './auth-session.service.js';
@@ -17,14 +19,17 @@ import { AuthSessionService } from './auth-session.service.js';
 export const DUMMY_PASSWORD_HASH = '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewdBPj4J/HS.iK8O';
 const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 minutes
 const MAX_FAILED_LOGIN_ATTEMPTS = 5;
+const MAX_IP_LOGIN_FAILURES = 60;
 const IP_WINDOW_MS = 60_000;
-const IP_FAILURE_MESSAGE = 'Quá nhiều lần đăng nhập từ địa chỉ IP này. Vui lòng thử lại sau 15 phút';
+const IP_FAILURE_BLOCK_MS = 5 * 60 * 1000; // 5 minutes
+const IP_FAILURE_MESSAGE = 'Quá nhiều lần đăng nhập từ địa chỉ IP này. Vui lòng thử lại sau 5 phút';
 
 @Injectable()
 export class AuthLoginService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly sessionService: AuthSessionService,
+    @Optional() private readonly redis?: RedisService,
   ) {}
 
   async login(
@@ -43,15 +48,19 @@ export class AuthLoginService {
     const password = dto.password ?? '';
     const failureKey = clientIp && clientIp !== 'unknown' ? `login:failures:ip:${clientIp}` : undefined;
     if (failureKey) {
-      await assertRateLimitNotBlocked(this.prisma, failureKey, IP_FAILURE_MESSAGE);
-      await assertRateLimitNotExceeded(this.prisma, {
-        key: `login:attempts:ip:${clientIp}`,
-        // Allow a classroom to sign in together while bounding the pre-bcrypt burst.
-        maxPoints: 120,
-        windowMs: IP_WINDOW_MS,
-        fixedWindow: true,
-        blockDurationMs: IP_WINDOW_MS,
-      });
+      await assertRateLimitNotBlocked(this.prisma, failureKey, IP_FAILURE_MESSAGE, this.redis);
+      await assertRateLimitNotExceeded(
+        this.prisma,
+        {
+          key: `login:attempts:ip:${clientIp}`,
+          // Allow a classroom to sign in together while bounding the pre-bcrypt burst.
+          maxPoints: 120,
+          windowMs: IP_WINDOW_MS,
+          fixedWindow: true,
+          blockDurationMs: IP_WINDOW_MS,
+        },
+        this.redis,
+      );
     }
 
     const initialUser = await this.prisma.user.findUnique({
@@ -176,13 +185,17 @@ export class AuthLoginService {
 
   private async recordIpFailure(key: string | undefined): Promise<void> {
     if (!key) return;
-    await assertRateLimitNotExceeded(this.prisma, {
-      key,
-      maxPoints: 15,
-      windowMs: IP_WINDOW_MS,
-      fixedWindow: true,
-      blockDurationMs: LOCKOUT_DURATION_MS,
-      errorMessage: IP_FAILURE_MESSAGE,
-    });
+    await assertRateLimitNotExceeded(
+      this.prisma,
+      {
+        key,
+        maxPoints: MAX_IP_LOGIN_FAILURES,
+        windowMs: IP_WINDOW_MS,
+        fixedWindow: true,
+        blockDurationMs: IP_FAILURE_BLOCK_MS,
+        errorMessage: IP_FAILURE_MESSAGE,
+      },
+      this.redis,
+    );
   }
 }

@@ -1,5 +1,6 @@
 import { ValidationPipe } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import helmet from 'helmet';
@@ -28,6 +29,7 @@ export function configureAppSecurityAndPipes(
       contentSecurityPolicy: nodeEnv === 'production' ? undefined : false,
     }),
   );
+  app.use(compression({ threshold: 1024 }));
 
   // Prevent direct backend/API origin indexing if exposed on its own domain.
   app.use((_req: Request, res: Response, next: NextFunction) => {

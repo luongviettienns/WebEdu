@@ -5,8 +5,8 @@ import { PrismaService } from '../../../common/prisma/prisma.service.js';
 import { formatIsoDateUtc } from '../../../common/utils/timezone.util.js';
 import { AttendancePolicy } from '../../attendance/policies/attendance.policy.js';
 import { getCompletedSessionsCountMap } from '../../classes/policies/class-session-lifecycle.util.js';
-import { sumQuestionMaxScore } from '../../grading/policies/answer-normalizer.policy.js';
 import type { GetStudentProgressQueryDto } from '../dto/progress.dto.js';
+import { getAssessmentMaxScoresMap } from '../utils/progress-query.util.js';
 import {
   findNextScheduledFromList,
   groupByKey,
@@ -117,12 +117,15 @@ export class StudentProgressService {
         this.prisma.classAssignment.findMany({
           where: { classId: selected.classId },
           orderBy: [{ dueAt: 'asc' }, { assignedAt: 'desc' }],
-          include: {
+          select: {
+            id: true,
+            assessmentId: true,
+            assignedAt: true,
+            dueAt: true,
             assessment: {
               select: {
                 title: true,
                 type: true,
-                questions: { select: { points: true } },
               },
             },
           },
@@ -164,12 +167,16 @@ export class StudentProgressService {
     );
 
     const subsByAssignment = groupByKey(submissions, (sub) => sub.classAssignmentId);
+    const maxScoreMap = await getAssessmentMaxScoresMap(
+      this.prisma,
+      assignments.map((assignment) => assignment.assessmentId),
+    );
     const gradingFormula = toGradingFormulaDto(selected.class.course);
     const publishedResults: PublishedResultItemDto[] = [];
 
     const academicInputs: AcademicAssignmentInput[] = assignments.map((assignment) => {
       const subs = subsByAssignment.get(assignment.id) ?? [];
-      const maxScore = sumQuestionMaxScore(assignment.assessment.questions);
+      const maxScore = maxScoreMap.get(assignment.assessmentId) ?? 0;
       const hasSubmission = subs.some(
         (sub) => sub.status !== SubmissionStatus.SUPERSEDED && sub.submittedAt !== null,
       );

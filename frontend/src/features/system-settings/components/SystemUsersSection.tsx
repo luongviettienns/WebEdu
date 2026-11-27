@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { PaginationBar } from '@/features/common/components/PaginationBar';
 import { StatusTag, getUserStatusTone } from '@/features/common/components/StatusTag';
+import { TableSkeletonRows } from '@/features/common/components/TableSkeletonRows';
 import { type SystemUserDto } from '@/features/system-settings/api/system-settings.api';
 import { CreateSystemUserModal } from '@/features/system-settings/components/CreateSystemUserModal';
 import { EditUserRolesModal } from '@/features/system-settings/components/EditUserRolesModal';
@@ -91,7 +92,7 @@ export function SystemUsersSection({
             aria-label="Lọc theo vai trò"
             value={userRoleFilter}
             onChange={(e) => onUserRoleChange(e.target.value as Role | '')}
-            className={`w-full sm:w-auto ${FILTER_CONTROL_CLS}`}
+            className={`w-full sm:w-[172px] ${FILTER_CONTROL_CLS}`}
           >
             <option value="">Tất cả vai trò</option>
             {ROLE_FILTER_OPTIONS.map((role) => (
@@ -104,7 +105,7 @@ export function SystemUsersSection({
             aria-label="Lọc theo trạng thái"
             value={userStatusFilter}
             onChange={(e) => onUserStatusChange(e.target.value as UserStatus | '')}
-            className={`w-full sm:w-auto ${FILTER_CONTROL_CLS}`}
+            className={`w-full sm:w-[176px] ${FILTER_CONTROL_CLS}`}
           >
             <option value="">Tất cả trạng thái</option>
             {STATUS_FILTER_OPTIONS.map((status) => (
@@ -134,32 +135,30 @@ export function SystemUsersSection({
         ) : null}
 
         <div
-          className="mt-4 overflow-x-auto"
+          className="mt-4 min-h-[300px] overflow-x-auto"
           tabIndex={0}
           role="region"
           aria-label="Bảng người dùng hệ thống"
+          aria-busy={usersLoading}
         >
           <table className="min-w-full divide-y divide-[var(--line)] text-left text-sm">
             <thead className="bg-[var(--surface-2)] text-xs font-semibold uppercase tracking-wider text-[var(--ink-2)]">
               <tr>
-                <th className="px-4 py-3">Họ và tên</th>
-                <th className="px-4 py-3">Email</th>
-                <th className="px-4 py-3">Số điện thoại</th>
-                <th className="px-4 py-3">Vai trò được gán</th>
-                <th className="px-4 py-3">Trạng thái</th>
-                <th className="px-4 py-3 text-right">Thao tác</th>
+                <th className="w-[190px] px-4 py-3">Họ và tên</th>
+                <th className="min-w-[200px] px-4 py-3">Email</th>
+                <th className="w-[135px] px-4 py-3">Số điện thoại</th>
+                <th className="min-w-[180px] px-4 py-3">Vai trò được gán</th>
+                <th className="w-[140px] px-4 py-3">Trạng thái</th>
+                <th className="w-[200px] px-4 py-3 text-right">Thao tác</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[var(--line)] bg-white">
-              {usersLoading ? (
-                <tr>
-                  <td
-                    colSpan={6}
-                    className="px-4 py-8 text-center text-sm text-[var(--ink-2)]"
-                  >
-                    Đang tải danh sách tài khoản...
-                  </td>
-                </tr>
+            <tbody className={`divide-y divide-[var(--line)] bg-white transition-opacity ${usersLoading && users.length > 0 ? 'opacity-60' : ''}`}>
+              {usersLoading && users.length === 0 ? (
+                <TableSkeletonRows
+                  statusLabel="Đang tải danh sách tài khoản..."
+                  cellClassName="px-4 py-3"
+                  columnWidths={['w-36', 'w-44', 'w-24', 'w-28', 'w-24 rounded-full', 'w-32 ml-auto']}
+                />
               ) : users.length === 0 ? (
                 <tr>
                   <td
@@ -185,8 +184,10 @@ export function SystemUsersSection({
                         </span>
                       ) : null}
                     </td>
-                    <td className="px-4 py-3 text-[var(--ink-2)]">{u.email}</td>
-                    <td className="px-4 py-3 text-[var(--ink-2)] font-num">{u.phone}</td>
+                    <td className="px-4 py-3 text-[var(--ink-2)]">
+                      <div className="max-w-[200px] truncate" title={u.email}>{u.email}</div>
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap text-[var(--ink-2)] font-num">{u.phone}</td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-1">
                         {u.roles.map((r) => (
@@ -199,16 +200,16 @@ export function SystemUsersSection({
                         ))}
                       </div>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 whitespace-nowrap">
                       <StatusTag tone={getUserStatusTone(u.status)}>
                         {STATUS_LABELS[u.status] ?? u.status}
                       </StatusTag>
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() => setEditingUser(u)}
-                        className="rounded-md border border-[var(--line-2)] bg-white px-3 py-1.5 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--hover)] transition-colors"
+                        className="rounded-md border border-[var(--line-2)] bg-white px-3 py-1.5 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--hover)] transition-colors whitespace-nowrap"
                       >
                         Phân quyền & Trạng thái
                       </button>
