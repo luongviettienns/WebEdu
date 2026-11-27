@@ -169,6 +169,15 @@ export function AssessmentEditor({
         </div>
       </div>
 
+      {!ws.detail ? (
+        <div className="rounded-xl border border-dashed border-[var(--line-2)] bg-[var(--surface)]/80 px-4 py-3 text-xs leading-relaxed text-[var(--ink-2)]">
+          <strong className="font-semibold text-[var(--ink)]">Bước tiếp theo:</strong> Chọn Khóa HSK và bấm{' '}
+          <strong className="font-semibold text-[var(--ink)]">Lưu nháp</strong> để mở khu vực thêm câu hỏi (gồm câu{' '}
+          <strong>Nghe</strong> / <strong>Hình ảnh</strong> và khung tải file MP3, ảnh). Nếu đã có đề trên Word, quay
+          lại danh sách chọn <strong>Tải đề Word</strong> để import cả đề kèm file nghe/ảnh một lượt.
+        </div>
+      ) : null}
+
       {ws.detail ? (
         <div className="min-w-0 space-y-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4">
           <div className="flex items-center justify-between">

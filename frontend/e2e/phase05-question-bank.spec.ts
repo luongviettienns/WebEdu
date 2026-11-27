@@ -45,6 +45,7 @@ test.describe('Phase 5 — Question bank & import review', () => {
     const courseSelect = page.getByLabel('Khóa HSK');
     const courseValue = await courseSelect.locator('option').nth(1).getAttribute('value');
     if (courseValue) await courseSelect.selectOption(courseValue);
+    await expect(page.getByText(/Bước tiếp theo:/)).toBeVisible();
     await page.getByRole('button', { name: 'Lưu nháp' }).click();
 
     await page.getByLabel('Nội dung câu hỏi').fill('你好吗？');
@@ -53,6 +54,25 @@ test.describe('Phase 5 — Question bank & import review', () => {
     await page.getByLabel('Đáp án A').check();
     await page.getByRole('button', { name: 'Thêm câu' }).click();
     await expect(page.getByText('1. 你好吗？')).toBeVisible();
+
+    const composer = page.getByRole('region', { name: 'Thêm câu hỏi mới' });
+    await composer.getByRole('radio', { name: 'Nghe' }).click();
+    await expect(composer.getByText('+ Chọn hoặc kéo thả file nghe')).toBeVisible();
+    await composer.getByLabel('Tải audio').setInputFiles({
+      name: 'wrong.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    });
+    await expect(composer.getByText('Chỉ hỗ trợ file nghe (.mp3, .wav, .m4a) tối đa 20MB')).toBeVisible();
+    await composer.getByLabel('Tải audio').setInputFiles({
+      name: 'clip.mp3',
+      mimeType: 'audio/mpeg',
+      buffer: Buffer.from([0x49, 0x44, 0x33, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]),
+    });
+    await expect(composer.locator('audio')).toHaveCount(1);
+    await composer.getByLabel('Nội dung câu hỏi').fill('Nghe đoạn hội thoại');
+    await composer.getByRole('button', { name: 'Thêm câu' }).click();
+    await expect(page.getByText('2. Nghe đoạn hội thoại')).toBeVisible();
   });
 
   test('legacy .doc and .pdf uploads show clear Word-only error', async ({ page }) => {

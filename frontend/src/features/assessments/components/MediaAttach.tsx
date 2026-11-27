@@ -3,6 +3,8 @@
 import Image from 'next/image';
 import React, { useEffect, useState } from 'react';
 import { fetchMedia } from '@/features/assessments/api/assessments.api';
+import { validateExtraFile } from '@/features/assessments/utils/question-payload';
+import { extractErrorMessage } from '@/lib/api-client';
 
 export type MediaItem = { id: string; kind: string; mime: string };
 
@@ -96,9 +98,43 @@ export function MediaAttach({
   onChange: (id: string) => void;
   onUpload?: (file: File) => Promise<string>;
 }) {
+  const [dragging, setDragging] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState('');
   const items = library.filter((m) => m.kind === kind);
   const accept = kind === 'AUDIO' ? '.mp3,.m4a,.wav' : '.jpg,.jpeg,.png';
   const label = kind === 'AUDIO' ? 'Tải audio' : 'Tải ảnh';
+  const actionText = uploading
+    ? 'Đang tải lên...'
+    : value
+      ? kind === 'AUDIO'
+        ? 'Đổi file nghe'
+        : 'Đổi ảnh khác'
+      : kind === 'AUDIO'
+        ? '+ Chọn hoặc kéo thả file nghe'
+        : '+ Chọn hoặc kéo thả ảnh';
+  const hintText =
+    kind === 'AUDIO' ? '.mp3, .wav, .m4a · tối đa 20MB' : '.png, .jpg, .jpeg · tối đa 5MB';
+
+  const processFile = async (file: File | undefined) => {
+    if (!file || !onUpload || uploading) return;
+    const validationError = validateExtraFile(file, kind);
+    if (validationError) {
+      setUploadError(validationError);
+      return;
+    }
+    setUploadError('');
+    setUploading(true);
+    try {
+      const nextId = await onUpload(file);
+      onChange(nextId);
+    } catch (err) {
+      setUploadError(extractErrorMessage(err, 'Không thể tải tệp lên'));
+    } finally {
+      setUploading(false);
+    }
+  };
+
   return (
     <div className="min-w-0 max-w-full space-y-2 overflow-hidden">
       {value && assessmentId && kind === 'IMAGE' ? <MediaThumb assessmentId={assessmentId} mediaId={value} /> : null}
@@ -112,7 +148,10 @@ export function MediaAttach({
           className={FIELD}
           value={value}
           aria-label={kind === 'AUDIO' ? 'Chọn audio có sẵn' : 'Chọn ảnh có sẵn'}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={(e) => {
+            setUploadError('');
+            onChange(e.target.value);
+          }}
         >
           <option value="">Chọn file đã tải</option>
           {items.map((m, i) => (
@@ -121,18 +160,47 @@ export function MediaAttach({
         </select>
       ) : null}
       {onUpload ? (
-        <input
-          type="file"
-          accept={accept}
-          aria-label={label}
-          className="block w-full max-w-full text-xs text-[var(--ink-2)]"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = '';
-            if (!file) return;
-            void onUpload(file).then(onChange).catch(() => undefined);
+        <label
+          onDragOver={(e) => {
+            e.preventDefault();
+            if (!uploading) setDragging(true);
           }}
-        />
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            void processFile(e.dataTransfer.files[0]);
+          }}
+          className={`flex w-full max-w-full flex-col items-center justify-center gap-1 rounded-lg border border-dashed px-3 py-2.5 text-center transition-colors ${
+            uploading
+              ? 'cursor-wait border-[var(--line-2)] bg-[var(--surface-2)] opacity-70'
+              : dragging
+                ? 'cursor-copy border-[var(--blue)] bg-[var(--blue-soft)]'
+                : 'cursor-pointer border-[var(--line-2)] bg-[var(--surface-2)]/70 hover:border-[var(--blue)] hover:bg-[var(--blue-soft)]/30'
+          }`}
+        >
+          <input
+            type="file"
+            accept={accept}
+            aria-label={label}
+            disabled={uploading}
+            className="sr-only"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              void processFile(file);
+            }}
+          />
+          <span className="inline-flex items-center rounded-md border border-[var(--line-2)] bg-white px-2.5 py-1 text-xs font-semibold text-[var(--blue)] shadow-2xs">
+            {actionText}
+          </span>
+          <span className="text-[11px] text-[var(--ink-3)]">{hintText}</span>
+        </label>
+      ) : null}
+      {uploadError ? (
+        <p role="alert" className="text-xs font-medium text-[var(--red-ink)]">
+          {uploadError}
+        </p>
       ) : null}
     </div>
   );

@@ -6,6 +6,7 @@ import {
   computeAutoMatchedMediaUpdates,
   removeOptionAt,
   splitTeacherLines,
+  validateExtraFile,
 } from './question-payload';
 
 test('splitTeacherLines accepts Word-template delimiters and line breaks', () => {
@@ -67,4 +68,21 @@ test('auto-match media attaches mediaId for both LISTENING and IMAGE_BASED quest
       },
     },
   ]);
+});
+
+test('validateExtraFile enforces audio/image kinds and size limits consistently', () => {
+  expect(validateExtraFile({ name: 'nghe.mp3', size: 1024 }, 'AUDIO')).toBeNull();
+  expect(validateExtraFile({ name: 'anh.png', size: 1024 }, 'AUDIO')).toBe(
+    'Chỉ hỗ trợ file nghe (.mp3, .wav, .m4a) tối đa 20MB',
+  );
+  expect(validateExtraFile({ name: 'anh.jpg', size: 1024 }, 'IMAGE')).toBeNull();
+  expect(validateExtraFile({ name: 'nghe.mp3', size: 1024 }, 'IMAGE')).toBe(
+    'Chỉ hỗ trợ file ảnh (.png, .jpg, .jpeg) tối đa 5MB',
+  );
+  expect(validateExtraFile({ name: 'empty.png', size: 0 }, 'IMAGE')).toBe(
+    'Chỉ hỗ trợ file ảnh (.png, .jpg, .jpeg) tối đa 5MB',
+  );
+  expect(validateExtraFile({ name: 'huge.png', size: 5 * 1024 * 1024 + 1 })).toBe(
+    'Ảnh "huge.png" phải khác rỗng và không vượt quá 5MB',
+  );
 });

@@ -49,6 +49,7 @@ export function ImportUploadPane({
   const [assessmentId, setAssessmentId] = useState('');
   const [fileName, setFileName] = useState('');
   const [guideOpen, setGuideOpen] = useState(false);
+  const [draggingExtras, setDraggingExtras] = useState(false);
 
   const selectedCourseId = courseId || courses[0]?.id || '';
   const stepIdx = step === 'up' ? 0 : step === 'parse' ? 1 : step === 'done' ? 2 : -1;
@@ -211,18 +212,25 @@ export function ImportUploadPane({
             Hỗ trợ 5 dạng câu chữ theo file mẫu Word (.docx). Khẩu ngữ không import.
           </span>
         </label>
-        <div className="md:col-span-2 min-w-0 space-y-2 rounded-xl border border-[var(--line)] bg-[var(--surface-2)]/60 p-3.5">
+        <div
+          onDragOver={(e) => { e.preventDefault(); setDraggingExtras(true); }}
+          onDragLeave={() => setDraggingExtras(false)}
+          onDrop={(e) => { e.preventDefault(); setDraggingExtras(false); appendExtras(e.dataTransfer.files); }}
+          className={`md:col-span-2 min-w-0 space-y-2 rounded-xl border border-dashed p-3.5 transition-colors ${
+            draggingExtras ? 'border-[var(--blue)] bg-[var(--blue-soft)]' : 'border-[var(--line-2)] bg-[var(--surface-2)]/60'
+          }`}
+        >
           <div className="text-sm font-semibold text-[var(--ink)]">Bước 2 · Đính kèm file Nghe / Hình ảnh (tuỳ chọn)</div>
           <p className="text-xs text-[var(--ink-2)]">
-            Nếu đề có câu Nghe (.mp3, .wav, .m4a) hoặc Hình (.png, .jpg), bấm chọn thêm tại đây để ghép nhanh ở bước kiểm tra.
+            Bấm nút bên dưới hoặc kéo thả trực tiếp file Nghe (.mp3, .wav, .m4a ≤ 20MB) / Hình (.png, .jpg ≤ 5MB) vào khung này để ghép ở bước kiểm tra.
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <input ref={audioRef} type="file" accept=".mp3,.m4a,.wav" className="hidden" aria-label="Thêm audio" multiple
               onChange={(e) => { appendExtras(e.target.files); e.target.value = ''; }} />
             <input ref={imageRef} type="file" accept=".jpg,.jpeg,.png" className="hidden" aria-label="Thêm hình" multiple
               onChange={(e) => { appendExtras(e.target.files); e.target.value = ''; }} />
-            <button type="button" className="rounded-lg border border-[var(--line-2)] bg-white px-3 py-1.5 text-sm hover:bg-[var(--hover)]" onClick={() => audioRef.current?.click()}>Thêm audio</button>
-            <button type="button" className="rounded-lg border border-[var(--line-2)] bg-white px-3 py-1.5 text-sm hover:bg-[var(--hover)]" onClick={() => imageRef.current?.click()}>Thêm hình</button>
+            <button type="button" className="rounded-lg border border-[var(--line-2)] bg-white px-3 py-1.5 text-sm font-semibold text-[var(--blue)] hover:bg-[var(--hover)]" onClick={() => audioRef.current?.click()}>Thêm audio</button>
+            <button type="button" className="rounded-lg border border-[var(--line-2)] bg-white px-3 py-1.5 text-sm font-semibold text-[var(--blue)] hover:bg-[var(--hover)]" onClick={() => imageRef.current?.click()}>Thêm hình</button>
           </div>
           {extras.length > 0 ? (
             <ul className="flex flex-wrap gap-2 text-xs text-[var(--ink-2)]">
@@ -247,28 +255,18 @@ export function ImportUploadPane({
             <div className="truncate text-sm font-medium">{fileName}</div>
             <div className="flex flex-wrap gap-3 text-xs">
               {STEPS.map((label, i) => (
-                <span
-                  key={label}
-                  className={stepIdx > i ? 'text-[var(--jade)]' : stepIdx === i ? 'font-semibold text-[var(--blue)]' : 'text-[var(--ink-3)]'}
-                >
+                <span key={label} className={stepIdx > i ? 'text-[var(--jade)]' : stepIdx === i ? 'font-semibold text-[var(--blue)]' : 'text-[var(--ink-3)]'}>
                   {label}
                 </span>
               ))}
             </div>
             <div className="h-1 rounded bg-[var(--line)]">
-              <div
-                className="h-1 rounded bg-[var(--blue)]"
-                style={{ width: stepIdx < 0 ? '0%' : stepIdx === 0 ? '35%' : stepIdx === 1 ? '70%' : '100%' }}
-              />
+              <div className="h-1 rounded bg-[var(--blue)]" style={{ width: stepIdx < 0 ? '0%' : stepIdx === 0 ? '35%' : stepIdx === 1 ? '70%' : '100%' }} />
             </div>
             {step === 'done' ? (
               <>
                 <p className="text-sm">{summary}</p>
-                <button
-                  type="button"
-                  className="rounded-lg bg-[var(--red)] px-4 py-2 text-sm font-semibold text-white"
-                  onClick={() => onImported(assessmentId)}
-                >
+                <button type="button" className="rounded-lg bg-[var(--red)] px-4 py-2 text-sm font-semibold text-white" onClick={() => onImported(assessmentId)}>
                   Kiểm tra đề
                 </button>
               </>
@@ -277,11 +275,7 @@ export function ImportUploadPane({
                 <span className="text-xs text-[var(--ink-2)]">
                   Đề nháp đã được tạo từ file gốc ({summary}). Bạn có thể mở để hoàn tất cấu hình hoặc tải lại tệp đính kèm.
                 </span>
-                <button
-                  type="button"
-                  className="rounded-lg border border-[var(--line-2)] bg-white px-3 py-1.5 text-xs font-semibold text-[var(--blue)] hover:bg-[var(--hover)]"
-                  onClick={() => onImported(assessmentId)}
-                >
+                <button type="button" className="rounded-lg border border-[var(--line-2)] bg-white px-3 py-1.5 text-xs font-semibold text-[var(--blue)] hover:bg-[var(--hover)]" onClick={() => onImported(assessmentId)}>
                   Mở đề nháp vừa tạo
                 </button>
               </div>

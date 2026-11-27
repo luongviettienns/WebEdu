@@ -3,30 +3,11 @@
 import React from 'react';
 import { BaseDialog } from '@/features/common/components/BaseDialog';
 
-export const MAX_DOC_BYTES = 20 * 1024 * 1024;
-const MAX_AUDIO_BYTES = 20 * 1024 * 1024;
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-const AUDIO_EXTS = new Set(['mp3', 'wav', 'm4a']);
-const IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg']);
-
-export function getFileExtension(name: string): string {
-  return name.split('.').pop()?.toLowerCase() ?? '';
-}
-
-export function validateExtraFile(file: File): string | null {
-  const ext = getFileExtension(file.name);
-  if (IMAGE_EXTS.has(ext)) {
-    return file.size > 0 && file.size <= MAX_IMAGE_BYTES
-      ? null
-      : `Ảnh "${file.name}" phải khác rỗng và không vượt quá 5MB`;
-  }
-  if (AUDIO_EXTS.has(ext)) {
-    return file.size > 0 && file.size <= MAX_AUDIO_BYTES
-      ? null
-      : `Audio "${file.name}" phải khác rỗng và không vượt quá 20MB`;
-  }
-  return `File đính kèm "${file.name}" chỉ hỗ trợ ảnh (.png, .jpg, .jpeg) hoặc audio (.mp3, .wav, .m4a)`;
-}
+export {
+  getFileExtension,
+  MAX_DOC_BYTES,
+  validateExtraFile,
+} from '@/features/assessments/utils/question-payload';
 
 export function parseOptionalDuration(raw: string): { valid: boolean; value?: number; error?: string } {
   const trimmed = raw.trim();

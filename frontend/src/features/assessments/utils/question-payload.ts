@@ -303,6 +303,47 @@ export function computeAutoMatchedMediaUpdates(
   return updates;
 }
 
+export const MAX_DOC_BYTES = 20 * 1024 * 1024;
+const MAX_AUDIO_BYTES = 20 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const AUDIO_EXTS = new Set(['mp3', 'wav', 'm4a']);
+const IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg']);
+
+export function getFileExtension(name: string): string {
+  return name.split('.').pop()?.toLowerCase() ?? '';
+}
+
+export function validateExtraFile(
+  file: { name: string; size: number },
+  expectedKind?: 'AUDIO' | 'IMAGE',
+): string | null {
+  const ext = getFileExtension(file.name);
+  const isImage = IMAGE_EXTS.has(ext);
+  const isAudio = AUDIO_EXTS.has(ext);
+
+  if (expectedKind === 'AUDIO') {
+    return isAudio && file.size > 0 && file.size <= MAX_AUDIO_BYTES
+      ? null
+      : 'Chỉ hỗ trợ file nghe (.mp3, .wav, .m4a) tối đa 20MB';
+  }
+  if (expectedKind === 'IMAGE') {
+    return isImage && file.size > 0 && file.size <= MAX_IMAGE_BYTES
+      ? null
+      : 'Chỉ hỗ trợ file ảnh (.png, .jpg, .jpeg) tối đa 5MB';
+  }
+  if (isImage) {
+    return file.size > 0 && file.size <= MAX_IMAGE_BYTES
+      ? null
+      : `Ảnh "${file.name}" phải khác rỗng và không vượt quá 5MB`;
+  }
+  if (isAudio) {
+    return file.size > 0 && file.size <= MAX_AUDIO_BYTES
+      ? null
+      : `Audio "${file.name}" phải khác rỗng và không vượt quá 20MB`;
+  }
+  return `File đính kèm "${file.name}" chỉ hỗ trợ ảnh (.png, .jpg, .jpeg) hoặc audio (.mp3, .wav, .m4a)`;
+}
+
 export function emptyPayload(type: QuestionType): Record<string, unknown> {
   if (type === 'SINGLE_CHOICE' || type === 'MULTIPLE_CHOICE') {
     return {
