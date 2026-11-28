@@ -66,7 +66,7 @@ export function ClassSummary({ detail }: { detail: ClassDetail }) {
       </div>
 
       <div className={CARD}>
-        <div className={CARD_LABEL}>Thời gian khóa học</div>
+        <div className={CARD_LABEL}>Thời gian lớp học</div>
         <div className="num mt-1.5 text-sm font-bold text-[var(--ink)]">
           Khai giảng: {formatDateDdMmYyyy(detail.startDate)}
         </div>

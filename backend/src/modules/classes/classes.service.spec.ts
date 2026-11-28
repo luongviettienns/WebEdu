@@ -94,6 +94,7 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
     isMakeup?: boolean;
   }>;
   let attendanceRecordsStore: Array<{ id: string; classId: string }>;
+  let classAssignmentsCountByClass: Map<string, number>;
   let auditLogs: Array<Record<string, unknown>>;
   let mockPrisma: Record<string, unknown>;
 
@@ -173,6 +174,7 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
     enrollmentsStore = [];
     sessionsStore = [];
     attendanceRecordsStore = [];
+    classAssignmentsCountByClass = new Map();
     auditLogs = [];
 
     const enrichClass = (cls: MockClassRecord) => {
@@ -437,6 +439,11 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
       },
       studentProfile: {
         updateMany: vi.fn(async () => ({ count: 1 })),
+      },
+      classAssignment: {
+        count: vi.fn(async ({ where }: { where: { classId: string } }) =>
+          classAssignmentsCountByClass.get(where.classId) ?? 0,
+        ),
       },
       $executeRaw: vi.fn().mockResolvedValue(0),
       lessonSession: {
@@ -825,7 +832,7 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
         }),
       ).rejects.toThrowError(
         new BadRequestException(
-          'Không thể đổi cấp độ lớp học khi lớp đã có học viên hoặc đang diễn ra',
+          'Không thể đổi cấp độ lớp học khi lớp đã có học viên, bài tập được giao hoặc đang diễn ra',
         ),
       );
 
@@ -1425,6 +1432,31 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
           teacherAssignedFrom: '2026-11-16',
         }),
       ).rejects.toThrowError(ConflictException);
+    });
+
+    it('allows changing level on an UPCOMING class without enrollments or assignments, and blocks once an assignment exists', async () => {
+      const cls = await service.createClass(adminActor, {
+        code: 'HSK1-LVL-EDIT',
+        level: AcademicLevel.HSK1,
+        teacherId: 'teacher-01',
+        scheduleDays: [1, 3, 5],
+        scheduleStartTime: '18:00',
+        scheduleEndTime: '19:30',
+        startDate: '2026-12-01',
+        totalSessions: 24,
+      });
+
+      const updated = await service.updateClass(adminActor, cls.id, {
+        level: AcademicLevel.HSK2,
+      });
+      expect(updated.level).toBe(AcademicLevel.HSK2);
+
+      classAssignmentsCountByClass.set(cls.id, 1);
+      await expect(
+        service.updateClass(adminActor, cls.id, {
+          level: AcademicLevel.HSK3,
+        }),
+      ).rejects.toThrowError(BadRequestException);
     });
   });
 });

@@ -32,7 +32,7 @@ export default function StudentResultsPage() {
           Kết quả học tập &amp; Tiến độ
         </h1>
         <p className="mt-1 text-sm text-[var(--ink-2)]">
-          Theo dõi tiến độ buổi học, điểm các bài kiểm tra đã công bố, chuyên cần và điểm tổng kết khóa học.
+          Theo dõi tiến độ buổi học, điểm các bài kiểm tra đã công bố, chuyên cần và điểm tổng kết lớp học.
         </p>
       </div>
 

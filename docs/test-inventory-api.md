@@ -139,7 +139,7 @@ Toàn bộ endpoints dưới đây áp dụng `@Roles(Role.ADMIN, Role.TEACHER)`
 | 59 | `POST` | `/assessments` | `CreateAssessmentDto { title, type, level, description?, durationMinutes? }` | `201 Created` — Tạo đề thủ công trạng thái `DRAFT` theo `AcademicLevel` |
 | 60 | `GET` | `/assessments` | `ListAssessmentsQueryDto { type?, level?, status?, search?, page?, limit? }` | `200 OK` — Danh sách ngân hàng đề phân trang (trả số đếm thực tế `assignedClassCount` ở Phase 6) |
 | 61 | `GET` | `/assessments/:id` | `:id` (UUID) | `200 OK` — Chi tiết đề và mảng `questions` |
-| 62 | `PATCH` | `/assessments/:id` | `:id` (UUID) + `UpdateAssessmentDto { title?, description?, durationMinutes?, level? }` | `200 OK` — `409 Conflict` nếu `isLocked \|\| status === 'PUBLISHED'`; `403` nếu GV không phải chủ sở hữu |
+| 62 | `PATCH` | `/assessments/:id` | `:id` (UUID) + `UpdateAssessmentDto { title?, description?, durationMinutes? }` | `200 OK` — `409 Conflict` nếu `isLocked \|\| status === 'PUBLISHED'`; `403` nếu GV không phải chủ sở hữu |
 | 63 | `DELETE` | `/assessments/:id` | `:id` (UUID) | `200 OK` — Chỉ xóa được khi `DRAFT` và `!isLocked` (`409` nếu đã phát hành/khóa) |
 | 64 | `POST` | `/assessments/:id/duplicate` | `:id` (UUID) | `201 Created` — Nhân bản sâu (`DRAFT`) gồm câu hỏi, file gốc và media |
 | 65 | `POST` | `/assessments/:id/publish` | `:id` (UUID) | **`201 Created`** — Chuyển sang `PUBLISHED` nếu có $\ge 1$ câu hỏi và không còn `needsReview = true` (`400`/`409`) |

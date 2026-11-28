@@ -146,7 +146,7 @@ export function ClassProgressResultsTab({ classId }: ClassProgressResultsTabProp
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--line)] bg-white px-4 py-3 text-xs shadow-xs">
         <div className="space-y-0.5">
           <div className="num font-semibold text-[var(--ink)]">
-            Công thức tổng kết khóa học: {formatGradingFormulaSummary(gradingFormula)}
+            Công thức tổng kết lớp học: {formatGradingFormulaSummary(gradingFormula)}
           </div>
           <p className="text-[11px] text-[var(--ink-3)]">
             Chỉ tính các bài đã công bố điểm; BTVN theo dõi riêng chuyên cần nộp bài, không tính vào

@@ -149,7 +149,7 @@ export function AdminOverviewClassesSection({
           >
             <thead className="border-b border-[var(--line)] bg-[var(--surface-2)] text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">
               <tr>
-                <th scope="col" className="px-4 py-3">Mã lớp &amp; Khóa học</th>
+                <th scope="col" className="px-4 py-3">Mã lớp &amp; Cấp độ</th>
                 <th scope="col" className="px-3.5 py-3">Giáo viên</th>
                 <th scope="col" className="px-3.5 py-3">Tiến độ</th>
                 <th scope="col" className="px-3.5 py-3">Buổi tiếp theo</th>

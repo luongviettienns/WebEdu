@@ -136,7 +136,7 @@ function TeacherClassesContent({
       <ClassListFilters
         search={list.filters.search}
         onSearchChange={list.setSearch}
-        searchPlaceholder="Tìm theo mã lớp hoặc tên khóa học..."
+        searchPlaceholder="Tìm theo mã lớp học..."
         status={list.filters.status}
         onStatusChange={list.setStatus}
         includeEnded={list.filters.includeEnded}
