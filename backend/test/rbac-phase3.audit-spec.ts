@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { ClassStatus, CourseLevel, EnrollmentStatus, Role, UserStatus } from '@prisma/client';
+import { AcademicLevel, ClassStatus, EnrollmentStatus, Role, UserStatus } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import request from 'supertest';
 import {
@@ -73,12 +73,9 @@ describe('Phase 3 RBAC audit against disposable PostgreSQL', () => {
   });
 
   async function placeStudent(status: ClassStatus, enrollmentStatus: EnrollmentStatus) {
-    await harness.prisma.course.create({
-      data: { id: 'course', code: 'HSK1', name: 'HSK1', level: CourseLevel.HSK1 },
-    });
     await harness.prisma.class.create({
       data: {
-        id: 'class', code: 'HSK1-AUDIT', status, courseId: 'course',
+        id: 'class', code: 'HSK1-AUDIT', status, level: AcademicLevel.HSK1,
         teacherId: 'teacher', startDate: enrollmentDate,
       },
     });

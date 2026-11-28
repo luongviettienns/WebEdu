@@ -9,6 +9,7 @@ import type {
   AdminOverviewClassItemDto,
   AdminOverviewResponseDto,
 } from '@/features/progress/types/progress.types';
+import { ACADEMIC_LEVEL_OPTIONS, type AcademicLevel } from '@/lib/academic-level';
 import { formatDateDdMmYyyy } from '@/lib/utils/date';
 
 const SELECT_CLS =
@@ -18,11 +19,11 @@ export interface AdminOverviewClassesSectionProps {
   classes: AdminOverviewClassItemDto[];
   filterOptions: AdminOverviewResponseDto['filterOptions'];
   loading: boolean;
-  courseId: string;
+  level: AcademicLevel | '';
   teacherId: string;
   status: ClassStatus | '';
   includeEnded: boolean;
-  onCourseChange: (value: string) => void;
+  onLevelChange: (value: AcademicLevel | '') => void;
   onTeacherChange: (value: string) => void;
   onStatusChange: (value: ClassStatus | '') => void;
   onIncludeEndedChange: (checked: boolean) => void;
@@ -33,37 +34,37 @@ export function AdminOverviewClassesSection({
   classes,
   filterOptions,
   loading,
-  courseId,
+  level,
   teacherId,
   status,
   includeEnded,
-  onCourseChange,
+  onLevelChange,
   onTeacherChange,
   onStatusChange,
   onIncludeEndedChange,
   onClearFilters,
 }: AdminOverviewClassesSectionProps) {
   const router = useRouter();
-  const hasFilters = Boolean(courseId || teacherId || status || includeEnded);
+  const hasFilters = Boolean(level || teacherId || status || includeEnded);
 
   return (
     <div className="min-w-0 space-y-4 xl:col-span-8">
       <div className="space-y-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 shadow-xs">
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="flex min-w-0 flex-col gap-1">
-            <label htmlFor="overview-filter-course" className="text-xs font-semibold text-[var(--ink-2)]">
-              Khóa HSK
+            <label htmlFor="overview-filter-level" className="text-xs font-semibold text-[var(--ink-2)]">
+              Cấp độ
             </label>
             <select
-              id="overview-filter-course"
-              value={courseId}
-              onChange={(e) => onCourseChange(e.target.value)}
+              id="overview-filter-level"
+              value={level}
+              onChange={(e) => onLevelChange(e.target.value as AcademicLevel | '')}
               className={SELECT_CLS}
             >
-              <option value="">Tất cả khóa học</option>
-              {filterOptions.courses.map((course) => (
-                <option key={course.id} value={course.id}>
-                  {course.code} — {course.name}
+              <option value="">Tất cả cấp độ</option>
+              {ACADEMIC_LEVEL_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
                 </option>
               ))}
             </select>
@@ -190,7 +191,7 @@ export function AdminOverviewClassesSection({
                         {row.classCode}
                       </Link>
                       <div className="mt-0.5 line-clamp-1 text-[11px] text-[var(--ink-2)]">
-                        {row.courseName}
+                        {row.levelLabel}
                       </div>
                     </td>
                     <td className="px-3.5 py-3.5 font-medium text-[var(--ink)]">

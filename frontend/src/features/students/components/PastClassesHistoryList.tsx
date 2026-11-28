@@ -42,7 +42,7 @@ export function PastClassesHistoryList({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="font-semibold text-[var(--ink)]">
                   <span className="num">{item.classCode}</span> —{' '}
-                  {item.courseName}
+                  {item.levelLabel}
                 </div>
                 <StatusTag size="sm" tone={statusMeta.tone}>
                   {statusMeta.label}

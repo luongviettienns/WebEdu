@@ -1,6 +1,6 @@
 import type { EnrollmentStatus } from '@/features/classes/api/classes.types';
 import type { StatusTagTone } from '@/features/common/components/StatusTag';
-import { formatPassingScore } from '@/features/courses/utils/course-grading.util';
+import { formatPassingScore } from '@/features/classes/utils/class-grading.util';
 import type {
   ClassProgressStudentRowDto,
   GradingFormulaDto,
@@ -31,7 +31,7 @@ export function formatRemainingSessionsSummary(
     : `còn ${safeRemaining} buổi`;
 }
 
-/** Formats a course grading formula into a readable Vietnamese summary line. */
+/** Formats a class grading formula into a readable Vietnamese summary line. */
 export function formatGradingFormulaSummary(formula: GradingFormulaDto): string {
   return `Mini-test ${formula.miniTestWeight}% · Giữa kỳ ${formula.midtermWeight}% · Cuối kỳ ${formula.finalWeight}% · Điểm đạt ≥ ${formatPassingScore(formula.passingScore)}`;
 }

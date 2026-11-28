@@ -40,7 +40,7 @@ export async function loadAssignmentForSession(
   const assignment = await db.classAssignment.findUnique({
     where: { id: assignmentId },
     include: {
-      class: { select: { code: true, status: true, course: { select: { name: true } } } },
+      class: { select: { code: true, status: true, level: true } },
       session: {
         select: { id: true, sessionNumber: true, sessionDate: true, startTime: true, endTime: true },
       },
@@ -66,7 +66,7 @@ export async function loadAssignmentSummaryForAutosave(
   const assignment = await db.classAssignment.findUnique({
     where: { id: assignmentId },
     include: {
-      class: { select: { code: true, status: true, course: { select: { name: true } } } },
+      class: { select: { code: true, status: true, level: true } },
       session: {
         select: { id: true, sessionNumber: true, sessionDate: true, startTime: true, endTime: true },
       },

@@ -40,7 +40,7 @@ export async function getClassProgress(
 
 export async function getAdminOverview(
   params?: {
-    courseId?: string;
+    level?: string;
     teacherId?: string;
     status?: ClassStatus | '';
     includeEnded?: boolean;
@@ -48,7 +48,7 @@ export async function getAdminOverview(
   options?: RequestOptions,
 ): Promise<AdminOverviewResponseDto> {
   const qs = buildQueryString({
-    courseId: params?.courseId || undefined,
+    level: params?.level || undefined,
     teacherId: params?.teacherId || undefined,
     status: params?.status || undefined,
     includeEnded: params?.includeEnded ? 'true' : undefined,

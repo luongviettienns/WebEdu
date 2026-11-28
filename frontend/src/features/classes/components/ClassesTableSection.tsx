@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import React from 'react';
 import type { ClassItem, ClassStatus } from '@/features/classes/api/classes.api';
+import { formatPassingScore } from '@/features/classes/utils/class-grading.util';
 import { hasClassStarted } from '@/features/classes/utils/enrollment-status';
 import { formatClassStatusLabel } from '@/features/classes/utils/schedule.util';
 import { PaginationBar } from '@/features/common/components/PaginationBar';
@@ -68,7 +69,7 @@ export function ClassesTableSection({
           <thead className="border-b border-[var(--line)] bg-[var(--surface-2)] text-xs font-semibold uppercase tracking-wider text-[var(--ink-2)]">
             <tr>
               <th className="w-[118px] whitespace-nowrap px-4 py-3">Mã lớp</th>
-              <th className="min-w-[170px] whitespace-nowrap px-4 py-3">Khóa học HSK</th>
+              <th className="min-w-[170px] whitespace-nowrap px-4 py-3">Cấp độ &amp; Quy chế</th>
               <th className="min-w-[215px] whitespace-nowrap px-4 py-3">Lịch học &amp; Thời gian</th>
               {showTeacherColumn ? <th className="min-w-[160px] whitespace-nowrap px-4 py-3">Giáo viên phụ trách</th> : null}
               <th className="w-[104px] whitespace-nowrap px-4 py-3 text-center">Sĩ số</th>
@@ -100,7 +101,7 @@ export function ClassesTableSection({
                         Không có lớp học nào khớp với bộ lọc hiện tại
                       </p>
                       <p className="mx-auto mt-1 max-w-md text-xs text-[var(--ink-2)]">
-                        Hãy thử đổi từ khóa, khóa học hoặc trạng thái — hoặc xóa bộ lọc để xem toàn bộ.
+                        Hãy thử đổi từ khóa, cấp độ hoặc trạng thái — hoặc xóa bộ lọc để xem toàn bộ.
                       </p>
                       {onClearFilters ? (
                         <button
@@ -141,9 +142,9 @@ export function ClassesTableSection({
                       ) : null}
                     </td>
                     <td className="px-4 py-3.5">
-                      <div className="font-semibold text-[var(--ink)]">{cls.course.name}</div>
+                      <div className="font-semibold text-[var(--ink)]">{cls.levelLabel}</div>
                       <div className="num mt-0.5 text-xs text-[var(--ink-2)]">
-                        Mã khóa: {cls.course.code} · {cls.totalSessions} buổi
+                        {cls.totalSessions} buổi · Đạt ≥ {formatPassingScore(cls.passingScore)}/10
                       </div>
                     </td>
                     <td className="px-4 py-3.5">

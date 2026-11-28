@@ -2,9 +2,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import bcrypt from 'bcryptjs';
 import {
+  AcademicLevel,
   AssessmentType,
   ClassStatus,
-  CourseLevel,
   EnrollmentStatus,
   GradingStatus,
   Role,
@@ -45,7 +45,6 @@ describe('Phase 7 Grading, AI Essay Draft, 2-Step Confirm/Publish & Zero-Leak E2
   let server: Server;
   let passwordHash: string;
 
-  let courseId: string;
   let classId: string;
   let studentAId: string;
   let studentBId: string;
@@ -86,11 +85,6 @@ describe('Phase 7 Grading, AI Essay Draft, 2-Step Confirm/Publish & Zero-Leak E2
   beforeEach(async () => {
     await harness.resetState();
 
-    const course = await harness.prisma.course.create({
-      data: { code: 'HSK1-P7', name: 'Tiếng Trung HSK 1', level: CourseLevel.HSK1 },
-    });
-    courseId = course.id;
-
     const sa = await seedAndLoginUser('sa.p7@webedu.vn', [Role.SUPERADMIN], '0907000001', 'Super Admin');
     const admin = await seedAndLoginUser('admin.p7@webedu.vn', [Role.ADMIN], '0907000002', 'Học Vụ');
     const teacher = await seedAndLoginUser('gv.p7@webedu.vn', [Role.TEACHER], '0907000003', 'Cô Lan');
@@ -110,7 +104,7 @@ describe('Phase 7 Grading, AI Essay Draft, 2-Step Confirm/Publish & Zero-Leak E2
     const cls = await harness.prisma.class.create({
       data: {
         code: 'HSK1-K26-P7',
-        courseId,
+        level: AcademicLevel.HSK1,
         teacherId: teacher.id,
         status: ClassStatus.ACTIVE,
         startDate: new Date('2026-10-01T00:00:00.000Z'),
@@ -139,7 +133,7 @@ describe('Phase 7 Grading, AI Essay Draft, 2-Step Confirm/Publish & Zero-Leak E2
       .send({
         title: 'Kiểm tra HSK 1 Tổng hợp',
         type: AssessmentType.MINI_TEST,
-        courseId,
+        level: AcademicLevel.HSK1,
         durationMinutes: 30,
       })
       .expect(201);
@@ -536,7 +530,7 @@ describe('Phase 7 Grading, AI Essay Draft, 2-Step Confirm/Publish & Zero-Leak E2
     // 2. Question points must be multiple of 0.25 (#9)
     const badAsmRes = await teacherClient
       .post('/api/v1/assessments')
-      .send({ title: 'Test 0.25 Validation', type: AssessmentType.MINI_TEST, courseId, durationMinutes: 15 })
+      .send({ title: 'Test 0.25 Validation', type: AssessmentType.MINI_TEST, level: AcademicLevel.HSK1, durationMinutes: 15 })
       .expect(201);
     const badAsmId = (badAsmRes.body as { id: string }).id;
     await teacherClient

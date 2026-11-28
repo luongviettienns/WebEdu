@@ -40,11 +40,8 @@ export function ClassHeader({
           ) : null}
         </div>
         <p className="mt-1 text-sm text-[var(--ink-2)]">
-          Khóa học:{' '}
-          <strong className="text-[var(--ink)]">
-            {detail.course.code} — {detail.course.name}
-          </strong>{' '}
-          · GV phụ trách: <strong className="text-[var(--ink)]">{detail.teacher.fullName}</strong>
+          Cấp độ: <strong className="text-[var(--ink)]">{detail.levelLabel}</strong> · GV phụ trách:{' '}
+          <strong className="text-[var(--ink)]">{detail.teacher.fullName}</strong>
         </p>
       </div>
 

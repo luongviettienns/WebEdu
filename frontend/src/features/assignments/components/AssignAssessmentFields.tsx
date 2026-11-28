@@ -84,10 +84,10 @@ export function AssignAssessmentFields({
             Chọn lớp học áp dụng <span className="text-[var(--red)]">*</span>
           </p>
           {classesLoading ? (
-            <p className="mt-1.5 text-xs text-[var(--ink-3)]">Đang tải lớp học thuộc khóa...</p>
+            <p className="mt-1.5 text-xs text-[var(--ink-3)]">Đang tải lớp học cùng cấp độ...</p>
           ) : classes.length === 0 ? (
             <p className="mt-1.5 rounded-lg bg-[var(--surface-2)] p-3 text-xs text-[var(--ink-2)]">
-              Không có lớp học đang mở hoặc sắp khai giảng thuộc khóa của đề này.
+              Không có lớp học đang mở hoặc sắp khai giảng cùng cấp độ với đề này.
             </p>
           ) : (
             <div className="mt-1.5 max-h-44 space-y-1.5 overflow-y-auto rounded-lg border border-[var(--line)] bg-[var(--surface)] p-2.5">
@@ -104,7 +104,7 @@ export function AssignAssessmentFields({
                       onChange={() => onToggleClass(cls.id)}
                     />
                     <span>
-                      {cls.code} · {cls.course.name}
+                      {cls.code} · {cls.levelLabel}
                     </span>
                   </span>
                   <span className="num text-xs text-[var(--ink-3)]">

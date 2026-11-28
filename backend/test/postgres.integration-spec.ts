@@ -9,8 +9,8 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import {
+  AcademicLevel,
   ClassStatus,
-  CourseLevel,
   EnrollmentStatus,
   Role,
   UserStatus,
@@ -525,18 +525,10 @@ describe('Real PostgreSQL Integration Suite (Phase 2 — 13 Mandatory Scenarios)
       tokenVersion: 0,
     };
 
-    const course = await prisma.course.create({
-      data: {
-        code: 'HSK1-STD',
-        name: 'HSK 1 Tiêu Chuẩn',
-        level: CourseLevel.HSK1,
-      },
-    });
-
     const classA = await prisma.class.create({
       data: {
         code: 'HSK1-26A',
-        courseId: course.id,
+        level: AcademicLevel.HSK1,
         teacherId: teacherUser.id,
         status: ClassStatus.UPCOMING,
         startDate: new Date('2026-12-01T00:00:00.000Z'),
@@ -545,7 +537,7 @@ describe('Real PostgreSQL Integration Suite (Phase 2 — 13 Mandatory Scenarios)
     const classB = await prisma.class.create({
       data: {
         code: 'HSK1-26B',
-        courseId: course.id,
+        level: AcademicLevel.HSK1,
         teacherId: teacherUser.id,
         status: ClassStatus.ACTIVE,
         startDate: new Date('2026-11-01T00:00:00.000Z'),
@@ -554,7 +546,7 @@ describe('Real PostgreSQL Integration Suite (Phase 2 — 13 Mandatory Scenarios)
     const completedClass = await prisma.class.create({
       data: {
         code: 'HSK1-DONE',
-        courseId: course.id,
+        level: AcademicLevel.HSK1,
         teacherId: teacherUser.id,
         status: ClassStatus.COMPLETED,
         startDate: new Date('2026-01-01T00:00:00.000Z'),
@@ -650,13 +642,10 @@ describe('Real PostgreSQL Integration Suite (Phase 2 — 13 Mandatory Scenarios)
       initialPassword: 'TeacherPass@123',
     });
 
-    const course = await prisma.course.create({
-      data: { code: 'HSK3', name: 'HSK 3', level: CourseLevel.HSK3 },
-    });
     const cls = await prisma.class.create({
       data: {
         code: 'HSK3-K01',
-        courseId: course.id,
+        level: AcademicLevel.HSK3,
         teacherId: teacher.id,
         status: ClassStatus.ACTIVE,
         startDate: new Date('2026-10-01T00:00:00.000Z'),
@@ -861,13 +850,10 @@ describe('Real PostgreSQL Integration Suite (Phase 2 — 13 Mandatory Scenarios)
     ).rejects.toThrowError(ForbiddenException);
 
     // Enroll student into class taught by teacherOld
-    const course = await prisma.course.create({
-      data: { code: 'HSK2', name: 'HSK 2', level: CourseLevel.HSK2 },
-    });
     const cls = await prisma.class.create({
       data: {
         code: 'HSK2-K09',
-        courseId: course.id,
+        level: AcademicLevel.HSK2,
         teacherId: teacherOld.id,
         status: ClassStatus.ACTIVE,
         startDate: new Date('2026-10-15T00:00:00.000Z'),
@@ -1014,13 +1000,10 @@ describe('Real PostgreSQL Integration Suite (Phase 2 — 13 Mandatory Scenarios)
       tokenVersion: 0,
     };
 
-    const course = await prisma.course.create({
-      data: { code: 'HSK1-E', name: 'HSK 1 Stage E', level: CourseLevel.HSK1 },
-    });
     const openClass = await prisma.class.create({
       data: {
         code: 'HSK1-STAGE-E',
-        courseId: course.id,
+        level: AcademicLevel.HSK1,
         teacherId: teacher.id,
         status: ClassStatus.ACTIVE,
         startDate: new Date('2026-11-01T00:00:00.000Z'),
@@ -1154,13 +1137,11 @@ describe('Real PostgreSQL Integration Suite (Phase 2 — 13 Mandatory Scenarios)
     expect(activeSaLeft).toBe(1);
   });
 
-  it('Scenario 14 (SEC-02 & SEC-04): Concurrent completeClass preserves teacher activeClassesCount === 0 and concurrent createClass serializes against course deactivation', async () => {
-    const [{ CoursesService }, { ClassCrudService }, { ClassLifecycleService }] = await Promise.all([
-      import('../src/modules/courses/services/courses.service.js'),
+  it('Scenario 14 (SEC-02): Concurrent completeClass preserves teacher activeClassesCount === 0', async () => {
+    const [{ ClassCrudService }, { ClassLifecycleService }] = await Promise.all([
       import('../src/modules/classes/services/class-crud.service.js'),
       import('../src/modules/classes/services/class-lifecycle.service.js'),
     ]);
-    const coursesService = moduleRef.get(CoursesService);
     const classCrudService = moduleRef.get(ClassCrudService);
     const classLifecycleService = moduleRef.get(ClassLifecycleService);
 
@@ -1196,15 +1177,10 @@ describe('Real PostgreSQL Integration Suite (Phase 2 — 13 Mandatory Scenarios)
       tokenVersion: 0,
     };
 
-    const course1 = await coursesService.createCourse(adminActor, {
-      code: 'PG-HSK1',
-      name: 'PG HSK 1',
-      level: CourseLevel.HSK1,
-      defaultSessions: 12,
-    });
     const c1 = await classCrudService.createClass(adminActor, {
       code: 'PG-CLS-01',
-      courseId: course1.id,
+      level: AcademicLevel.HSK1,
+      totalSessions: 12,
       teacherId: teacherUser.id,
       scheduleDays: [1, 3],
       scheduleStartTime: '08:00',
@@ -1214,7 +1190,8 @@ describe('Real PostgreSQL Integration Suite (Phase 2 — 13 Mandatory Scenarios)
     });
     const c2 = await classCrudService.createClass(adminActor, {
       code: 'PG-CLS-02',
-      courseId: course1.id,
+      level: AcademicLevel.HSK1,
+      totalSessions: 12,
       teacherId: teacherUser.id,
       scheduleDays: [2, 4],
       scheduleStartTime: '18:00',
@@ -1243,43 +1220,10 @@ describe('Real PostgreSQL Integration Suite (Phase 2 — 13 Mandatory Scenarios)
     await teachersService.updateTeacher(adminActor, teacherUser.id, { status: UserStatus.INACTIVE });
     const deactivatedTeacher = await prisma.user.findUniqueOrThrow({ where: { id: teacherUser.id } });
     expect(deactivatedTeacher.status).toBe(UserStatus.INACTIVE);
-
-    // Concurrent course deactivation vs createClass -> settles deterministically without errors
-    const course2 = await coursesService.createCourse(adminActor, {
-      code: 'PG-HSK2-RACE',
-      name: 'PG HSK 2 Race',
-      level: CourseLevel.HSK2,
-      defaultSessions: 12,
-    });
-    await teachersService.updateTeacher(adminActor, teacherUser.id, { status: UserStatus.ACTIVE });
-
-    const [createRes, deactivateRes] = await Promise.allSettled([
-      classCrudService.createClass(adminActor, {
-        code: 'PG-CLS-RACE',
-        courseId: course2.id,
-        teacherId: teacherUser.id,
-        scheduleDays: [5],
-        scheduleStartTime: '19:00',
-        scheduleEndTime: '20:30',
-        startDate: '2026-11-06',
-      }),
-      coursesService.updateCourse(adminActor, course2.id, { isActive: false }),
-    ]);
-
-    expect(deactivateRes.status).toBe('fulfilled');
-    if (createRes.status === 'rejected') {
-      expect(createRes.reason).toBeInstanceOf(BadRequestException);
-    } else {
-      expect(createRes.value.code).toBe('PG-CLS-RACE');
-    }
   });
 
   it('Scenario 15: Enforces DB-level partial unique index class_teacher_assignments_active_unique_idx (at most 1 active teacher per class)', async () => {
-    const [{ CoursesService }, { ClassCrudService }] = await Promise.all([
-      import('../src/modules/courses/services/courses.service.js'),
-      import('../src/modules/classes/services/class-crud.service.js'),
-    ]);
-    const coursesService = moduleRef.get(CoursesService);
+    const { ClassCrudService } = await import('../src/modules/classes/services/class-crud.service.js');
     const classCrudService = moduleRef.get(ClassCrudService);
 
     const adminUser = await prisma.user.create({
@@ -1327,18 +1271,11 @@ describe('Real PostgreSQL Integration Suite (Phase 2 — 13 Mandatory Scenarios)
       },
     });
 
-    // 1. Create a course
-    const course = await coursesService.createCourse(adminActor, {
-      code: 'PG-HSK3-CTA',
-      name: 'PG HSK 3 Active Teacher Unique Test',
-      level: CourseLevel.HSK3,
-      defaultSessions: 20,
-    });
-
-    // 2. Create class with teacherA (creates 1st active assignment with assignedTo = null)
+    // 1. Create class with teacherA (creates 1st active assignment with assignedTo = null)
     const cls = await classCrudService.createClass(adminActor, {
       code: 'PG-CLS-CTA1',
-      courseId: course.id,
+      level: AcademicLevel.HSK3,
+      totalSessions: 20,
       teacherId: teacherA.id,
       scheduleDays: [2, 4],
       scheduleStartTime: '18:00',
@@ -1569,16 +1506,12 @@ describe('Real PostgreSQL Integration Suite (Phase 2 — 13 Mandatory Scenarios)
         teacherProfile: { create: {} },
       },
     });
-    const course = await prisma.course.create({
-      data: { code: 'PG-CHK-1', name: 'HSK Check', level: CourseLevel.HSK1 },
-    });
-
     // 1. total_sessions out of 1..200 bounds -> PG CHECK violation
     await expect(
       prisma.class.create({
         data: {
           code: 'CHK-ZERO',
-          courseId: course.id,
+          level: AcademicLevel.HSK1,
           teacherId: teacher.id,
           totalSessions: 0,
           startDate: new Date('2026-11-01T00:00:00.000Z'),
@@ -1590,7 +1523,7 @@ describe('Real PostgreSQL Integration Suite (Phase 2 — 13 Mandatory Scenarios)
       prisma.class.create({
         data: {
           code: 'CHK-201',
-          courseId: course.id,
+          level: AcademicLevel.HSK1,
           teacherId: teacher.id,
           totalSessions: 201,
           startDate: new Date('2026-11-01T00:00:00.000Z'),
@@ -1603,7 +1536,7 @@ describe('Real PostgreSQL Integration Suite (Phase 2 — 13 Mandatory Scenarios)
       prisma.class.create({
         data: {
           code: 'CHK-DAY7',
-          courseId: course.id,
+          level: AcademicLevel.HSK1,
           teacherId: teacher.id,
           scheduleDays: [1, 7],
           startDate: new Date('2026-11-01T00:00:00.000Z'),
@@ -1616,10 +1549,37 @@ describe('Real PostgreSQL Integration Suite (Phase 2 — 13 Mandatory Scenarios)
       prisma.class.create({
         data: {
           code: 'CHK-TIME',
-          courseId: course.id,
+          level: AcademicLevel.HSK1,
           teacherId: teacher.id,
           scheduleStartTime: '19:30',
           scheduleEndTime: '18:00',
+          startDate: new Date('2026-11-01T00:00:00.000Z'),
+        },
+      }),
+    ).rejects.toThrow();
+
+    // 3b. Grading weights sum != 100 or passingScore out of 0..10 -> PG CHECK violation
+    await expect(
+      prisma.class.create({
+        data: {
+          code: 'CHK-WGT-SUM',
+          level: AcademicLevel.HSK1,
+          teacherId: teacher.id,
+          miniTestWeight: 20,
+          midtermWeight: 30,
+          finalWeight: 40,
+          startDate: new Date('2026-11-01T00:00:00.000Z'),
+        },
+      }),
+    ).rejects.toThrow();
+
+    await expect(
+      prisma.class.create({
+        data: {
+          code: 'CHK-PASS-RNG',
+          level: AcademicLevel.HSK1,
+          teacherId: teacher.id,
+          passingScore: 11,
           startDate: new Date('2026-11-01T00:00:00.000Z'),
         },
       }),
@@ -1629,7 +1589,7 @@ describe('Real PostgreSQL Integration Suite (Phase 2 — 13 Mandatory Scenarios)
     const validClass = await prisma.class.create({
       data: {
         code: 'CHK-OK-01',
-        courseId: course.id,
+        level: AcademicLevel.HSK1,
         teacherId: teacher.id,
         status: ClassStatus.ACTIVE,
         totalSessions: 24,
@@ -1657,7 +1617,7 @@ describe('Real PostgreSQL Integration Suite (Phase 2 — 13 Mandatory Scenarios)
     const cExisting = await prisma.class.create({
       data: {
         code: 'CHK-CONC-1',
-        courseId: course.id,
+        level: AcademicLevel.HSK1,
         teacherId: teacher.id,
         status: ClassStatus.ACTIVE,
         startDate: new Date('2026-11-01T00:00:00.000Z'),
@@ -1667,7 +1627,7 @@ describe('Real PostgreSQL Integration Suite (Phase 2 — 13 Mandatory Scenarios)
       prisma.class.create({
         data: {
           code: 'CHK-CONC-2',
-          courseId: course.id,
+          level: AcademicLevel.HSK1,
           teacherId: teacher.id,
           status: ClassStatus.ACTIVE,
           startDate: new Date('2026-11-02T00:00:00.000Z'),
@@ -1732,15 +1692,13 @@ describe('Real PostgreSQL Integration Suite (Phase 2 — 13 Mandatory Scenarios)
   });
 
   it('Scenario 18 (Phase 4 PostgreSQL Constraints, Concurrency Locking, Renumbering & Immutability): Verifies session constraints, FOR UPDATE makeup race, cancel renumbering, and audit triggers', async () => {
-    const [{ CoursesService }, { ClassCrudService }, { SessionWorkflowService }, { AttendanceCrudService }] =
+    const [{ ClassCrudService }, { SessionWorkflowService }, { AttendanceCrudService }] =
       await Promise.all([
-        import('../src/modules/courses/services/courses.service.js'),
         import('../src/modules/classes/services/class-crud.service.js'),
         import('../src/modules/schedules/services/session-workflow.service.js'),
         import('../src/modules/attendance/services/attendance-crud.service.js'),
       ]);
 
-    const coursesService = moduleRef.get(CoursesService);
     const classCrudService = moduleRef.get(ClassCrudService);
     const workflowService = moduleRef.get(SessionWorkflowService);
     const attendanceCrud = moduleRef.get(AttendanceCrudService);
@@ -1788,17 +1746,10 @@ describe('Real PostgreSQL Integration Suite (Phase 2 — 13 Mandatory Scenarios)
       },
     });
 
-    const course = await coursesService.createCourse(adminActor, {
-      code: 'PG-HSK4-S18',
-      name: 'PG HSK 4 Phase 4 Integration',
-      level: CourseLevel.HSK4,
-      defaultSessions: 6,
-    });
-
     // Future-anchored start date (valid relative to real wall clock; 2026-12-01 is after 2026-11-12)
     const cls = await classCrudService.createClass(adminActor, {
       code: 'PG-P4-CLS01',
-      courseId: course.id,
+      level: AcademicLevel.HSK4,
       teacherId: teacherUser.id,
       scheduleDays: [1, 3, 5],
       scheduleStartTime: '18:00',

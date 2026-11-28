@@ -60,11 +60,11 @@ export function ActiveStudentClassSection({
       (c) => c.classCode === assignedClass || c.enrollmentStatus === 'ACTIVE',
     ) ?? null;
   const progressSelected = myProgress?.selectedClass ?? null;
-  const courseName =
-    currentClassRecord?.courseName ??
-    progressSelected?.courseName ??
-    myAttendance?.activeClass?.courseName ??
-    'Khóa học HSK Tiêu chuẩn';
+  const levelLabel =
+    currentClassRecord?.levelLabel ??
+    progressSelected?.levelLabel ??
+    myAttendance?.activeClass?.levelLabel ??
+    'Lớp học HSK';
   const teacherName =
     currentClassRecord?.teacherName ??
     progressSelected?.teacherName ??
@@ -126,7 +126,7 @@ export function ActiveStudentClassSection({
                     {assignedClass}
                   </span>
                   <span className="text-sm font-medium text-[var(--ink-2)] truncate">
-                    {courseName}
+                    {levelLabel}
                   </span>
                 </div>
                 <p className="text-xs text-[var(--ink-2)]">

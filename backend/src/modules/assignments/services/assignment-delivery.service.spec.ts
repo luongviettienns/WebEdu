@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  AcademicLevel,
   AssessmentStatus,
   AssessmentType,
   ClassStatus,
@@ -143,7 +144,7 @@ describe('AssignmentDeliveryService (RED-GREEN TDD)', () => {
         id: 'asm-1',
         createdById: 'teacher-1',
         status: AssessmentStatus.DRAFT,
-        courseId: 'course-1',
+        level: AcademicLevel.HSK1,
         durationMinutes: 45,
         questions: [],
       } as never);
@@ -155,7 +156,7 @@ describe('AssignmentDeliveryService (RED-GREEN TDD)', () => {
         id: 'asm-1',
         createdById: 'teacher-1',
         status: AssessmentStatus.DRAFT,
-        courseId: 'course-1',
+        level: AcademicLevel.HSK1,
         durationMinutes: 45,
         questions: [],
       } as never);
@@ -164,7 +165,7 @@ describe('AssignmentDeliveryService (RED-GREEN TDD)', () => {
       ).rejects.toThrowError(new BadRequestException('Chỉ có thể giao đề đã phát hành'));
     });
 
-    it('rejects unassigned teacher, mismatched course, completed/archived class, and invalid session', async () => {
+    it('rejects unassigned teacher, mismatched level, completed/archived class, and invalid session', async () => {
       const prisma = makeMockPrisma();
       const service = new AssignmentDeliveryService(prisma as never, accessPolicy);
 
@@ -172,7 +173,7 @@ describe('AssignmentDeliveryService (RED-GREEN TDD)', () => {
         id: 'asm-1',
         createdById: 'admin-1',
         status: AssessmentStatus.PUBLISHED,
-        courseId: 'course-1',
+        level: AcademicLevel.HSK1,
         durationMinutes: 30,
         questions: [{ points: 2 }],
       };
@@ -184,9 +185,8 @@ describe('AssignmentDeliveryService (RED-GREEN TDD)', () => {
         id: 'cls-1',
         code: 'HSK1-A',
         teacherId: 'teacher-1',
-        courseId: 'course-1',
+        level: AcademicLevel.HSK1,
         status: ClassStatus.ACTIVE,
-        course: { name: 'HSK 1' },
       } as never);
       await expect(
         service.assignToClasses('asm-1', { classIds: ['cls-1'], dueAt: futureIso() }, otherTeacher),
@@ -197,40 +197,37 @@ describe('AssignmentDeliveryService (RED-GREEN TDD)', () => {
         id: 'cls-1',
         code: 'HSK1-A',
         teacherId: 'teacher-1',
-        courseId: 'course-1',
+        level: AcademicLevel.HSK1,
         status: ClassStatus.ACTIVE,
-        course: { name: 'HSK 1' },
         teacherHistory: [{ teacherId: 'teacher-2' }],
       } as never);
       await expect(
         service.assignToClasses('asm-1', { classIds: ['cls-1'], dueAt: futureIso() }, otherTeacher),
       ).rejects.toThrow(ForbiddenException);
 
-      // Mismatched course -> 400
+      // Mismatched level -> 400
       prisma.tx.class.findUnique.mockResolvedValueOnce({
-        id: 'cls-other-course',
+        id: 'cls-other-level',
         code: 'HSK2-A',
         teacherId: 'teacher-1',
-        courseId: 'course-2',
+        level: AcademicLevel.HSK2,
         status: ClassStatus.ACTIVE,
-        course: { name: 'HSK 2' },
       } as never);
       await expect(
         service.assignToClasses(
           'asm-1',
-          { classIds: ['cls-other-course'], dueAt: futureIso() },
+          { classIds: ['cls-other-level'], dueAt: futureIso() },
           teacher,
         ),
-      ).rejects.toThrowError(new BadRequestException('Lớp học không thuộc khóa học của đề này'));
+      ).rejects.toThrowError(new BadRequestException('Lớp học không cùng cấp độ với đề này'));
 
       // COMPLETED or ARCHIVED class -> 403
       prisma.tx.class.findUnique.mockResolvedValueOnce({
         id: 'cls-done',
         code: 'HSK1-DONE',
         teacherId: 'teacher-1',
-        courseId: 'course-1',
+        level: AcademicLevel.HSK1,
         status: ClassStatus.COMPLETED,
-        course: { name: 'HSK 1' },
       } as never);
       await expect(
         service.assignToClasses('asm-1', { classIds: ['cls-done'], dueAt: futureIso() }, teacher),
@@ -243,9 +240,8 @@ describe('AssignmentDeliveryService (RED-GREEN TDD)', () => {
         id: 'cls-1',
         code: 'HSK1-A',
         teacherId: 'teacher-1',
-        courseId: 'course-1',
+        level: AcademicLevel.HSK1,
         status: ClassStatus.ACTIVE,
-        course: { name: 'HSK 1' },
       } as never);
       prisma.tx.lessonSession.findUnique.mockResolvedValueOnce({
         id: 'sess-cancelled',
@@ -265,9 +261,8 @@ describe('AssignmentDeliveryService (RED-GREEN TDD)', () => {
         id: 'cls-1',
         code: 'HSK1-A',
         teacherId: 'teacher-1',
-        courseId: 'course-1',
+        level: AcademicLevel.HSK1,
         status: ClassStatus.ACTIVE,
-        course: { name: 'HSK 1' },
       } as never);
       prisma.tx.lessonSession.findUnique.mockResolvedValueOnce({
         id: 'sess-other',
@@ -292,7 +287,7 @@ describe('AssignmentDeliveryService (RED-GREEN TDD)', () => {
         id: 'asm-1',
         createdById: 'teacher-1',
         status: AssessmentStatus.PUBLISHED,
-        courseId: 'course-1',
+        level: AcademicLevel.HSK1,
         durationMinutes: 45,
         questions: [{ points: 2 }, { points: 3 }],
       } as never);
@@ -301,9 +296,8 @@ describe('AssignmentDeliveryService (RED-GREEN TDD)', () => {
         id: args.where.id,
         code: args.where.id.toUpperCase(),
         teacherId: 'teacher-1',
-        courseId: 'course-1',
+        level: AcademicLevel.HSK1,
         status: ClassStatus.ACTIVE,
-        course: { name: 'HSK 1' },
       })) as never);
 
       let createIdx = 0;
@@ -327,10 +321,10 @@ describe('AssignmentDeliveryService (RED-GREEN TDD)', () => {
             title: 'Đề HSK 1',
             type: AssessmentType.MINI_TEST,
             description: 'Mô tả',
-            courseId: 'course-1',
+            level: AcademicLevel.HSK1,
             questions: [{ points: 2 }, { points: 3 }],
           },
-          class: { code: args.data.classId.toUpperCase(), course: { name: 'HSK 1' } },
+          class: { code: args.data.classId.toUpperCase(), level: AcademicLevel.HSK1 },
           assignedBy: { fullName: 'User teacher-1' },
         };
       }) as never);
@@ -379,7 +373,7 @@ describe('AssignmentDeliveryService (RED-GREEN TDD)', () => {
         id: 'asm-1',
         createdById: 'teacher-1',
         status: AssessmentStatus.PUBLISHED,
-        courseId: 'course-1',
+        level: AcademicLevel.HSK1,
         durationMinutes: 30,
         questions: [{ points: 4 }],
       } as never);
@@ -387,9 +381,8 @@ describe('AssignmentDeliveryService (RED-GREEN TDD)', () => {
         id: 'cls-1',
         code: 'HSK1-A',
         teacherId: 'teacher-1',
-        courseId: 'course-1',
+        level: AcademicLevel.HSK1,
         status: ClassStatus.ACTIVE,
-        course: { name: 'HSK 1' },
       } as never);
       prisma.tx.lessonSession.findUnique.mockResolvedValueOnce({
         id: 'sess-1',
@@ -410,10 +403,10 @@ describe('AssignmentDeliveryService (RED-GREEN TDD)', () => {
           title: 'Bài tập buổi 1',
           type: AssessmentType.HOMEWORK,
           description: null,
-          courseId: 'course-1',
+          level: AcademicLevel.HSK1,
           questions: [{ points: 4 }],
         },
-        class: { code: 'HSK1-A', course: { name: 'HSK 1' } },
+        class: { code: 'HSK1-A', level: AcademicLevel.HSK1 },
         assignedBy: { fullName: 'User teacher-1' },
       } as never);
 
@@ -456,9 +449,8 @@ describe('AssignmentDeliveryService (RED-GREEN TDD)', () => {
       id: 'cls-1',
       code: 'HSK1-A',
       teacherId: 'teacher-1',
-      courseId: 'course-1',
+      level: AcademicLevel.HSK1,
       status: ClassStatus.ACTIVE,
-      course: { name: 'HSK 1' },
     };
     const assignmentRow = {
       id: 'assign-1',
@@ -474,10 +466,10 @@ describe('AssignmentDeliveryService (RED-GREEN TDD)', () => {
         title: 'Bài tập 1',
         type: AssessmentType.HOMEWORK,
         description: null,
-        courseId: 'course-1',
+        level: AcademicLevel.HSK1,
         questions: [{ points: 1 }],
       },
-      class: { code: 'HSK1-A', course: { name: 'HSK 1' } },
+      class: { code: 'HSK1-A', level: AcademicLevel.HSK1 },
       assignedBy: { fullName: 'Teacher 1' },
     };
 
@@ -562,19 +554,18 @@ describe('AssignmentDeliveryService (RED-GREEN TDD)', () => {
           title: 'Kiểm tra',
           type: AssessmentType.MINI_TEST,
           description: null,
-          courseId: 'course-1',
+          level: AcademicLevel.HSK1,
           questions: [{ points: 2 }, { points: 3 }],
         },
-        class: { code: 'HSK1-A', course: { name: 'HSK 1' } },
+        class: { code: 'HSK1-A', level: AcademicLevel.HSK1 },
         assignedBy: { fullName: 'Admin' },
       } as never);
       prisma.class.findUnique.mockResolvedValueOnce({
         id: 'cls-1',
         code: 'HSK1-A',
         teacherId: 'teacher-1',
-        courseId: 'course-1',
+        level: AcademicLevel.HSK1,
         status: ClassStatus.ACTIVE,
-        course: { name: 'HSK 1' },
       } as never);
       prisma.user.count.mockResolvedValueOnce(2);
       prisma.enrollment.groupBy.mockResolvedValueOnce([
@@ -677,10 +668,10 @@ describe('AssignmentDeliveryService (RED-GREEN TDD)', () => {
           title: 'Kiểm tra',
           type: AssessmentType.MINI_TEST,
           description: null,
-          courseId: 'course-1',
+          level: AcademicLevel.HSK1,
           questions: [{ points: 2 }],
         },
-        class: { code: 'HSK1-A', course: { name: 'HSK 1' } },
+        class: { code: 'HSK1-A', level: AcademicLevel.HSK1 },
         assignedBy: { fullName: 'Teacher 1' },
       };
       prisma.classAssignment.findUnique.mockResolvedValue(assignmentRecord as never);
@@ -688,9 +679,8 @@ describe('AssignmentDeliveryService (RED-GREEN TDD)', () => {
         id: 'cls-1',
         code: 'HSK1-A',
         teacherId: 'teacher-1',
-        courseId: 'course-1',
+        level: AcademicLevel.HSK1,
         status: ClassStatus.ACTIVE,
-        course: { name: 'HSK 1' },
         teacherHistory: [{ teacherId: 'teacher-2' }],
       } as never);
 
@@ -811,19 +801,18 @@ describe('AssignmentDeliveryService (RED-GREEN TDD)', () => {
           title: 'Kiểm tra',
           type: AssessmentType.MINI_TEST,
           description: null,
-          courseId: 'course-1',
+          level: AcademicLevel.HSK1,
           questions: [{ points: 2 }],
         },
-        class: { code: 'HSK1-A', course: { name: 'HSK 1' } },
+        class: { code: 'HSK1-A', level: AcademicLevel.HSK1 },
         assignedBy: { fullName: 'Teacher 1' },
       } as never);
       prisma.class.findUnique.mockResolvedValueOnce({
         id: 'cls-1',
         code: 'HSK1-A',
         teacherId: 'teacher-1',
-        courseId: 'course-1',
+        level: AcademicLevel.HSK1,
         status: ClassStatus.ACTIVE,
-        course: { name: 'HSK 1' },
       } as never);
 
       // Simulate old buggy raw-enrollment behavior returning 2 rows for the same student s-1
@@ -876,17 +865,16 @@ describe('AssignmentDeliveryService (RED-GREEN TDD)', () => {
           title: 'Kiểm tra',
           type: AssessmentType.MINI_TEST,
           description: null,
-          courseId: 'course-1',
+          level: AcademicLevel.HSK1,
           questions: [{ points: 2 }, { points: 3 }],
         },
-        class: { code: 'HSK1-A', course: { name: 'HSK 1' } },
+        class: { code: 'HSK1-A', level: AcademicLevel.HSK1 },
         assignedBy: { fullName: 'Cô Lan' },
       } as never);
       prisma.class.findUnique.mockResolvedValueOnce({
         id: 'cls-1',
         teacherId: teacher.id,
         status: ClassStatus.ACTIVE,
-        course: { name: 'HSK 1' },
       } as never);
       prisma.user.count.mockResolvedValueOnce(5).mockResolvedValueOnce(2);
       prisma.enrollment.groupBy.mockResolvedValueOnce([
@@ -971,9 +959,8 @@ describe('AssignmentDeliveryService (RED-GREEN TDD)', () => {
         id: 'cls-1',
         code: 'HSK1-A',
         teacherId: 'teacher-1',
-        courseId: 'course-1',
+        level: AcademicLevel.HSK1,
         status: ClassStatus.ACTIVE,
-        course: { name: 'HSK 1' },
       } as never);
 
       prisma.tx.submission.findUnique.mockResolvedValueOnce(submittedBase as never);
@@ -1005,9 +992,8 @@ describe('AssignmentDeliveryService (RED-GREEN TDD)', () => {
         id: 'cls-1',
         code: 'HSK1-A',
         teacherId: 'teacher-1',
-        courseId: 'course-1',
+        level: AcademicLevel.HSK1,
         status: ClassStatus.ACTIVE,
-        course: { name: 'HSK 1' },
       } as never);
       prisma.tx.submission.findUnique.mockResolvedValueOnce({
         id: 'sub-1',
@@ -1139,9 +1125,8 @@ describe('AssignmentDeliveryService (RED-GREEN TDD)', () => {
         id: 'cls-1',
         code: 'HSK1-A',
         teacherId: 'teacher-1',
-        courseId: 'course-1',
+        level: AcademicLevel.HSK1,
         status: ClassStatus.ACTIVE,
-        course: { name: 'HSK 1' },
         teacherHistory: [{ teacherId: 'teacher-2' }],
       } as never);
       prisma.tx.submission.findUnique.mockResolvedValueOnce({
@@ -1170,9 +1155,8 @@ describe('AssignmentDeliveryService (RED-GREEN TDD)', () => {
         id: 'cls-1',
         code: 'HSK1-A',
         teacherId: 'teacher-1',
-        courseId: 'course-1',
+        level: AcademicLevel.HSK1,
         status: ClassStatus.ACTIVE,
-        course: { name: 'HSK 1' },
       } as never);
       prisma.tx.submission.findUnique.mockResolvedValueOnce({
         id: 'sub-2',
@@ -1234,9 +1218,8 @@ describe('AssignmentDeliveryService (RED-GREEN TDD)', () => {
         id: 'cls-1',
         code: 'HSK1-A',
         teacherId: 'teacher-1',
-        courseId: 'course-1',
+        level: AcademicLevel.HSK1,
         status: ClassStatus.ACTIVE,
-        course: { name: 'HSK 1' },
       } as never);
 
       // Case 1: 1 active question + 1 deleted question -> only active question is carried over with lastAudioPlayAt: null

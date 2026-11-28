@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import type { CourseItem, ClassStatus } from '@/features/classes/api/classes.api';
+import type { ClassStatus } from '@/features/classes/api/classes.api';
+import { ACADEMIC_LEVEL_OPTIONS, type AcademicLevel } from '@/lib/academic-level';
 
 export interface ClassListFiltersProps {
   search: string;
@@ -12,10 +13,10 @@ export interface ClassListFiltersProps {
   includeEnded: boolean;
   onIncludeEndedChange: (value: boolean) => void;
   includeEndedLabel: string;
-  /** Bộ lọc khóa học (chỉ hiện khi có danh mục). */
-  courses?: readonly CourseItem[];
-  courseId?: string;
-  onCourseChange?: (value: string) => void;
+  /** Bộ lọc cấp độ lớp học. */
+  showLevelFilter?: boolean;
+  level?: AcademicLevel | '';
+  onLevelChange?: (value: AcademicLevel | '') => void;
   totalLabel: string;
   children?: React.ReactNode;
 }
@@ -32,9 +33,9 @@ export function ClassListFilters({
   includeEnded,
   onIncludeEndedChange,
   includeEndedLabel,
-  courses,
-  courseId,
-  onCourseChange,
+  showLevelFilter = false,
+  level,
+  onLevelChange,
   totalLabel,
   children,
 }: ClassListFiltersProps) {
@@ -49,17 +50,17 @@ export function ClassListFilters({
           onChange={(e) => onSearchChange(e.target.value)}
           className={`w-full placeholder:text-[var(--ink-3)] sm:w-72 ${FIELD_CLS}`}
         />
-        {courses && onCourseChange ? (
+        {showLevelFilter && onLevelChange ? (
           <select
-            aria-label="Lọc theo khóa học HSK"
-            value={courseId ?? ''}
-            onChange={(e) => onCourseChange(e.target.value)}
+            aria-label="Lọc theo cấp độ lớp học"
+            value={level ?? ''}
+            onChange={(e) => onLevelChange(e.target.value as AcademicLevel | '')}
             className={`w-full truncate sm:w-[184px] ${FIELD_CLS}`}
           >
-            <option value="">Tất cả khóa học</option>
-            {courses.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.code} — {c.name}
+            <option value="">Tất cả cấp độ</option>
+            {ACADEMIC_LEVEL_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
               </option>
             ))}
           </select>

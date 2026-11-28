@@ -173,7 +173,7 @@ test('formatRemainingSessionsSummary formats remaining sessions and optional exp
   expect(formatRemainingSessionsSummary(-3, undefined)).toBe('còn 0 buổi');
 });
 
-test('formatGradingFormulaSummary formats course weights and passing score cleanly', () => {
+test('formatGradingFormulaSummary formats class weights and passing score cleanly', () => {
   expect(
     formatGradingFormulaSummary({
       miniTestWeight: 20,

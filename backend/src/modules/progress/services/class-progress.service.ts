@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { SessionStatus, SubmissionStatus } from '@prisma/client';
+import { getAcademicLevelLabel } from '../../../common/academic/academic-level.util.js';
 import type { AuthenticatedUser } from '../../../common/auth/auth.types.js';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
 import { formatIsoDateUtc } from '../../../common/utils/timezone.util.js';
@@ -41,19 +42,15 @@ export class ClassProgressService {
       select: {
         id: true,
         code: true,
+        level: true,
         status: true,
         teacherId: true,
         totalSessions: true,
         expectedEndDate: true,
-        course: {
-          select: {
-            name: true,
-            miniTestWeight: true,
-            midtermWeight: true,
-            finalWeight: true,
-            passingScore: true,
-          },
-        },
+        miniTestWeight: true,
+        midtermWeight: true,
+        finalWeight: true,
+        passingScore: true,
         teacher: { select: { fullName: true } },
       },
     });
@@ -125,7 +122,7 @@ export class ClassProgressService {
       cls.totalSessions,
       completedSessionsCount,
     );
-    const gradingFormula = toGradingFormulaDto(cls.course);
+    const gradingFormula = toGradingFormulaDto(cls);
 
     const sessionById = new Map(sessions.map((session) => [session.id, session]));
     const enrollmentsByStudent = groupByKey(enrollments, (row) => row.studentId);
@@ -221,7 +218,8 @@ export class ClassProgressService {
       classSummary: {
         classId: cls.id,
         classCode: cls.code,
-        courseName: cls.course.name,
+        level: cls.level,
+        levelLabel: getAcademicLevelLabel(cls.level),
         teacherName: cls.teacher.fullName,
         status: cls.status,
         completedSessionsCount,

@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
-import { AssessmentType, QuestionType, Role } from '@prisma/client';
+import { AcademicLevel, AssessmentType, QuestionType, Role } from '@prisma/client';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -23,9 +23,7 @@ describe('AssessmentCrudService & QuestionCrudService (Task 5.2 TDD)', () => {
     }));
     const questionUpdate = vi.fn(async () => ({}));
     const questionUpdateMany = vi.fn(async () => ({ count: 0 }));
-    const courseFindUnique = vi.fn(async () => ({ id: 'course-1', isActive: true }));
     const tx = {
-      course: { findUnique: courseFindUnique },
       assessment: {
         create: vi.fn(async (args: { data: Record<string, unknown> }) => ({ id: 'copy-1', ...args.data })),
         findUnique: assessmentFind,
@@ -51,7 +49,6 @@ describe('AssessmentCrudService & QuestionCrudService (Task 5.2 TDD)', () => {
       $queryRaw: vi.fn(async () => []),
     };
     return {
-      course: { findUnique: courseFindUnique },
       assessment: {
         create: tx.assessment.create,
         findUnique: assessmentFind,
@@ -226,17 +223,15 @@ describe('AssessmentCrudService & QuestionCrudService (Task 5.2 TDD)', () => {
     expect(prisma.tx.question.update).not.toHaveBeenCalled();
   });
 
-  it('rejects create on inactive course (isActive: false) inside FOR SHARE transaction', async () => {
+  it('rejects create when AcademicLevel is invalid', async () => {
     const prisma = makePrisma({});
-    prisma.course.findUnique.mockResolvedValueOnce({ id: 'course-1', isActive: false });
     const service = new AssessmentCrudService(prisma as never, schemaPolicy);
     await expect(
-      service.create({ title: 'Đề mới', type: AssessmentType.HOMEWORK, courseId: 'course-1' }, owner.id),
+      service.create({ title: 'Đề mới', type: AssessmentType.HOMEWORK, level: 'HSK99' as never }, owner.id),
     ).rejects.toMatchObject({
       status: 400,
-      message: 'Khóa học HSK hiện đang ngừng hoạt động',
+      message: 'Cấp độ đề thi không hợp lệ',
     });
-    expect(prisma.tx.$queryRaw).toHaveBeenCalledTimes(1);
     expect(prisma.tx.assessment.create).not.toHaveBeenCalled();
   });
 
@@ -307,7 +302,7 @@ describe('AssessmentCrudService & QuestionCrudService (Task 5.2 TDD)', () => {
         title: 'Đề 1',
         description: null,
         type: 'HOMEWORK',
-        courseId: 'course-1',
+        level: AcademicLevel.HSK1,
         durationMinutes: null,
         status: 'DRAFT',
         isLocked: false,

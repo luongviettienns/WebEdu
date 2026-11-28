@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ClassManagementNav } from '@/features/classes/components/ClassManagementNav';
 import { PortalGuardView } from '@/features/auth/components/AccessDeniedState';
 import { usePortalSession } from '@/features/auth/hooks/usePortalSession';
 import type { ClassItem } from '@/features/classes/api/classes.api';
@@ -9,7 +8,6 @@ import { ClassFormModal } from '@/features/classes/components/ClassFormModal';
 import { ClassListFilters, ListBanners } from '@/features/classes/components/ClassListFilters';
 import { ClassesTableSection } from '@/features/classes/components/ClassesTableSection';
 import { useClassList } from '@/features/classes/hooks/useClassList';
-import { useCourseOptions } from '@/features/classes/hooks/useCourseOptions';
 import { resolveClassListPermissions } from '@/features/classes/permissions/class-permissions';
 import type { Role } from '@/types/user';
 
@@ -25,7 +23,6 @@ function AdminClassesContent({
   onAuthError: (error: unknown) => boolean;
 }) {
   const list = useClassList({ onAuthError });
-  const courseOptions = useCourseOptions();
   const permissions = resolveClassListPermissions(roles);
   const [modalState, setModalState] = useState<ModalState>(null);
   const [successBanner, setSuccessBanner] = useState('');
@@ -33,7 +30,6 @@ function AdminClassesContent({
 
   return (
     <div className="space-y-6">
-      <ClassManagementNav current="classes" />
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--line)] pb-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-[var(--ink)]">Quản Lý Lớp Học &amp; Phân Công Giảng Dạy</h1>
@@ -52,33 +48,17 @@ function AdminClassesContent({
       <ClassListFilters
         search={list.filters.search}
         onSearchChange={list.setSearch}
-        searchPlaceholder="Tìm theo mã lớp, tên khóa hoặc giáo viên..."
+        searchPlaceholder="Tìm theo mã lớp hoặc giáo viên..."
         status={list.filters.status}
         onStatusChange={list.setStatus}
         includeEnded={list.filters.includeEnded}
         onIncludeEndedChange={list.setIncludeEnded}
         includeEndedLabel="Hiện lớp đã kết thúc"
-        courses={courseOptions.courses}
-        courseId={list.filters.courseId}
-        onCourseChange={list.setCourseId}
+        showLevelFilter
+        level={list.filters.level}
+        onLevelChange={list.setLevel}
         totalLabel={`Tổng: ${list.total} lớp học`}
       />
-
-      {courseOptions.error ? (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--amber)]/30 bg-[var(--amber-soft)] p-3.5 text-xs font-medium text-[var(--amber)]"
-        >
-          <span>{courseOptions.error} — bộ lọc khóa học tạm thời chưa dùng được.</span>
-          <button
-            type="button"
-            onClick={courseOptions.retry}
-            className="rounded-md border border-[var(--amber)]/40 bg-white px-3 py-1 font-semibold hover:bg-[var(--hover)]"
-          >
-            Thử lại
-          </button>
-        </div>
-      ) : null}
 
       <ListBanners
         error={list.error}

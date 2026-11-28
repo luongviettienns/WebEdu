@@ -18,14 +18,12 @@ interface MockClassRecord {
   id: string;
   code: string;
   status: 'UPCOMING' | 'ACTIVE' | 'COMPLETED' | 'ARCHIVED';
-  courseId: string;
-  course: {
-    id: string;
-    code: string;
-    name: string;
-    level: 'HSK1' | 'HSK2' | 'HSK3' | 'HSK4' | 'BASIC_COMMUNICATION';
-    defaultSessions: number | null;
-  };
+  level: 'HSK1' | 'HSK2' | 'HSK3' | 'HSK4' | 'BASIC_COMMUNICATION';
+  levelLabel: string;
+  miniTestWeight?: number;
+  midtermWeight?: number;
+  finalWeight?: number;
+  passingScore?: number;
   teacherId: string;
   teacher: {
     id: string;
@@ -138,28 +136,17 @@ function buildMockClasses(): Record<string, MockClassRecord> {
     email: 'teacher.tuan@webedu.vn',
     phone: '0901444555',
   };
-  const courseHsk1 = {
-    id: 'course-hsk1',
-    code: 'HSK1',
-    name: 'Tiếng Trung Sơ Cấp HSK 1',
-    level: 'HSK1' as const,
-    defaultSessions: 24,
-  };
-  const courseHsk2 = {
-    id: 'course-hsk2',
-    code: 'HSK2',
-    name: 'Tiếng Trung Sơ Cấp HSK 2',
-    level: 'HSK2' as const,
-    defaultSessions: 20,
-  };
-
   return {
     'cls-locked-1': {
       id: 'cls-locked-1',
       code: 'HSK2-K26-LOCKED',
       status: 'ACTIVE',
-      courseId: courseHsk2.id,
-      course: courseHsk2,
+      level: 'HSK2',
+      levelLabel: 'HSK 2',
+      miniTestWeight: 20,
+      midtermWeight: 30,
+      finalWeight: 50,
+      passingScore: 5,
       teacherId: teacherLan.id,
       teacher: teacherLan,
       scheduleDays: [1, 3, 5],
@@ -245,8 +232,12 @@ function buildMockClasses(): Record<string, MockClassRecord> {
       id: 'cls-list-locked',
       code: 'HSK2-K26-DONE4',
       status: 'ACTIVE',
-      courseId: courseHsk2.id,
-      course: courseHsk2,
+      level: 'HSK2',
+      levelLabel: 'HSK 2',
+      miniTestWeight: 20,
+      midtermWeight: 30,
+      finalWeight: 50,
+      passingScore: 5,
       teacherId: teacherTuan.id,
       teacher: teacherTuan,
       scheduleDays: [2, 4, 6],
@@ -281,8 +272,12 @@ function buildMockClasses(): Record<string, MockClassRecord> {
       id: 'cls-unlocked-1',
       code: 'HSK1-K26-OPEN',
       status: 'ACTIVE',
-      courseId: courseHsk1.id,
-      course: courseHsk1,
+      level: 'HSK1',
+      levelLabel: 'HSK 1',
+      miniTestWeight: 20,
+      midtermWeight: 30,
+      finalWeight: 50,
+      passingScore: 5,
       teacherId: teacherTuan.id,
       teacher: teacherTuan,
       scheduleDays: [1, 3, 5],
@@ -382,42 +377,6 @@ async function installClassesMockApi(page: Page, baseURL?: string) {
 
     if (pathname.endsWith('/students/pending-enrollment') && method === 'GET') {
       return fulfillJson(route, { items: [], totalPending: 0, total: 0, page: 1, limit: 20 });
-    }
-
-    if (pathname.endsWith('/courses') && method === 'GET') {
-      return fulfillJson(route, {
-        items: [
-          {
-            id: 'course-hsk1',
-            code: 'HSK1',
-            name: 'Tiếng Trung Sơ Cấp HSK 1',
-            level: 'HSK1',
-            levelLabel: 'HSK 1',
-            defaultSessions: 24,
-            description: null,
-            isActive: true,
-            activeClassesCount: 1,
-            totalClassesCount: 1,
-            createdAt: '2025-01-01T00:00:00.000Z',
-            updatedAt: '2025-01-01T00:00:00.000Z',
-          },
-          {
-            id: 'course-hsk2',
-            code: 'HSK2',
-            name: 'Tiếng Trung Sơ Cấp HSK 2',
-            level: 'HSK2',
-            levelLabel: 'HSK 2',
-            defaultSessions: 20,
-            description: null,
-            isActive: true,
-            activeClassesCount: 2,
-            totalClassesCount: 2,
-            createdAt: '2025-01-01T00:00:00.000Z',
-            updatedAt: '2025-01-01T00:00:00.000Z',
-          },
-        ],
-        total: 2,
-      });
     }
 
     if (pathname.endsWith('/teachers') && method === 'GET') {

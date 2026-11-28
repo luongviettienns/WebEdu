@@ -1,4 +1,4 @@
-import type { AssessmentStatus, AssessmentType, QuestionType } from '@prisma/client';
+import type { AcademicLevel, AssessmentStatus, AssessmentType, QuestionType } from '@prisma/client';
 
 export const MAX_ASSESSMENT_QUESTIONS = 200;
 
@@ -17,7 +17,8 @@ export interface TeacherAssessmentDto {
   title: string;
   description: string;
   type: AssessmentType;
-  courseId: string;
+  level: AcademicLevel;
+  levelLabel: string;
   durationMinutes: number | null;
   status: AssessmentStatus;
   isLocked: boolean;

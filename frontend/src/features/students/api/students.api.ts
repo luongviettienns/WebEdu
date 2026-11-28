@@ -1,3 +1,4 @@
+import type { AcademicLevel } from '@/lib/academic-level';
 import {
   buildQueryString,
   fetchApi,
@@ -26,8 +27,8 @@ export interface PastClassRecordDto {
   enrollmentId: string;
   classId: string;
   classCode: string;
-  courseCode?: string;
-  courseName: string;
+  level: AcademicLevel;
+  levelLabel: string;
   teacherName?: string | null;
   enrollmentStatus: 'TRANSFERRED' | 'COMPLETED' | 'DROPPED' | 'ACTIVE';
   enrolledDate: string;
@@ -89,8 +90,8 @@ export interface AvailableClassDto {
   code: string;
   status: ClassLifecycleStatus;
   startDate: string;
-  courseName: string;
-  courseLevel: string;
+  level: AcademicLevel;
+  levelLabel: string;
   teacherName: string;
   activeStudentsCount: number;
 }

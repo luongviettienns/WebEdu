@@ -1,5 +1,6 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { AttendanceStatus, ClassStatus, EnrollmentStatus, Role, SessionStatus } from '@prisma/client';
+import { getAcademicLevelLabel } from '../../../common/academic/academic-level.util.js';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
 import type { AuthenticatedUser } from '../../../common/auth/auth.types.js';
 import { formatIsoDateUtc } from '../../../common/utils/timezone.util.js';
@@ -36,9 +37,9 @@ export class AttendanceQueryService {
           select: {
             id: true,
             code: true,
+            level: true,
             status: true,
             teacherId: true,
-            course: { select: { name: true } },
             teacher: { select: { fullName: true } },
           },
         },
@@ -100,9 +101,9 @@ export class AttendanceQueryService {
       select: {
         id: true,
         code: true,
+        level: true,
         teacherId: true,
         totalSessions: true,
-        course: { select: { name: true } },
       },
     });
     if (!cls) throw new NotFoundException('Không tìm thấy lớp học');
@@ -185,7 +186,8 @@ export class AttendanceQueryService {
     return {
       classId: cls.id,
       classCode: cls.code,
-      courseName: cls.course.name,
+      level: cls.level,
+      levelLabel: getAcademicLevelLabel(cls.level),
       totalSessionsTarget: cls.totalSessions,
       sessions: sessions.map((s) => ({
         id: s.id,
@@ -216,8 +218,8 @@ export class AttendanceQueryService {
           select: {
             id: true,
             code: true,
+            level: true,
             totalSessions: true,
-            course: { select: { name: true } },
             teacher: { select: { fullName: true } },
           },
         },
@@ -232,7 +234,8 @@ export class AttendanceQueryService {
     const classes = uniqueEnrollments.map((e) => ({
       classId: e.classId,
       classCode: e.class.code,
-      courseName: e.class.course.name,
+      level: e.class.level,
+      levelLabel: getAcademicLevelLabel(e.class.level),
       enrollmentStatus: e.status,
     }));
 
@@ -307,7 +310,8 @@ export class AttendanceQueryService {
       activeClass: {
         classId: selected.classId,
         classCode: selected.class.code,
-        courseName: selected.class.course.name,
+        level: selected.class.level,
+        levelLabel: getAcademicLevelLabel(selected.class.level),
         teacherName: selected.class.teacher.fullName,
         totalSessions: selected.class.totalSessions,
         enrolledDate: formatIsoDateUtc(selected.enrolledDate),

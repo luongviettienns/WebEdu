@@ -1,6 +1,6 @@
 import type {
+  AcademicLevel,
   ClassStatus,
-  CourseLevel,
   Role,
   UserStatus,
 } from '@prisma/client';
@@ -18,8 +18,8 @@ export interface AvailableClassDto {
   code: string;
   status: ClassStatus;
   startDate: string;
-  courseName: string;
-  courseLevel: CourseLevel;
+  level: AcademicLevel;
+  levelLabel: string;
   teacherName: string;
   activeStudentsCount: number;
 }

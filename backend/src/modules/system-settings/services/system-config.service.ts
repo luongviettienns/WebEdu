@@ -218,9 +218,6 @@ export class SystemConfigService {
       const code = targetType === 'Class' ? details.classCode ?? details.code : details.code;
       let label: string | null = null;
       if (targetType === 'Class' && typeof code === 'string') label = code;
-      if (targetType === 'Course' && typeof details.name === 'string') {
-        label = typeof code === 'string' ? `${details.name} (${code})` : details.name;
-      }
       if (targetType === 'SystemSetting') {
         if (targetId === SETTING_KEY_CENTER_NAME) label = 'Thông tin trung tâm';
         if (targetId === SETTING_KEY_AI_GRADING_CONFIG) label = 'Cấu hình chấm điểm bằng AI';
@@ -248,10 +245,6 @@ export class SystemConfigService {
         where: { id: { in: ids } },
         select: { id: true, code: true },
       })).map(({ id, code }) => ({ id, label: code }))),
-      resolve('Course', async (ids) => (await this.prisma.course.findMany({
-        where: { id: { in: ids } },
-        select: { id: true, name: true, code: true },
-      })).map(({ id, name, code }) => ({ id, label: `${name} (${code})` }))),
       resolve('Assessment', async (ids) => (await this.prisma.assessment.findMany({
         where: { id: { in: ids } },
         select: { id: true, title: true },

@@ -1,4 +1,4 @@
-import type { AttendanceStatus, EnrollmentStatus, Role, SessionStatus, SessionType } from '@prisma/client';
+import type { AcademicLevel, AttendanceStatus, EnrollmentStatus, Role, SessionStatus, SessionType } from '@prisma/client';
 import type { SessionDisplayStatus } from '../schedules/schedules.types.js';
 
 export interface AttendanceAuditItemDto {
@@ -36,7 +36,8 @@ export interface SessionAttendanceSheetDto {
     id: string;
     classId: string;
     classCode: string;
-    courseName: string;
+    level: AcademicLevel;
+    levelLabel: string;
     teacherName: string;
     sessionNumber: number | null;
     type: SessionType;
@@ -90,7 +91,8 @@ export interface ClassAttendanceMatrixStudentRowDto {
 export interface ClassAttendanceMatrixDto {
   classId: string;
   classCode: string;
-  courseName: string;
+  level: AcademicLevel;
+  levelLabel: string;
   totalSessionsTarget: number;
   sessions: Array<{
     id: string;
@@ -112,13 +114,15 @@ export interface StudentMyAttendanceDto {
   classes: Array<{
     classId: string;
     classCode: string;
-    courseName: string;
+    level: AcademicLevel;
+    levelLabel: string;
     enrollmentStatus: EnrollmentStatus;
   }>;
   activeClass: {
     classId: string;
     classCode: string;
-    courseName: string;
+    level: AcademicLevel;
+    levelLabel: string;
     teacherName: string;
     totalSessions: number;
     enrolledDate: string;

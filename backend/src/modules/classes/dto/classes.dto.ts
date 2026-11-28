@@ -5,6 +5,7 @@ import {
   IsArray,
   IsEnum,
   IsInt,
+  IsNumber,
   IsOptional,
   IsString,
   Length,
@@ -14,7 +15,7 @@ import {
   Min,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { ClassStatus } from '@prisma/client';
+import { AcademicLevel, ClassStatus } from '@prisma/client';
 
 export class ListClassesQueryDto {
   @ApiPropertyOptional({ description: 'Tìm theo mã lớp học hoặc giáo viên' })
@@ -23,10 +24,10 @@ export class ListClassesQueryDto {
   @MaxLength(100)
   search?: string;
 
-  @ApiPropertyOptional({ description: 'Lọc theo ID khóa học' })
+  @ApiPropertyOptional({ enum: AcademicLevel, description: 'Lọc theo cấp độ lớp học' })
   @IsOptional()
-  @IsString()
-  courseId?: string;
+  @IsEnum(AcademicLevel, { message: 'Cấp độ lớp học không hợp lệ' })
+  level?: AcademicLevel;
 
   @ApiPropertyOptional({ description: 'Lọc theo ID giáo viên phụ trách' })
   @IsOptional()
@@ -86,13 +87,45 @@ export class CreateClassDto {
   })
   code!: string;
 
-  @ApiProperty()
-  @IsString()
-  courseId!: string;
+  @ApiProperty({ enum: AcademicLevel, example: AcademicLevel.HSK1 })
+  @IsEnum(AcademicLevel, { message: 'Cấp độ lớp học không hợp lệ' })
+  level!: AcademicLevel;
 
   @ApiProperty()
   @IsString()
   teacherId!: string;
+
+  @ApiPropertyOptional({ example: 20, default: 20 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'Tỷ trọng kiểm tra ngắn phải là số nguyên từ 0 đến 100' })
+  @Min(0, { message: 'Tỷ trọng kiểm tra ngắn phải từ 0 đến 100%' })
+  @Max(100, { message: 'Tỷ trọng kiểm tra ngắn phải từ 0 đến 100%' })
+  miniTestWeight?: number;
+
+  @ApiPropertyOptional({ example: 30, default: 30 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'Tỷ trọng giữa kỳ phải là số nguyên từ 0 đến 100' })
+  @Min(0, { message: 'Tỷ trọng giữa kỳ phải từ 0 đến 100%' })
+  @Max(100, { message: 'Tỷ trọng giữa kỳ phải từ 0 đến 100%' })
+  midtermWeight?: number;
+
+  @ApiPropertyOptional({ example: 50, default: 50 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'Tỷ trọng cuối khóa phải là số nguyên từ 0 đến 100' })
+  @Min(0, { message: 'Tỷ trọng cuối khóa phải từ 0 đến 100%' })
+  @Max(100, { message: 'Tỷ trọng cuối khóa phải từ 0 đến 100%' })
+  finalWeight?: number;
+
+  @ApiPropertyOptional({ example: 5.0, default: 5 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'Điểm đạt phải là một số hợp lệ từ 0 đến 10' })
+  @Min(0, { message: 'Điểm đạt tối thiểu là 0' })
+  @Max(10, { message: 'Điểm đạt tối đa là 10' })
+  passingScore?: number;
 
   @ApiProperty({ example: [1, 3, 5] })
   @IsArray()
@@ -147,10 +180,42 @@ export class UpdateClassDto {
   })
   code?: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ enum: AcademicLevel })
   @IsOptional()
-  @IsString()
-  courseId?: string;
+  @IsEnum(AcademicLevel, { message: 'Cấp độ lớp học không hợp lệ' })
+  level?: AcademicLevel;
+
+  @ApiPropertyOptional({ example: 20 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'Tỷ trọng kiểm tra ngắn phải là số nguyên từ 0 đến 100' })
+  @Min(0, { message: 'Tỷ trọng kiểm tra ngắn phải từ 0 đến 100%' })
+  @Max(100, { message: 'Tỷ trọng kiểm tra ngắn phải từ 0 đến 100%' })
+  miniTestWeight?: number;
+
+  @ApiPropertyOptional({ example: 30 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'Tỷ trọng giữa kỳ phải là số nguyên từ 0 đến 100' })
+  @Min(0, { message: 'Tỷ trọng giữa kỳ phải từ 0 đến 100%' })
+  @Max(100, { message: 'Tỷ trọng giữa kỳ phải từ 0 đến 100%' })
+  midtermWeight?: number;
+
+  @ApiPropertyOptional({ example: 50 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: 'Tỷ trọng cuối khóa phải là số nguyên từ 0 đến 100' })
+  @Min(0, { message: 'Tỷ trọng cuối khóa phải từ 0 đến 100%' })
+  @Max(100, { message: 'Tỷ trọng cuối khóa phải từ 0 đến 100%' })
+  finalWeight?: number;
+
+  @ApiPropertyOptional({ example: 5.0 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({}, { message: 'Điểm đạt phải là một số hợp lệ từ 0 đến 10' })
+  @Min(0, { message: 'Điểm đạt tối thiểu là 0' })
+  @Max(10, { message: 'Điểm đạt tối đa là 10' })
+  passingScore?: number;
 
   @ApiPropertyOptional()
   @IsOptional()

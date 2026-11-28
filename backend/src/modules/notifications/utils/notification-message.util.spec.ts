@@ -50,7 +50,7 @@ describe('notification-message.util', () => {
     const assignedTeacher = buildNotificationContent({
       type: NotificationType.TEACHER_ASSIGNED_CLASS,
       classCode: 'HSK2-01',
-      courseName: 'Tiếng Trung HSK 2',
+      levelLabel: 'HSK 2',
       isReassignment: false,
     });
     expect(assignedTeacher.body).toContain('HSK2-01');

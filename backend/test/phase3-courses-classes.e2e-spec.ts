@@ -2,8 +2,8 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import bcrypt from 'bcryptjs';
 import {
+  AcademicLevel,
   ClassStatus,
-  CourseLevel,
   EnrollmentStatus,
   Role,
   UserStatus,
@@ -15,7 +15,7 @@ import {
   type RealE2eAppHarness,
 } from './helpers/e2e-app-harness.js';
 
-describe('Phase 3 E2E — HSK Courses Catalog, Class Lifecycle, Enrollments, BOLA & Concurrency (Real PostgreSQL 16)', () => {
+describe('Phase 3 E2E — Academic Levels, Class Lifecycle, Enrollments, BOLA & Concurrency (Real PostgreSQL 16)', () => {
   let harness: RealE2eAppHarness;
 
   beforeAll(async () => {
@@ -169,131 +169,112 @@ describe('Phase 3 E2E — HSK Courses Catalog, Class Lifecycle, Enrollments, BOL
     };
   }
 
-  it('Scenario 1: HSK Courses Catalog (GET/POST/PATCH /api/v1/courses), RBAC isolation, duplicate code 409, and canonical HSK level sorting', async () => {
-    const { server, saToken, adminToken, teacher1Token, student1Token } =
-      await seedActors();
+  it('Scenario 1: Course endpoints removed (404), Class levels, default & custom grading weights validation, and ?level filter', async () => {
+    const { server, teacher1, adminToken, teacher1Token } = await seedActors();
 
-    // Pure SUPERADMIN and STUDENT receive 403 Forbidden on GET and POST /api/v1/courses
-    for (const token of [saToken, student1Token]) {
-      await request(server)
-        .get('/api/v1/courses')
-        .set('Authorization', `Bearer ${token}`)
-        .expect(403);
-
-      await request(server)
-        .post('/api/v1/courses')
-        .set('Authorization', `Bearer ${token}`)
-        .send({
-          code: 'HSK1',
-          name: 'Tiếng Trung HSK 1',
-          level: CourseLevel.HSK1,
-          defaultSessions: 24,
-        })
-        .expect(403);
-    }
-
-    // TEACHER receives 200 OK on GET /api/v1/courses and 403 Forbidden on POST /api/v1/courses
+    // Old /courses module endpoints no longer exist
     await request(server)
       .get('/api/v1/courses')
-      .set('Authorization', `Bearer ${teacher1Token}`)
-      .expect(200);
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(404);
+
+    // Custom grading weights validation: sum != 100 or passingScore > 10 returns 400
+    await request(server)
+      .post('/api/v1/classes')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        code: 'HSK-BAD-SUM',
+        level: AcademicLevel.HSK1,
+        teacherId: teacher1.id,
+        scheduleDays: [1, 3, 5],
+        scheduleStartTime: '18:00',
+        scheduleEndTime: '19:30',
+        startDate: '2026-11-02',
+        miniTestWeight: 20,
+        midtermWeight: 30,
+        finalWeight: 40,
+        passingScore: 5,
+      })
+      .expect(400);
 
     await request(server)
-      .post('/api/v1/courses')
-      .set('Authorization', `Bearer ${teacher1Token}`)
-      .send({
-        code: 'HSK1',
-        name: 'Tiếng Trung HSK 1',
-        level: CourseLevel.HSK1,
-        defaultSessions: 24,
-      })
-      .expect(403);
-
-    // ADMIN creates GT-CB, HSK2, HSK1 (out of order) + an archived course HSK3-OLD
-    const gtCbRes = await request(server)
-      .post('/api/v1/courses')
+      .post('/api/v1/classes')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
-        code: 'gt-cb',
-        name: 'Giao Tiếp Cơ Bản Tiếng Trung',
-        level: CourseLevel.BASIC_COMMUNICATION,
-        defaultSessions: 18,
+        code: 'HSK-BAD-PASS',
+        level: AcademicLevel.HSK1,
+        teacherId: teacher1.id,
+        scheduleDays: [1, 3, 5],
+        scheduleStartTime: '18:00',
+        scheduleEndTime: '19:30',
+        startDate: '2026-11-02',
+        passingScore: 10.5,
       })
-      .expect(201);
-    expect(gtCbRes.body.code).toBe('GT-CB');
-    expect(gtCbRes.body.defaultSessions).toBe(18);
+      .expect(400);
 
-    const hsk2Res = await request(server)
-      .post('/api/v1/courses')
+    // Create UPCOMING HSK1 class with defaults (20/30/50, passing 5, totalSessions 24) and HSK2 with custom weights
+    const clsHsk1 = await request(server)
+      .post('/api/v1/classes')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
-        code: 'HSK2',
-        name: 'Tiếng Trung HSK 2 — 汉语水平考试二级',
-        level: CourseLevel.HSK2,
-        defaultSessions: 30,
+        code: 'HSK1-CAT-01',
+        level: AcademicLevel.HSK1,
+        teacherId: teacher1.id,
+        scheduleDays: [1, 3, 5],
+        scheduleStartTime: '18:00',
+        scheduleEndTime: '19:30',
+        startDate: '2026-11-02',
       })
       .expect(201);
+    expect(clsHsk1.body).toMatchObject({
+      code: 'HSK1-CAT-01',
+      level: AcademicLevel.HSK1,
+      levelLabel: 'HSK 1',
+      totalSessions: 24,
+      miniTestWeight: 20,
+      midtermWeight: 30,
+      finalWeight: 50,
+      passingScore: 5,
+    });
 
-    const hsk1Res = await request(server)
-      .post('/api/v1/courses')
+    const clsHsk2 = await request(server)
+      .post('/api/v1/classes')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
-        code: 'HSK1',
-        name: 'Tiếng Trung HSK 1 — 汉语水平考试一级',
-        level: CourseLevel.HSK1,
-        defaultSessions: 24,
+        code: 'HSK2-CAT-01',
+        level: AcademicLevel.HSK2,
+        teacherId: teacher1.id,
+        scheduleDays: [2, 4, 6],
+        scheduleStartTime: '19:30',
+        scheduleEndTime: '21:00',
+        startDate: '2026-11-03',
+        totalSessions: 30,
+        miniTestWeight: 10,
+        midtermWeight: 30,
+        finalWeight: 60,
+        passingScore: 6.5,
       })
       .expect(201);
+    expect(clsHsk2.body.levelLabel).toBe('HSK 2');
+    expect(clsHsk2.body.passingScore).toBe(6.5);
 
-    const hsk3OldRes = await request(server)
-      .post('/api/v1/courses')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({
-        code: 'HSK3-OLD',
-        name: 'HSK 3 Giáo Trình Cũ',
-        level: CourseLevel.HSK3,
-        defaultSessions: 32,
-      })
-      .expect(201);
-
-    // Duplicate course code returns 409 Conflict
+    // Can update level & weights on UPCOMING empty class
     await request(server)
-      .post('/api/v1/courses')
+      .patch(`/api/v1/classes/${clsHsk1.body.id}`)
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({
-        code: 'hsk1',
-        name: 'Duplicate HSK 1',
-        level: CourseLevel.HSK1,
-        defaultSessions: 24,
-      })
-      .expect(409);
+      .send({ level: AcademicLevel.BASIC_COMMUNICATION })
+      .expect(200)
+      .expect(({ body }) => {
+        expect(body.level).toBe(AcademicLevel.BASIC_COMMUNICATION);
+        expect(body.levelLabel).toBe('Giao tiếp cơ bản');
+      });
 
-    // ADMIN updates defaultSessions on GT-CB and deactivates HSK3-OLD via PATCH /api/v1/courses/:id
-    const updatedGtCb = await request(server)
-      .patch(`/api/v1/courses/${gtCbRes.body.id}`)
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({ defaultSessions: 20 })
+    // Filter GET /api/v1/classes?level=HSK2 returns only HSK2 class
+    const filtered = await request(server)
+      .get(`/api/v1/classes?level=${AcademicLevel.HSK2}`)
+      .set('Authorization', `Bearer ${teacher1Token}`)
       .expect(200);
-    expect(updatedGtCb.body.defaultSessions).toBe(20);
-
-    const deactivatedHsk3 = await request(server)
-      .patch(`/api/v1/courses/${hsk3OldRes.body.id}`)
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({ defaultSessions: 36, isActive: false })
-      .expect(200);
-    expect(deactivatedHsk3.body.defaultSessions).toBe(36);
-    expect(deactivatedHsk3.body.isActive).toBe(false);
-
-    // GET /api/v1/courses?activeOnly=true hides deactivated courses and sorts HSK1 -> HSK2 -> BASIC_COMMUNICATION
-    const activeCatalog = await request(server)
-      .get('/api/v1/courses?activeOnly=true')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .expect(200);
-
-    expect(activeCatalog.body.total).toBe(3);
-    expect(
-      activeCatalog.body.items.map((item: { code: string }) => item.code),
-    ).toEqual([hsk1Res.body.code, hsk2Res.body.code, gtCbRes.body.code]);
+    expect(filtered.body.items.map((c: { code: string }) => c.code)).toEqual(['HSK2-CAT-01']);
   });
 
   it('Scenario 2: Class creation, schedule conflict warning, teacher reassignment history & Replaced Teacher BOLA isolation', async () => {
@@ -307,35 +288,13 @@ describe('Phase 3 E2E — HSK Courses Catalog, Class Lifecycle, Enrollments, BOL
       teacher2Token,
     } = await seedActors();
 
-    const hsk1 = await request(server)
-      .post('/api/v1/courses')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({
-        code: 'HSK1',
-        name: 'Tiếng Trung HSK 1',
-        level: CourseLevel.HSK1,
-        defaultSessions: 24,
-      })
-      .expect(201);
-
-    const hsk2 = await request(server)
-      .post('/api/v1/courses')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({
-        code: 'HSK2',
-        name: 'Tiếng Trung HSK 2',
-        level: CourseLevel.HSK2,
-        defaultSessions: 30,
-      })
-      .expect(201);
-
-    // 1. ADMIN creates Class A assigned to Teacher 1 (totalSessions defaults from course defaultSessions = 24)
+    // 1. ADMIN creates Class A assigned to Teacher 1 (totalSessions defaults to 24)
     const classARes = await request(server)
       .post('/api/v1/classes')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         code: 'HSK1-K26-01',
-        courseId: hsk1.body.id,
+        level: AcademicLevel.HSK1,
         teacherId: teacher1.id,
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:00',
@@ -367,7 +326,8 @@ describe('Phase 3 E2E — HSK Courses Catalog, Class Lifecycle, Enrollments, BOL
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         code: 'HSK2-K26-01',
-        courseId: hsk2.body.id,
+        level: AcademicLevel.HSK2,
+        totalSessions: 30,
         teacherId: teacher1.id,
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:30',
@@ -489,34 +449,12 @@ describe('Phase 3 E2E — HSK Courses Catalog, Class Lifecycle, Enrollments, BOL
       student1Token,
     } = await seedActors();
 
-    const hsk1 = await request(server)
-      .post('/api/v1/courses')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({
-        code: 'HSK1',
-        name: 'Tiếng Trung HSK 1',
-        level: CourseLevel.HSK1,
-        defaultSessions: 24,
-      })
-      .expect(201);
-
-    const hsk2 = await request(server)
-      .post('/api/v1/courses')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({
-        code: 'HSK2',
-        name: 'Tiếng Trung HSK 2',
-        level: CourseLevel.HSK2,
-        defaultSessions: 30,
-      })
-      .expect(201);
-
     const classA = await request(server)
       .post('/api/v1/classes')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         code: 'HSK1-K26-01',
-        courseId: hsk1.body.id,
+        level: AcademicLevel.HSK1,
         teacherId: teacher2.id,
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:00',
@@ -531,7 +469,8 @@ describe('Phase 3 E2E — HSK Courses Catalog, Class Lifecycle, Enrollments, BOL
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         code: 'HSK2-K26-01',
-        courseId: hsk2.body.id,
+        level: AcademicLevel.HSK2,
+        totalSessions: 30,
         teacherId: teacher1.id,
         scheduleDays: [2, 4, 6],
         scheduleStartTime: '19:30',
@@ -716,15 +655,12 @@ describe('Phase 3 E2E — HSK Courses Catalog, Class Lifecycle, Enrollments, BOL
 
   it('allows reassigning a teacher today before the first scheduled lesson', async () => {
     const { server, adminToken, teacher1, teacher2 } = await seedActors();
-    const course = await harness.prisma.course.create({
-      data: { code: 'FUTURE', name: 'Future class', level: CourseLevel.HSK1 },
-    });
     const today = resolveVnToday();
     const tomorrow = new Date(today.getTime() + 86_400_000);
     const created = await request(server)
       .post('/api/v1/classes').set('Authorization', `Bearer ${adminToken}`)
       .send({
-        code: 'FUTURE-CLASS', courseId: course.id, teacherId: teacher1.id,
+        code: 'FUTURE-CLASS', level: AcademicLevel.HSK1, teacherId: teacher1.id,
         startDate: formatIsoDateUtc(tomorrow), scheduleDays: [1, 3, 5],
         scheduleStartTime: '17:00', scheduleEndTime: '18:00', totalSessions: 8,
       }).expect(201);
@@ -749,34 +685,12 @@ describe('Phase 3 E2E — HSK Courses Catalog, Class Lifecycle, Enrollments, BOL
       teacher1Token,
     } = await seedActors();
 
-    const hsk1 = await request(server)
-      .post('/api/v1/courses')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({
-        code: 'HSK1',
-        name: 'Tiếng Trung HSK 1',
-        level: CourseLevel.HSK1,
-        defaultSessions: 24,
-      })
-      .expect(201);
-
-    const hsk2 = await request(server)
-      .post('/api/v1/courses')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({
-        code: 'HSK2',
-        name: 'Tiếng Trung HSK 2',
-        level: CourseLevel.HSK2,
-        defaultSessions: 30,
-      })
-      .expect(201);
-
     const classA = await request(server)
       .post('/api/v1/classes')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         code: 'HSK1-K26-01',
-        courseId: hsk1.body.id,
+        level: AcademicLevel.HSK1,
         teacherId: teacher2.id,
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:00',
@@ -791,7 +705,8 @@ describe('Phase 3 E2E — HSK Courses Catalog, Class Lifecycle, Enrollments, BOL
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         code: 'HSK2-K26-01',
-        courseId: hsk2.body.id,
+        level: AcademicLevel.HSK2,
+        totalSessions: 30,
         teacherId: teacher1.id,
         scheduleDays: [2, 4, 6],
         scheduleStartTime: '19:30',
@@ -939,7 +854,8 @@ describe('Phase 3 E2E — HSK Courses Catalog, Class Lifecycle, Enrollments, BOL
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         code: 'HSK2-K26-02',
-        courseId: hsk2.body.id,
+        level: AcademicLevel.HSK2,
+        totalSessions: 30,
         teacherId: teacher2.id,
         scheduleDays: [2, 4, 6],
         scheduleStartTime: '18:00',
@@ -1049,23 +965,12 @@ describe('Phase 3 E2E — HSK Courses Catalog, Class Lifecycle, Enrollments, BOL
       .expect(200);
     const compositeToken = extractAuthCookie(compositeLogin).jwtToken;
 
-    const hsk1 = await request(server)
-      .post('/api/v1/courses')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({
-        code: 'HSK1',
-        name: 'Tiếng Trung HSK 1',
-        level: CourseLevel.HSK1,
-        defaultSessions: 24,
-      })
-      .expect(201);
-
     const classA = await request(server)
       .post('/api/v1/classes')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         code: 'HSK1-K26-01',
-        courseId: hsk1.body.id,
+        level: AcademicLevel.HSK1,
         teacherId: teacher1.id,
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:00',
@@ -1129,23 +1034,12 @@ describe('Phase 3 E2E — HSK Courses Catalog, Class Lifecycle, Enrollments, BOL
   it('Scenario 6 (Hardening): excludeClassId, live getClassById scheduleConflictWarning, future enrollment date blocks, inactive student transfer block, and same-day transfer reopen', async () => {
     const { server, teacher1, teacher2, student1, student2, adminToken } = await seedActors();
 
-    const hsk1 = await request(server)
-      .post('/api/v1/courses')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({
-        code: 'HSK1-HARDEN',
-        name: 'HSK 1 Hardening',
-        level: CourseLevel.HSK1,
-        defaultSessions: 24,
-      })
-      .expect(201);
-
     const class1 = await request(server)
       .post('/api/v1/classes')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         code: 'HSK1-H1',
-        courseId: hsk1.body.id,
+        level: AcademicLevel.HSK1,
         teacherId: teacher1.id,
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:00',
@@ -1160,7 +1054,7 @@ describe('Phase 3 E2E — HSK Courses Catalog, Class Lifecycle, Enrollments, BOL
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         code: 'HSK1-H2',
-        courseId: hsk1.body.id,
+        level: AcademicLevel.HSK1,
         teacherId: teacher1.id,
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:30',
@@ -1176,7 +1070,7 @@ describe('Phase 3 E2E — HSK Courses Catalog, Class Lifecycle, Enrollments, BOL
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         code: 'HSK1-H3',
-        courseId: hsk1.body.id,
+        level: AcademicLevel.HSK1,
         teacherId: teacher2.id,
         scheduleDays: [2, 4],
         scheduleStartTime: '09:00',
@@ -1264,24 +1158,13 @@ describe('Phase 3 E2E — HSK Courses Catalog, Class Lifecycle, Enrollments, BOL
       formatIsoDateUtc(new Date(today.getTime() + (daysToNextMonday + offset) * 86_400_000));
     const reassignmentDate = formatIsoDateUtc(today);
 
-    const hsk1 = await request(server)
-      .post('/api/v1/courses')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({
-        code: 'HSK1-D5',
-        name: 'HSK 1 Dev 5',
-        level: CourseLevel.HSK1,
-        defaultSessions: 6,
-      })
-      .expect(201);
-
     // 1. Class A starts with 6 sessions on Mon/Wed/Fri 18:00-19:30 starting next Monday
     const classA = await request(server)
       .post('/api/v1/classes')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         code: 'HSK1-D5-A',
-        courseId: hsk1.body.id,
+        level: AcademicLevel.HSK1,
         teacherId: teacher1.id,
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:00',
@@ -1298,7 +1181,7 @@ describe('Phase 3 E2E — HSK Courses Catalog, Class Lifecycle, Enrollments, BOL
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         code: 'HSK1-D5-B',
-        courseId: hsk1.body.id,
+        level: AcademicLevel.HSK1,
         teacherId: teacher2.id,
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:30',
@@ -1333,7 +1216,7 @@ describe('Phase 3 E2E — HSK Courses Catalog, Class Lifecycle, Enrollments, BOL
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         code: 'HSK1-D5-D',
-        courseId: hsk1.body.id,
+        level: AcademicLevel.HSK1,
         teacherId: teacher1.id,
         scheduleDays: [6],
         scheduleStartTime: '14:00',
@@ -1349,7 +1232,7 @@ describe('Phase 3 E2E — HSK Courses Catalog, Class Lifecycle, Enrollments, BOL
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
         code: 'HSK1-D5-C',
-        courseId: hsk1.body.id,
+        level: AcademicLevel.HSK1,
         teacherId: teacher2.id,
         scheduleDays: [2, 4],
         scheduleStartTime: '08:00',

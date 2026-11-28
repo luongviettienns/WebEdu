@@ -42,7 +42,7 @@ export function formatClassStatusLabel(status: ClassStatus): string {
 
 export function validateClassFormInput(input: {
   code: string;
-  courseId: string;
+  level: string;
   teacherId: string;
   scheduleDays: readonly number[];
   scheduleStartTime: string;
@@ -56,8 +56,8 @@ export function validateClassFormInput(input: {
   if (!/^[A-Z0-9_.-]{2,20}$/.test(input.code)) {
     return { field: 'class-code', message: 'Mã lớp học phải từ 2 đến 20 ký tự (chữ in hoa, số, dấu chấm, gạch ngang hoặc gạch dưới)' };
   }
-  if (!input.courseId) {
-    return { field: 'class-course', message: 'Vui lòng chọn khóa học HSK' };
+  if (!input.level) {
+    return { field: 'class-level', message: 'Vui lòng chọn cấp độ lớp học' };
   }
   if (input.scheduleDays.length === 0) {
     return { field: 'class-schedule-days', message: 'Vui lòng chọn ít nhất 1 ngày học trong tuần' };

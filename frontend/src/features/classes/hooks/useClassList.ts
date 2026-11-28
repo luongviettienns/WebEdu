@@ -7,6 +7,7 @@ import {
   type ClassStatus,
 } from '@/features/classes/api/classes.api';
 import { useDebounce } from '@/features/common/hooks/useDebounce';
+import type { AcademicLevel } from '@/lib/academic-level';
 import { buildQueryString, extractErrorMessage, peekPortalCache } from '@/lib/api-client';
 
 export interface UseClassListOptions {
@@ -40,7 +41,7 @@ export function useClassList({
   );
   const [page, setPage] = useState(1);
   const [search, setSearchRaw] = useState('');
-  const [courseId, setCourseIdRaw] = useState('');
+  const [level, setLevelRaw] = useState<AcademicLevel | ''>('');
   const [status, setStatusRaw] = useState<ClassStatus | ''>('');
   const [includeEnded, setIncludeEndedRaw] = useState(false);
   const [loading, setLoading] = useState(() => !peekPortalCache(defaultEndpoint));
@@ -60,7 +61,7 @@ export function useClassList({
       })}`;
       if (
         debouncedSearch.trim() ||
-        courseId ||
+        level ||
         status ||
         includeEnded ||
         page > 1 ||
@@ -73,7 +74,7 @@ export function useClassList({
         const res = await listClasses(
           {
             search: debouncedSearch.trim() || undefined,
-            courseId: courseId || undefined,
+            level: level || undefined,
             status: status || undefined,
             teacherId: fixedTeacherId,
             includeEnded: includeEnded || status === 'COMPLETED' || status === 'ARCHIVED',
@@ -102,7 +103,7 @@ export function useClassList({
     return () => controller.abort();
   }, [
     debouncedSearch,
-    courseId,
+    level,
     status,
     includeEnded,
     page,
@@ -117,8 +118,8 @@ export function useClassList({
     setSearchRaw(value);
     setPage(1);
   }, []);
-  const setCourseId = useCallback((value: string) => {
-    setCourseIdRaw(value);
+  const setLevel = useCallback((value: AcademicLevel | '') => {
+    setLevelRaw(value);
     setPage(1);
   }, []);
   const setStatus = useCallback((value: ClassStatus | '') => {
@@ -131,14 +132,14 @@ export function useClassList({
   }, []);
   const clearFilters = useCallback(() => {
     setSearchRaw('');
-    setCourseIdRaw('');
+    setLevelRaw('');
     setStatusRaw('');
     setIncludeEndedRaw(false);
     setPage(1);
   }, []);
   const refresh = useCallback(() => setTick((t) => t + 1), []);
 
-  const hasActiveFilters = Boolean(search.trim() || courseId || status || includeEnded);
+  const hasActiveFilters = Boolean(search.trim() || level || status || includeEnded);
 
   return {
     items,
@@ -146,9 +147,9 @@ export function useClassList({
     page,
     pageSize,
     setPage,
-    filters: { search, courseId, status, includeEnded },
+    filters: { search, level, status, includeEnded },
     setSearch,
-    setCourseId,
+    setLevel,
     setStatus,
     setIncludeEnded,
     clearFilters,

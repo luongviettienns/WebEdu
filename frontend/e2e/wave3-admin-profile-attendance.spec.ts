@@ -447,10 +447,10 @@ test.describe('Wave 3 Task 7 — Profile <16/OTP, SystemSettings Filters & Atten
             id: 'log-5',
             actorName: 'Tổng Quản Trị',
             actingRole: 'SUPERADMIN',
-            action: 'COURSE_CREATED',
-            targetType: 'Course',
-            targetId: 'fake-course-id',
-            targetLabel: 'Tiếng Trung sơ cấp (HSK1)',
+            action: 'CLASS_UPDATED',
+            targetType: 'Assessment',
+            targetId: 'fake-asm-id',
+            targetLabel: 'Đề kiểm tra HSK1',
             createdAt: '2026-11-13T10:01:00.000Z',
           },
         ];
@@ -526,7 +526,7 @@ test.describe('Wave 3 Task 7 — Profile <16/OTP, SystemSettings Filters & Atten
     await expect(auditBody.getByText('UPDATE_SYSTEM_CONFIG')).toBeVisible();
     await expect(auditBody.getByRole('cell', { name: 'Trương Mỹ Lan Tài khoản' })).toBeVisible();
     await expect(auditBody.getByRole('cell', { name: 'HSK1-K26-01 Lớp học' })).toBeVisible();
-    await expect(auditBody.getByRole('cell', { name: 'Tiếng Trung sơ cấp (HSK1) Khóa học' })).toBeVisible();
+    await expect(auditBody.getByRole('cell', { name: 'Đề kiểm tra HSK1 Đề kiểm tra' })).toBeVisible();
     await expect(auditBody.getByText('#teacher-')).toHaveCount(0);
     await auditSection.getByLabel('Lọc theo hành động').selectOption('UPDATE_MY_PROFILE');
     await expect(auditBody.getByText('UPDATE_MY_PROFILE')).toBeVisible();
@@ -567,14 +567,12 @@ test.describe('Wave 3 Task 7 — Profile <16/OTP, SystemSettings Filters & Atten
       id: 'cls-1',
       code: 'HSK1-K26-01',
       status: 'ACTIVE',
-      courseId: 'crs-1',
-      course: {
-        id: 'crs-1',
-        code: 'HSK1',
-        name: 'Tiếng Trung HSK 1',
-        level: 'HSK1',
-        defaultSessions: 24,
-      },
+      level: 'HSK1',
+      levelLabel: 'HSK 1',
+      miniTestWeight: 20,
+      midtermWeight: 30,
+      finalWeight: 50,
+      passingScore: 5,
       teacherId: 'teacher-1',
       teacher: {
         id: 'teacher-1',
@@ -634,7 +632,7 @@ test.describe('Wave 3 Task 7 — Profile <16/OTP, SystemSettings Filters & Atten
     const matrix = {
       classId: 'cls-1',
       classCode: 'HSK1-K26-01',
-      courseName: 'Tiếng Trung HSK 1',
+      levelLabel: 'HSK 1',
       totalSessionsTarget: 24,
       editedRecordKeys: ['sv-1:ses-1'],
       sessions: [
@@ -710,7 +708,7 @@ test.describe('Wave 3 Task 7 — Profile <16/OTP, SystemSettings Filters & Atten
         id: 'ses-2',
         classId: 'cls-1',
         classCode: 'HSK1-K26-01',
-        courseName: 'Tiếng Trung HSK 1',
+        levelLabel: 'HSK 1',
         teacherName: 'Trương Mỹ Lan',
         sessionNumber: 2,
         type: 'MAIN',

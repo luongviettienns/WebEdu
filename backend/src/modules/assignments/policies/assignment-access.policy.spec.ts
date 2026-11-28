@@ -1,5 +1,5 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
-import { AssessmentStatus, ClassStatus, EnrollmentStatus, Role, UserStatus } from '@prisma/client';
+import { AcademicLevel, AssessmentStatus, ClassStatus, EnrollmentStatus, Role, UserStatus } from '@prisma/client';
 import { describe, expect, it, vi } from 'vitest';
 import type { AuthenticatedUser } from '../../../common/auth/auth.types.js';
 import { AssignmentAccessPolicy, type DbClient } from './assignment-access.policy.js';
@@ -25,9 +25,8 @@ function makeClassRecord(overrides?: {
     id: 'class-1',
     code: 'HSK1-K26-01',
     teacherId: overrides?.teacherId ?? 'teacher-lead',
-    courseId: 'course-1',
+    level: AcademicLevel.HSK1,
     status: ClassStatus.ACTIVE,
-    course: { name: 'Tiếng Trung HSK 1' },
     ...(overrides?.coTeacherIds
       ? { teacherHistory: overrides.coTeacherIds.map((teacherId) => ({ teacherId })) }
       : {}),
@@ -53,7 +52,7 @@ describe('AssignmentAccessPolicy', () => {
   const policy = new AssignmentAccessPolicy();
 
   describe('loadClassForAccess', () => {
-    it('loads the class with course name without querying teacherHistory', async () => {
+    it('loads the class with level without querying teacherHistory', async () => {
       const cls = makeClassRecord();
       const { db, findUnique } = makeDbMock({ classRecord: cls });
 
@@ -66,9 +65,8 @@ describe('AssignmentAccessPolicy', () => {
           id: true,
           code: true,
           teacherId: true,
-          courseId: true,
+          level: true,
           status: true,
-          course: { select: { name: true } },
         },
       });
     });

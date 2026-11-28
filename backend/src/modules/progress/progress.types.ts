@@ -1,7 +1,7 @@
 import type {
+  AcademicLevel,
   AssessmentType,
   ClassStatus,
-  CourseLevel,
   EnrollmentStatus,
   SessionStatus,
   SubmissionStatus,
@@ -73,8 +73,8 @@ export interface PublishedResultItemDto {
 export interface StudentProgressSelectedClassDto {
   classId: string;
   classCode: string;
-  courseName: string;
-  courseLevel: CourseLevel;
+  level: AcademicLevel;
+  levelLabel: string;
   teacherName: string;
   status: ClassStatus;
   enrollmentStatus: EnrollmentStatus;
@@ -91,7 +91,8 @@ export interface StudentProgressSelectedClassDto {
 export interface StudentClassHistoryItemDto {
   classId: string;
   classCode: string;
-  courseName: string;
+  level: AcademicLevel;
+  levelLabel: string;
   teacherName: string;
   enrollmentStatus: EnrollmentStatus;
   classStatus: ClassStatus;
@@ -137,7 +138,8 @@ export interface ClassProgressStudentRowDto {
 export interface ClassProgressSummaryDto {
   classId: string;
   classCode: string;
-  courseName: string;
+  level: AcademicLevel;
+  levelLabel: string;
   teacherName: string;
   status: ClassStatus;
   completedSessionsCount: number;
@@ -158,7 +160,8 @@ export interface AdminOverviewSessionDto {
   id: string;
   classId: string;
   classCode: string;
-  courseName: string;
+  level: AcademicLevel;
+  levelLabel: string;
   teacherName: string;
   sessionNumber: number | null;
   sessionDate: string;
@@ -172,8 +175,8 @@ export interface AdminOverviewSessionDto {
 export interface AdminOverviewClassItemDto {
   classId: string;
   classCode: string;
-  courseId: string;
-  courseName: string;
+  level: AcademicLevel;
+  levelLabel: string;
   teacherId: string;
   teacherName: string;
   status: ClassStatus;
@@ -199,7 +202,6 @@ export interface AdminOverviewResponseDto {
   todaySessions: AdminOverviewSessionDto[];
   upcomingSessions: AdminOverviewSessionDto[];
   filterOptions: {
-    courses: Array<{ id: string; code: string; name: string }>;
     teachers: Array<{ id: string; fullName: string }>;
   };
 }

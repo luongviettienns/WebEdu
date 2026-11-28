@@ -208,21 +208,21 @@ describe('AllExceptionsFilter (RFC 7807 Problem Details)', () => {
       return { host, jsonMock, statusMock };
     };
 
-    // Course code conflict
-    const courseHost = makeHost('/api/v1/courses');
-    const courseErr = Object.assign(new Error('Unique constraint failed on the fields: (`code`)'), {
+    // Class code conflict (by target field)
+    const codeHost = makeHost('/api/v1/classes');
+    const codeErr = Object.assign(new Error('Unique constraint failed on the fields: (`code`)'), {
       code: 'P2002',
-      meta: { target: ['code'], modelName: 'Course' },
+      meta: { target: ['code'], modelName: 'Class' },
     });
-    filter.catch(courseErr, courseHost.host);
-    expect(courseHost.statusMock).toHaveBeenCalledWith(HttpStatus.CONFLICT);
-    expect(courseHost.jsonMock).toHaveBeenCalledWith(
+    filter.catch(codeErr, codeHost.host);
+    expect(codeHost.statusMock).toHaveBeenCalledWith(HttpStatus.CONFLICT);
+    expect(codeHost.jsonMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        detail: 'Mã khóa học đã tồn tại trong hệ thống',
+        detail: 'Mã lớp học đã tồn tại trong hệ thống',
       }),
     );
 
-    // Class code conflict
+    // Class code conflict (by constraint name)
     const classHost = makeHost('/api/v1/classes');
     const classErr = Object.assign(new Error('Unique constraint failed on the constraint: (`classes_code_key`)'), {
       code: 'P2002',

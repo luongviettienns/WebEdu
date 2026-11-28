@@ -1,11 +1,11 @@
-export interface CourseGradingFormValues {
+export interface ClassGradingFormValues {
   miniTestWeight: string;
   midtermWeight: string;
   finalWeight: string;
   passingScore: string;
 }
 
-export interface ParsedCourseGradingValues {
+export interface ParsedClassGradingValues {
   miniTestWeight: number;
   midtermWeight: number;
   finalWeight: number;
@@ -20,8 +20,8 @@ function parseIntegerWeight(raw: string): number | null {
   return num;
 }
 
-export function summarizeCourseWeights(
-  values: Pick<CourseGradingFormValues, 'miniTestWeight' | 'midtermWeight' | 'finalWeight'>,
+export function summarizeClassWeights(
+  values: Pick<ClassGradingFormValues, 'miniTestWeight' | 'midtermWeight' | 'finalWeight'>,
 ): { sum: number | null; isValid: boolean } {
   const m = parseIntegerWeight(values.miniTestWeight);
   const mid = parseIntegerWeight(values.midtermWeight);
@@ -52,9 +52,9 @@ export function formatPassingScore(value: number | null | undefined): string {
     : roundedHundredths.toFixed(2);
 }
 
-export function validateCourseGradingInputs(
-  values: CourseGradingFormValues,
-): { ok: true; data: ParsedCourseGradingValues } | { ok: false; error: string; field: string } {
+export function validateClassGradingInputs(
+  values: ClassGradingFormValues,
+): { ok: true; data: ParsedClassGradingValues } | { ok: false; error: string; field: string } {
   const miniTestWeight = parseIntegerWeight(values.miniTestWeight);
   const midtermWeight = parseIntegerWeight(values.midtermWeight);
   const finalWeight = parseIntegerWeight(values.finalWeight);
@@ -63,8 +63,8 @@ export function validateCourseGradingInputs(
     return {
       ok: false,
       field: miniTestWeight === null
-        ? 'course-mini-test-weight'
-        : midtermWeight === null ? 'course-midterm-weight' : 'course-final-weight',
+        ? 'class-mini-test-weight'
+        : midtermWeight === null ? 'class-midterm-weight' : 'class-final-weight',
       error: 'Tỷ trọng Mini-test, Giữa kỳ và Cuối kỳ phải là số nguyên từ 0 đến 100%',
     };
   }
@@ -72,7 +72,7 @@ export function validateCourseGradingInputs(
   if (miniTestWeight + midtermWeight + finalWeight !== 100) {
     return {
       ok: false,
-      field: 'course-weight-total',
+      field: 'class-weight-total',
       error: 'Tổng tỷ trọng Mini-test + Giữa kỳ + Cuối kỳ phải bằng 100%',
     };
   }
@@ -87,7 +87,7 @@ export function validateCourseGradingInputs(
   ) {
     return {
       ok: false,
-      field: 'course-passing-score',
+      field: 'class-passing-score',
       error: 'Điểm Đạt (thang 10) phải là số từ 0 đến 10',
     };
   }

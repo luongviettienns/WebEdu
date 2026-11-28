@@ -1,4 +1,5 @@
-import { AttendanceStatus, EnrollmentStatus, Role, SessionStatus, SessionType } from '@prisma/client';
+import { AcademicLevel, AttendanceStatus, EnrollmentStatus, Role, SessionStatus, SessionType } from '@prisma/client';
+import { getAcademicLevelLabel } from '../../../common/academic/academic-level.util.js';
 import {
   calculateTeacherAttendanceDeadline,
   formatDateTimeVn,
@@ -28,9 +29,9 @@ export interface SessionAttendanceSheetEntity {
   class: {
     id: string;
     code: string;
+    level: AcademicLevel;
     status: string;
     teacherId: string;
-    course: { name: string };
     teacher: { fullName: string };
   };
   attendanceRecords: Array<{
@@ -136,7 +137,8 @@ export function mapSessionAttendanceSheet(
       id: session.id,
       classId: session.classId,
       classCode: session.class.code,
-      courseName: session.class.course.name,
+      level: session.class.level,
+      levelLabel: getAcademicLevelLabel(session.class.level),
       teacherName: session.class.teacher.fullName,
       sessionNumber: session.sessionNumber,
       type: session.type,

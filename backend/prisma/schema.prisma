@@ -31,7 +31,7 @@ enum UserStatus {
   INACTIVE
 }
 
-enum CourseLevel {
+enum AcademicLevel {
   HSK1
   HSK2
   HSK3
@@ -292,49 +292,30 @@ model AuthRateLimit {
   @@map("auth_rate_limits")
 }
 
-model Course {
-  id              String      @id @default(uuid())
-  code            String      @unique @db.VarChar(30)
-  name            String      @db.VarChar(150)
-  level           CourseLevel
-  defaultSessions Int?        @map("default_sessions")
-  miniTestWeight  Int         @default(20) @map("mini_test_weight")
-  midtermWeight   Int         @default(30) @map("midterm_weight")
-  finalWeight     Int         @default(50) @map("final_weight")
-  passingScore    Float       @default(5) @map("passing_score")
-  description     String?     @db.Text
-  isActive        Boolean     @default(true) @map("is_active")
-  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
-
-  classes     Class[]
-  assessments Assessment[]
-
-  @@index([isActive, level])
-  @@map("courses")
-}
-
 model Class {
-  id                String      @id @default(uuid())
-  code              String      @unique @db.VarChar(20)
-  courseId          String      @map("course_id")
+  id                String        @id @default(uuid())
+  code              String        @unique @db.VarChar(20)
+  level             AcademicLevel
   // Denormalized current lead teacher pointer synced atomically inside assignment transactions with the open ClassTeacherAssignment (assignedTo IS NULL).
-  teacherId         String      @map("teacher_id")
-  status            ClassStatus @default(UPCOMING)
-  startDate         DateTime    @map("start_date") @db.Date
-  totalSessions     Int         @default(24) @map("total_sessions")
-  scheduleDays      Int[]       @default([1, 3, 5]) @map("schedule_days")
-  scheduleStartTime String      @default("18:00") @map("schedule_start_time") @db.VarChar(5)
-  scheduleEndTime   String      @default("19:30") @map("schedule_end_time") @db.VarChar(5)
-  expectedEndDate   DateTime?   @map("expected_end_date") @db.Date
-  actualEndDate     DateTime?   @map("actual_end_date") @db.Date
-  closedReason      String?     @map("closed_reason") @db.VarChar(255)
-  closedAt          DateTime?   @map("closed_at") @db.Timestamptz(3)
-  notes             String?     @db.Text
-  createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt         DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  teacherId         String        @map("teacher_id")
+  status            ClassStatus   @default(UPCOMING)
+  startDate         DateTime      @map("start_date") @db.Date
+  totalSessions     Int           @default(24) @map("total_sessions")
+  scheduleDays      Int[]         @default([1, 3, 5]) @map("schedule_days")
+  scheduleStartTime String        @default("18:00") @map("schedule_start_time") @db.VarChar(5)
+  scheduleEndTime   String        @default("19:30") @map("schedule_end_time") @db.VarChar(5)
+  miniTestWeight    Int           @default(20) @map("mini_test_weight")
+  midtermWeight     Int           @default(30) @map("midterm_weight")
+  finalWeight       Int           @default(50) @map("final_weight")
+  passingScore      Float         @default(5) @map("passing_score")
+  expectedEndDate   DateTime?     @map("expected_end_date") @db.Date
+  actualEndDate     DateTime?     @map("actual_end_date") @db.Date
+  closedReason      String?       @map("closed_reason") @db.VarChar(255)
+  closedAt          DateTime?     @map("closed_at") @db.Timestamptz(3)
+  notes             String?       @db.Text
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  course            Course                   @relation(fields: [courseId], references: [id], onDelete: Restrict)
   teacher           User                     @relation("ClassTeacher", fields: [teacherId], references: [id], onDelete: Restrict)
   enrollments       Enrollment[]
   currentStudents   StudentProfile[]         @relation("CurrentStudentClass")
@@ -345,7 +326,7 @@ model Class {
   classAssignments  ClassAssignment[]
 
   @@index([teacherId, status])
-  @@index([courseId])
+  @@index([status, level])
   @@index([status])
   @@map("classes")
 }
@@ -526,7 +507,7 @@ model Assessment {
   title              String           @db.VarChar(200)
   description        String?          @db.VarChar(2000)
   type               AssessmentType
-  courseId           String           @map("course_id")
+  level              AcademicLevel
   durationMinutes    Int?             @map("duration_minutes")
   status             AssessmentStatus @default(DRAFT)
   isLocked           Boolean          @default(false) @map("is_locked")
@@ -536,13 +517,12 @@ model Assessment {
   createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  course    Course     @relation(fields: [courseId], references: [id], onDelete: Restrict)
-  createdBy   User         @relation("AssessmentAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+  createdBy        User              @relation("AssessmentAuthor", fields: [createdById], references: [id], onDelete: Restrict)
   questions        Question[]
   mediaAssets      MediaAsset[]
   classAssignments ClassAssignment[]
 
-  @@index([courseId, status])
+  @@index([level, status])
   @@index([createdById])
   @@map("assessments")
 }

@@ -43,7 +43,6 @@ export class StudentEnrollmentService {
     const classes = await this.prisma.class.findMany({
       where: { status: { in: [ClassStatus.UPCOMING, ClassStatus.ACTIVE] } },
       include: {
-        course: { select: { name: true, level: true } },
         teacher: { select: { fullName: true } },
         _count: {
           select: {

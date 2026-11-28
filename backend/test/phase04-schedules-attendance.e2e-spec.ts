@@ -2,9 +2,9 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import bcrypt from 'bcryptjs';
 import {
+  AcademicLevel,
   AttendanceStatus,
   ClassStatus,
-  CourseLevel,
   EnrollmentStatus,
   Role,
   SessionStatus,
@@ -115,10 +115,6 @@ describe('Phase 4 HTTP E2E — Schedules, Attendance, 2-Day Window & 30% Warning
         }),
       ]);
 
-    const course = await harness.prisma.course.create({
-      data: { code: 'HSK1-P4', name: 'Tiếng Trung HSK 1 P4', level: CourseLevel.HSK1, defaultSessions: 10 },
-    });
-
     const [adminCookie, leadCookie, otherTeacherCookie, studentCookie, otherStudentCookie, saCookie] =
       await Promise.all([
         loginAs(admin.email, 'Pass@12345'),
@@ -136,7 +132,7 @@ describe('Phase 4 HTTP E2E — Schedules, Attendance, 2-Day Window & 30% Warning
       .set('Origin', 'http://localhost:3000')
       .send({
         code: 'HSK1-P4-01',
-        courseId: course.id,
+        level: AcademicLevel.HSK1,
         teacherId: teacherLead.id,
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:00',

@@ -45,7 +45,7 @@ export function SessionDetailModal({
   return (
     <BaseDialog
       eyebrow={`${session.sessionNumber ? `Buổi ${session.sessionNumber}` : 'Buổi đã hủy'} · ${session.classCode}`}
-      title={`${session.classCode} — ${session.courseName}`}
+      title={`${session.classCode} — ${session.levelLabel}`}
       onClose={onClose}
       maxWidthClass="max-w-lg"
     >

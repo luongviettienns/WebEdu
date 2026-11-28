@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, NotFoundException, StreamableFile } from '@nestjs/common';
-import { AssessmentStatus, AssessmentType, MediaKind, QuestionType, Role } from '@prisma/client';
+import { AcademicLevel, AssessmentStatus, AssessmentType, MediaKind, QuestionType, Role } from '@prisma/client';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -17,7 +17,7 @@ const baseRow = {
   title: 'Đề 100%',
   description: null,
   type: AssessmentType.HOMEWORK,
-  courseId: 'c-1',
+  level: AcademicLevel.HSK1,
   durationMinutes: 45,
   status: AssessmentStatus.DRAFT,
   isLocked: false,
@@ -31,10 +31,8 @@ const baseRow = {
 };
 
 function makeFullPrisma(overrides: Partial<Record<string, unknown>> = {}) {
-  const course = { findUnique: vi.fn(async () => ({ id: 'c-1', isActive: true })) };
   const tx = {
     $queryRaw: vi.fn(async () => []),
-    course,
     assessment: {
       findUnique: vi.fn(async () => baseRow),
       create: vi.fn(async (a: { data: Record<string, unknown> }) => ({ ...baseRow, id: 'asm-copy', ...a.data })),
@@ -60,7 +58,6 @@ function makeFullPrisma(overrides: Partial<Record<string, unknown>> = {}) {
     },
   };
   return {
-    course,
     assessment: {
       ...tx.assessment,
       findMany: vi.fn(async () => [{ ...baseRow, questions: [{ points: 2 }] }]),
@@ -88,14 +85,13 @@ describe('Assessment & Question services extended coverage', () => {
     const prisma = makeFullPrisma();
     const svc = new AssessmentCrudService(prisma as never, schemaPolicy);
 
-    await expect(svc.create({ title: '  ', type: AssessmentType.HOMEWORK, courseId: 'c-1' }, owner.id)).rejects.toThrow(BadRequestException);
-    prisma.course.findUnique.mockResolvedValueOnce(null as never);
-    await expect(svc.create({ title: 'OK', type: AssessmentType.HOMEWORK, courseId: 'c-1' }, owner.id)).rejects.toThrow(NotFoundException);
+    await expect(svc.create({ title: '  ', type: AssessmentType.HOMEWORK, level: AcademicLevel.HSK1 }, owner.id)).rejects.toThrow(BadRequestException);
+    await expect(svc.create({ title: 'OK', type: AssessmentType.HOMEWORK, level: 'BAD_LEVEL' as never }, owner.id)).rejects.toThrow(BadRequestException);
 
-    const created = await svc.create({ title: ' Đề mới ', description: '  ', type: AssessmentType.HOMEWORK, courseId: 'c-1' }, owner.id);
+    const created = await svc.create({ title: ' Đề mới ', description: '  ', type: AssessmentType.HOMEWORK, level: AcademicLevel.HSK1 }, owner.id);
     expect(created.id).toBe('asm-copy');
 
-    await svc.list({ search: '100% _', type: AssessmentType.HOMEWORK, courseId: 'c-1', status: AssessmentStatus.DRAFT }, owner);
+    await svc.list({ search: '100% _', type: AssessmentType.HOMEWORK, level: AcademicLevel.HSK1, status: AssessmentStatus.DRAFT }, owner);
     expect(prisma.assessment.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({

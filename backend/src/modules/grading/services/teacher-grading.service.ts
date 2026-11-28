@@ -72,7 +72,7 @@ export class TeacherGradingService {
                 questions: { orderBy: { position: 'asc' }, select: QUESTION_SELECT_FOR_GRADING },
               },
             },
-            class: { select: { code: true, course: { select: { name: true } } } },
+            class: { select: { code: true, level: true } },
           },
         },
         answers: true,

@@ -44,7 +44,7 @@ const ASSIGNMENT_INCLUDE = {
       },
     },
   },
-  class: { select: { code: true, status: true, course: { select: { name: true } } } },
+  class: { select: { code: true, status: true, level: true } },
 } satisfies Prisma.ClassAssignmentInclude;
 
 const openClass = (status: ClassStatus) => status === ClassStatus.UPCOMING || status === ClassStatus.ACTIVE;

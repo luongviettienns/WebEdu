@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { AssessmentType, QuestionType, Role, UserStatus } from '@prisma/client';
+import { AcademicLevel, AssessmentType, QuestionType, Role, UserStatus } from '@prisma/client';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { describe, expect, it, vi } from 'vitest';
@@ -53,7 +53,7 @@ function makeController() {
 describe('AssessmentsController unit coverage', () => {
   it('delegates CRUD, import, media and question endpoints and validates missing uploads', async () => {
     const { ctrl, assessments, questions, imports } = makeController();
-    const importDto = { type: AssessmentType.HOMEWORK, courseId: 'c-1' };
+    const importDto = { type: AssessmentType.HOMEWORK, level: AcademicLevel.HSK1 };
 
     expect(() => ctrl.importDocument(teacher, undefined, importDto)).toThrow(BadRequestException);
     const latin1Name = Buffer.from('Đề HSK1.docx', 'utf8').toString('latin1');
@@ -71,7 +71,7 @@ describe('AssessmentsController unit coverage', () => {
     await expect(ctrl.listMedia(teacher, 'a-1')).resolves.toEqual([{ id: 'm-1' }]);
     await expect(ctrl.streamMedia(teacher, 'a-1', 'm-1')).resolves.toBe('media-stream');
 
-    await ctrl.create(teacher, { title: 'Đề 1', type: AssessmentType.HOMEWORK, courseId: 'c-1' });
+    await ctrl.create(teacher, { title: 'Đề 1', type: AssessmentType.HOMEWORK, level: AcademicLevel.HSK1 });
     await ctrl.list(teacher, {});
     await ctrl.getDetail(teacher, 'a-1');
     await ctrl.update(teacher, 'a-1', { title: 'Mới' });

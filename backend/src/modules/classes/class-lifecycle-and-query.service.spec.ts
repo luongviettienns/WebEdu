@@ -5,9 +5,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  AcademicLevel,
   AttendanceStatus,
   ClassStatus,
-  CourseLevel,
   EnrollmentStatus,
   Role,
   SessionChangeAction,
@@ -20,15 +20,6 @@ import { ClassQueryService } from './services/class-query.service.js';
 import { ClassLifecycleService } from './services/class-lifecycle.service.js';
 import type { PrismaService } from '../../common/prisma/prisma.service.js';
 import type { AuthenticatedUser } from '../../common/auth/auth.types.js';
-
-interface MockCourseRecord {
-  id: string;
-  code: string;
-  name: string;
-  level: CourseLevel;
-  defaultSessions: number | null;
-  isActive: boolean;
-}
 
 interface MockStudentProfile {
   id: string;
@@ -51,7 +42,11 @@ interface MockUserRecord {
 interface MockClassRecord {
   id: string;
   code: string;
-  courseId: string;
+  level: AcademicLevel;
+  miniTestWeight: number;
+  midtermWeight: number;
+  finalWeight: number;
+  passingScore: number;
   teacherId: string;
   status: ClassStatus;
   startDate: Date;
@@ -119,7 +114,6 @@ describe('ClassAccessService, ClassQueryService & ClassLifecycleService', () => 
   let queryService: ClassQueryService;
   let lifecycleService: ClassLifecycleService;
 
-  let coursesStore: Map<string, MockCourseRecord>;
   let usersStore: Map<string, MockUserRecord>;
   let classesStore: Map<string, MockClassRecord>;
   let enrollmentsStore: MockEnrollmentRecord[];
@@ -195,30 +189,6 @@ describe('ClassAccessService, ClassQueryService & ClassLifecycleService', () => 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-31T05:00:00.000Z'));
-    coursesStore = new Map([
-      [
-        'course-hsk1',
-        {
-          id: 'course-hsk1',
-          code: 'HSK1',
-          name: 'Tiếng Trung HSK 1',
-          level: CourseLevel.HSK1,
-          defaultSessions: 24,
-          isActive: true,
-        },
-      ],
-      [
-        'course-hsk2',
-        {
-          id: 'course-hsk2',
-          code: 'HSK2',
-          name: 'Tiếng Trung HSK 2',
-          level: CourseLevel.HSK2,
-          defaultSessions: 30,
-          isActive: true,
-        },
-      ],
-    ]);
 
     usersStore = new Map([
       [
@@ -335,7 +305,11 @@ describe('ClassAccessService, ClassQueryService & ClassLifecycleService', () => 
         {
           id: 'class-active-1',
           code: 'HSK1-K26-01',
-          courseId: 'course-hsk1',
+          level: AcademicLevel.HSK1,
+          miniTestWeight: 20,
+          midtermWeight: 30,
+          finalWeight: 50,
+          passingScore: 5,
           teacherId: 'teacher-01',
           status: ClassStatus.ACTIVE,
           startDate: new Date('2026-10-01T00:00:00.000Z'),
@@ -357,7 +331,11 @@ describe('ClassAccessService, ClassQueryService & ClassLifecycleService', () => 
         {
           id: 'class-other',
           code: 'HSK1-K26-02',
-          courseId: 'course-hsk1',
+          level: AcademicLevel.HSK1,
+          miniTestWeight: 20,
+          midtermWeight: 30,
+          finalWeight: 50,
+          passingScore: 5,
           teacherId: 'teacher-02',
           status: ClassStatus.UPCOMING,
           startDate: new Date('2026-11-15T00:00:00.000Z'),
@@ -379,7 +357,11 @@ describe('ClassAccessService, ClassQueryService & ClassLifecycleService', () => 
         {
           id: 'class-completed-1',
           code: 'HSK2-K25-99',
-          courseId: 'course-hsk2',
+          level: AcademicLevel.HSK2,
+          miniTestWeight: 20,
+          midtermWeight: 30,
+          finalWeight: 50,
+          passingScore: 5,
           teacherId: 'teacher-01',
           status: ClassStatus.COMPLETED,
           startDate: new Date('2026-06-01T00:00:00.000Z'),
@@ -487,7 +469,7 @@ describe('ClassAccessService, ClassQueryService & ClassLifecycleService', () => 
       if (typeof where.teacherId === 'string' && cls.teacherId !== where.teacherId) {
         return false;
       }
-      if (typeof where.courseId === 'string' && cls.courseId !== where.courseId) {
+      if (typeof where.level === 'string' && cls.level !== where.level) {
         return false;
       }
       if (typeof where.status === 'string' && cls.status !== where.status) {
@@ -502,7 +484,6 @@ describe('ClassAccessService, ClassQueryService & ClassLifecycleService', () => 
         if (!allowed.includes(cls.status)) return false;
       }
       if (Array.isArray(where.OR)) {
-        const course = coursesStore.get(cls.courseId)!;
         const teacher = usersStore.get(cls.teacherId)!;
         const matchedOr = (where.OR as Array<Record<string, unknown>>).some(
           (cond) => {
@@ -511,15 +492,6 @@ describe('ClassAccessService, ClassQueryService & ClassLifecycleService', () => 
                 (cond.code as { contains: string }).contains,
               ).toLowerCase();
               return cls.code.toLowerCase().includes(needle);
-            }
-            if (cond.course && typeof cond.course === 'object') {
-              const nameCond = (cond.course as { name?: { contains: string } })
-                .name;
-              if (nameCond) {
-                return course.name
-                  .toLowerCase()
-                  .includes(nameCond.contains.toLowerCase());
-              }
             }
             if (cond.teacher && typeof cond.teacher === 'object') {
               const fnCond = (
@@ -540,7 +512,6 @@ describe('ClassAccessService, ClassQueryService & ClassLifecycleService', () => 
     };
 
     const buildClassListEntity = (cls: MockClassRecord) => {
-      const course = coursesStore.get(cls.courseId)!;
       const teacher = usersStore.get(cls.teacherId)!;
       const allEnr = enrollmentsStore.filter((e) => e.classId === cls.id);
       const activeEnr = allEnr.filter(
@@ -548,7 +519,6 @@ describe('ClassAccessService, ClassQueryService & ClassLifecycleService', () => 
       );
       return {
         ...cls,
-        course,
         teacher,
         enrollments: activeEnr.map((e) => ({ id: e.id, status: e.status })),
         _count: { enrollments: allEnr.length },

@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import {
+  AcademicLevel,
   AssessmentType,
   GradingStatus,
   QuestionType,
@@ -38,9 +39,8 @@ describe('GradingTrackerService (Slice 7.3)', () => {
           id: 'cls-1',
           code: 'HSK1-K26-01',
           teacherId: 'teacher-1',
-          courseId: 'course-1',
+          level: AcademicLevel.HSK1,
           status: 'ACTIVE',
-          course: { name: 'HSK 1' },
         })),
       },
       enrollment: { findMany: vi.fn<() => Promise<unknown[]>>() },
@@ -109,7 +109,7 @@ describe('GradingTrackerService (Slice 7.3)', () => {
           },
         ],
       },
-      class: { code: 'HSK1-K26-01', status: 'ACTIVE', course: { name: 'HSK 1' } },
+      class: { code: 'HSK1-K26-01', status: 'ACTIVE', level: AcademicLevel.HSK1 },
     });
     trackerRows.mockResolvedValueOnce([
       {
@@ -225,7 +225,7 @@ describe('GradingTrackerService (Slice 7.3)', () => {
       dueAt: pastDue,
       effectiveDurationMinutes: null,
       assessment: { title: 'Đề', type: AssessmentType.MINI_TEST, questions: [] },
-      class: { code: 'HSK1-K26-01', status: 'ACTIVE', course: { name: 'HSK 1' } },
+      class: { code: 'HSK1-K26-01', status: 'ACTIVE', level: AcademicLevel.HSK1 },
     });
     trackerRows.mockResolvedValueOnce([
       {
@@ -264,7 +264,7 @@ describe('GradingTrackerService (Slice 7.3)', () => {
       dueAt: new Date(),
       effectiveDurationMinutes: null,
       assessment: { title: 'Đề', type: AssessmentType.HOMEWORK, questions: [] },
-      class: { code: 'C1', status: 'ACTIVE', course: { name: 'C' } },
+      class: { code: 'C1', status: 'ACTIVE', level: AcademicLevel.HSK1 },
     });
     await expect(
       service.getAssignmentGradingTracker('assign-1', makeTeacher('other-teacher')),
@@ -288,7 +288,7 @@ describe('GradingTrackerService (Slice 7.3)', () => {
       dueAt: pastDue,
       effectiveDurationMinutes: null,
       assessment: { title: 'Đề', type: AssessmentType.MINI_TEST, questions },
-      class: { code: 'HSK1-K26-01', status: 'ACTIVE', course: { name: 'HSK 1' } },
+      class: { code: 'HSK1-K26-01', status: 'ACTIVE', level: AcademicLevel.HSK1 },
     });
     // submitExpiredDrafts finds sub-prog -> locks & auto-submits it with saved objective score = 2!
     const draft = {
@@ -360,7 +360,7 @@ describe('GradingTrackerService (Slice 7.3)', () => {
       dueAt: pastDue,
       effectiveDurationMinutes: null,
       assessment: { title: 'Đề', type: AssessmentType.MINI_TEST, questions },
-      class: { code: 'HSK1-K26-01', status: 'ACTIVE', course: { name: 'HSK 1' } },
+      class: { code: 'HSK1-K26-01', status: 'ACTIVE', level: AcademicLevel.HSK1 },
     });
     prisma.enrollment.findMany.mockResolvedValueOnce([
       { studentId: 'stu-submitted', enrolledDate: enrolledBeforeDue, leftDate: null },
@@ -378,7 +378,7 @@ describe('GradingTrackerService (Slice 7.3)', () => {
       dueAt: pastDue,
       effectiveDurationMinutes: null,
       assessment: { title: 'Đề', type: AssessmentType.MINI_TEST, questions },
-      class: { code: 'HSK1-K26-01', status: 'ACTIVE', course: { name: 'HSK 1' } },
+      class: { code: 'HSK1-K26-01', status: 'ACTIVE', level: AcademicLevel.HSK1 },
     });
     prisma.enrollment.findMany.mockResolvedValueOnce([
       { studentId: 'stu-late-enrolled', enrolledDate: enrolledAfterDue, leftDate: null },
@@ -396,7 +396,7 @@ describe('GradingTrackerService (Slice 7.3)', () => {
       dueAt: new Date(Date.now() + 86_400_000),
       effectiveDurationMinutes: null,
       assessment: { title: 'Đề', type: AssessmentType.MINI_TEST, questions },
-      class: { code: 'HSK1-K26-01', status: 'ACTIVE', course: { name: 'HSK 1' } },
+      class: { code: 'HSK1-K26-01', status: 'ACTIVE', level: AcademicLevel.HSK1 },
     });
     await expect(service.recordOverdueZero('assign-1', {}, makeTeacher())).rejects.toThrow(
       BadRequestException,
@@ -410,7 +410,7 @@ describe('GradingTrackerService (Slice 7.3)', () => {
       dueAt: new Date(Date.now() - 20_000),
       effectiveDurationMinutes: null,
       assessment: { title: 'Đề', type: AssessmentType.MINI_TEST, questions },
-      class: { code: 'HSK1-K26-01', status: 'ACTIVE', course: { name: 'HSK 1' } },
+      class: { code: 'HSK1-K26-01', status: 'ACTIVE', level: AcademicLevel.HSK1 },
     });
     prisma.enrollment.findMany.mockResolvedValueOnce([
       { studentId: 'stu-in-grace', enrolledDate: enrolledBeforeDue, leftDate: null },

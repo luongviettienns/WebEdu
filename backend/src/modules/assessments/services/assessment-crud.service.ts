@@ -6,10 +6,9 @@ import {
   Optional,
   StreamableFile,
 } from '@nestjs/common';
-import { AssessmentStatus, MediaKind, Prisma } from '@prisma/client';
+import { AcademicLevel, AssessmentStatus, MediaKind, Prisma } from '@prisma/client';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
 import {
-  assertActiveCourseWithShareLockInTx,
   assertCanMutateAssessment,
   assertCanViewAssessment,
   assertEditableAssessment,
@@ -56,19 +55,19 @@ export class AssessmentCrudService {
   async create(dto: CreateAssessmentDto, actorId: string): Promise<TeacherAssessmentDto> {
     const title = dto.title.trim();
     if (!title) throw new BadRequestException('Tên đề không được để trống');
-    const created = await this.prisma.$transaction(async (tx) => {
-      await assertActiveCourseWithShareLockInTx(tx, dto.courseId);
-      return tx.assessment.create({
-        data: {
-          title,
-          description: dto.description?.trim() || null,
-          type: dto.type,
-          courseId: dto.courseId,
-          durationMinutes: dto.durationMinutes ?? null,
-          createdById: actorId,
-        },
-        include: { questions: QUESTIONS_ORDERED, ...WITH_AUTHOR },
-      });
+    if (!Object.values(AcademicLevel).includes(dto.level)) {
+      throw new BadRequestException('Cấp độ đề thi không hợp lệ');
+    }
+    const created = await this.prisma.assessment.create({
+      data: {
+        title,
+        description: dto.description?.trim() || null,
+        type: dto.type,
+        level: dto.level,
+        durationMinutes: dto.durationMinutes ?? null,
+        createdById: actorId,
+      },
+      include: { questions: QUESTIONS_ORDERED, ...WITH_AUTHOR },
     });
     return toTeacherAssessmentDto(created);
   }
@@ -81,7 +80,7 @@ export class AssessmentCrudService {
         listVisibilityWhere(actor),
         {
           ...(query.type ? { type: query.type } : {}),
-          ...(query.courseId ? { courseId: query.courseId } : {}),
+          ...(query.level ? { level: query.level } : {}),
           ...(query.status ? { status: query.status } : {}),
           ...(search ? { title: { contains: escapeLike(search), mode: 'insensitive' } } : {}),
         },
@@ -189,7 +188,7 @@ export class AssessmentCrudService {
             title: `${fresh.title} (bản sao)`,
             description: fresh.description,
             type: fresh.type,
-            courseId: fresh.courseId,
+            level: fresh.level,
             durationMinutes: fresh.durationMinutes,
             originalFileName: originalKey ? fresh.originalFileName : null,
             originalStorageKey: originalKey,

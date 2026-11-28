@@ -1,4 +1,5 @@
 import type { AssessmentType, QuestionType } from '@/features/assessments/api/assessments.types';
+import type { AcademicLevel } from '@/lib/academic-level';
 
 export type SubmissionStatus =
   | 'IN_PROGRESS'
@@ -44,7 +45,8 @@ export interface ClassAssignmentSummaryDto {
   assessmentTitle: string;
   assessmentType: AssessmentType;
   description: string;
-  courseId: string;
+  level: AcademicLevel;
+  levelLabel: string;
   classId: string;
   classCode: string;
   className: string;
@@ -76,6 +78,8 @@ export interface StudentAssignmentListItemDto {
   classId: string;
   classCode: string;
   className: string;
+  level: AcademicLevel;
+  levelLabel: string;
   sessionId: string | null;
   session: AssignmentSessionSummaryDto | null;
   assignedAt: string;

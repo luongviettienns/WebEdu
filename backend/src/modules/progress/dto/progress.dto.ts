@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { ClassStatus } from '@prisma/client';
+import { AcademicLevel, ClassStatus } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsEnum, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
 
@@ -30,11 +30,11 @@ export class GetStudentProgressQueryDto {
 }
 
 export class AdminOverviewQueryDto {
-  @ApiPropertyOptional({ description: 'Lọc theo ID khóa học' })
+  @ApiPropertyOptional({ enum: AcademicLevel, description: 'Lọc theo cấp độ lớp học' })
   @IsOptional()
   @Transform(emptyStringToUndefined)
-  @IsUUID('all', { message: 'Mã khóa học không hợp lệ' })
-  courseId?: string;
+  @IsEnum(AcademicLevel, { message: 'Cấp độ lớp học không hợp lệ' })
+  level?: AcademicLevel;
 
   @ApiPropertyOptional({ description: 'Lọc theo ID giáo viên phụ trách' })
   @IsOptional()

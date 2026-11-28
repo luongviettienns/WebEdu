@@ -93,7 +93,7 @@ async function createAndAssignObjectiveAssessment(
   params: {
     title: string;
     type: 'HOMEWORK' | 'MINI_TEST' | 'MIDTERM' | 'FINAL';
-    courseId: string;
+    level: 'HSK1' | 'HSK2' | 'HSK3' | 'HSK4' | 'BASIC_COMMUNICATION';
     classId: string;
     durationMinutes: number | null;
     questions: Array<{ prompt: string; points: number }>;
@@ -104,7 +104,7 @@ async function createAndAssignObjectiveAssessment(
     data: {
       title: params.title,
       type: params.type,
-      courseId: params.courseId,
+      level: params.level,
       ...(params.durationMinutes !== null ? { durationMinutes: params.durationMinutes } : {}),
     },
   });
@@ -230,46 +230,43 @@ test.describe('Phase 8 — Grading Formula, Progress Tracking, Zero-Leak & Admin
     expect(pageErrors).toEqual([]);
   });
 
-  test('Admin configures HSK2 grading weights and uses /admin/overview KPIs, filters & class drilldown', async ({
+  test('Admin configures HSK2 class grading weights and uses /admin/overview KPIs, filters & class drilldown', async ({
     page,
   }) => {
     const { pageErrors } = attachGuards(page);
 
     await loginThroughUi(page, 'admin@webedu.vn');
-    await page.goto('/admin/courses');
-    await expect(
-      page.getByRole('heading', { name: 'Quản lý danh mục khóa học HSK' }),
-    ).toBeVisible();
-    await assertZeroSeriousAxe(page, 'admin-courses');
+    await page.goto('/admin/classes');
+    await expect(page.getByRole('heading', { name: /Quản Lý Lớp Học/i })).toBeVisible();
+    await assertZeroSeriousAxe(page, 'admin-classes');
 
-    // Edit HSK2 grading weights: invalid 30/30/50 -> blocked -> fix to 30/20/50 & passingScore 5.5
-    const hsk2Row = page.locator('tr', { hasText: 'HSK2' });
+    // Edit HSK2-K26-01 grading weights: invalid 30/30/50 -> blocked -> fix to 30/20/50 & passingScore 5.5
+    const hsk2Row = page.locator('tr', { hasText: 'HSK2-K26-01' });
     await hsk2Row.getByRole('button', { name: 'Chỉnh sửa' }).click();
 
-    const dialog = page.getByRole('dialog', { name: 'Chỉnh Sửa Thông Tin Khóa Học' });
+    const dialog = page.getByRole('dialog', { name: 'Cập Nhật Lớp HSK2-K26-01' });
     await expect(dialog).toBeVisible();
 
-    const miniWeight = dialog.locator('#course-mini-test-weight');
+    const miniWeight = dialog.locator('#class-mini-test-weight');
     await miniWeight.fill('20abc');
     await expect(miniWeight).toHaveValue('20');
     await miniWeight.fill('30');
-    await dialog.locator('#course-midterm-weight').fill('30');
-    await dialog.locator('#course-final-weight').fill('50');
-    await expect(dialog.getByTestId('course-weights-sum')).toContainText('110% / 100%');
-    await dialog.getByRole('button', { name: 'Lưu khóa học' }).click();
+    await dialog.locator('#class-midterm-weight').fill('30');
+    await dialog.locator('#class-final-weight').fill('50');
+    await expect(dialog.getByTestId('class-weights-sum')).toContainText('110% / 100%');
+    await dialog.getByRole('button', { name: 'Lưu thay đổi' }).click();
     await expect(dialog.getByRole('alert')).toContainText(
       'Tổng tỷ trọng Mini-test + Giữa kỳ + Cuối kỳ phải bằng 100%',
     );
 
-    await expect(dialog.getByTestId('course-weights-sum')).toBeFocused();
-    await dialog.locator('#course-midterm-weight').fill('20');
-    await dialog.locator('#course-passing-score').fill('5,5');
-    await expect(dialog.getByTestId('course-weights-sum')).toContainText('100% / 100%');
-    await dialog.getByRole('button', { name: 'Lưu khóa học' }).click();
+    await expect(dialog.getByTestId('class-weights-sum')).toBeFocused();
+    await dialog.locator('#class-midterm-weight').fill('20');
+    await dialog.locator('#class-passing-score').fill('5,5');
+    await expect(dialog.getByTestId('class-weights-sum')).toContainText('100% / 100%');
+    await dialog.getByRole('button', { name: 'Lưu thay đổi' }).click();
 
-    await expect(page.getByText('Đã cập nhật khóa học HSK2 thành công.')).toBeVisible();
-    await expect(hsk2Row).toContainText('30/20/50%');
-    await expect(hsk2Row).toContainText('Đạt ≥ 5.5');
+    await expect(page.getByText('Đã cập nhật lớp học HSK2-K26-01.')).toBeVisible();
+    await expect(hsk2Row).toContainText('Đạt ≥ 5.5/10');
 
     // Navigate via sidebar "Tổng quan các lớp" to /admin/overview
     await clickSidebarLink(page, /Tổng quan các lớp/i);
@@ -318,21 +315,20 @@ test.describe('Phase 8 — Grading Formula, Progress Tracking, Zero-Leak & Admin
     await page.goBack();
     await expect(page).toHaveURL(/\/admin\/overview/);
 
-    // Filter by HSK2 course & teacher Trương Mỹ Lan
+    // Filter by HSK2 level & teacher Trương Mỹ Lan
     const overviewRes = await page.request.get(`${API_BASE_URL}/progress/admin-overview`);
     expect(overviewRes.ok()).toBeTruthy();
     const overviewJson = (await overviewRes.json()) as {
       filterOptions: {
-        courses: Array<{ id: string; code: string }>;
+        levels: string[];
         teachers: Array<{ id: string; fullName: string }>;
       };
     };
-    const hsk2CourseId = overviewJson.filterOptions.courses.find((c) => c.code === 'HSK2')!.id;
     const teacherLanId = overviewJson.filterOptions.teachers.find((t) =>
       t.fullName.includes('Trương Mỹ Lan'),
     )!.id;
 
-    await page.locator('#overview-filter-course').selectOption(hsk2CourseId);
+    await page.locator('#overview-filter-level').selectOption('HSK2');
     await page.locator('#overview-filter-teacher').selectOption(teacherLanId);
     await expect(classesTable).toContainText('HSK2-K26-01');
     await expect(classesTable).not.toContainText('HSK1-K26-01');
@@ -355,24 +351,19 @@ test.describe('Phase 8 — Grading Formula, Progress Tracking, Zero-Leak & Admin
     test.setTimeout(90_000);
     const { pageErrors } = attachGuards(page);
 
-    // 1. Admin configures HSK2 weights 30/20/50 & passingScore 5.5
+    // 1. Admin configures HSK2-K26-01 weights 30/20/50 & passingScore 5.5
     await loginThroughUi(page, 'admin@webedu.vn');
     const origin = new URL(page.url()).origin;
-    const coursesRes = await page.request.get(`${API_BASE_URL}/courses`);
-    expect(coursesRes.ok()).toBeTruthy();
-    const coursesJson = (await coursesRes.json()) as { items: Array<{ id: string; code: string }> };
-    const hsk2CourseId = coursesJson.items.find((c) => c.code === 'HSK2')!.id;
-
-    const patchCourseRes = await page.request.patch(`${API_BASE_URL}/courses/${hsk2CourseId}`, {
-      headers: { Origin: origin },
-      data: { miniTestWeight: 30, midtermWeight: 20, finalWeight: 50, passingScore: 5.5 },
-    });
-    expect(patchCourseRes.ok()).toBeTruthy();
-
     const classesRes = await page.request.get(`${API_BASE_URL}/classes`);
     expect(classesRes.ok()).toBeTruthy();
     const classesJson = (await classesRes.json()) as { items: Array<{ id: string; code: string }> };
     const hsk2ClassId = classesJson.items.find((c) => c.code === 'HSK2-K26-01')!.id;
+
+    const patchClassRes = await page.request.patch(`${API_BASE_URL}/classes/${hsk2ClassId}`, {
+      headers: { Origin: origin },
+      data: { miniTestWeight: 30, midtermWeight: 20, finalWeight: 50, passingScore: 5.5 },
+    });
+    expect(patchClassRes.ok()).toBeTruthy();
 
     // 2. Teacher verifies MINI_TEST preset (15m) in UI, then publishes & assigns 4 types to HSK2-K26-01
     await logoutViaApi(page);
@@ -387,7 +378,7 @@ test.describe('Phase 8 — Grading Formula, Progress Tracking, Zero-Leak & Admin
     await expect(page.getByTestId('assessment-type-preset-hint')).toContainText('15 phút');
 
     await page.getByLabel('Tên đề').fill('Mini-test HSK2 Số 1');
-    await page.getByLabel('Khóa HSK').selectOption(hsk2CourseId);
+    await page.getByLabel('Cấp độ').selectOption('HSK2');
     await page.getByRole('button', { name: 'Lưu nháp' }).click();
     await expect(page.getByText('Đã lưu nháp')).toBeVisible();
 
@@ -439,7 +430,7 @@ test.describe('Phase 8 — Grading Formula, Progress Tracking, Zero-Leak & Admin
     const homework = await createAndAssignObjectiveAssessment(page, origin, {
       title: 'BTVN Buổi 1 HSK2',
       type: 'HOMEWORK',
-      courseId: hsk2CourseId,
+      level: 'HSK2',
       classId: hsk2ClassId,
       durationMinutes: null,
       questions: [
@@ -450,7 +441,7 @@ test.describe('Phase 8 — Grading Formula, Progress Tracking, Zero-Leak & Admin
     const midterm = await createAndAssignObjectiveAssessment(page, origin, {
       title: 'Thi Giữa Kỳ HSK2',
       type: 'MIDTERM',
-      courseId: hsk2CourseId,
+      level: 'HSK2',
       classId: hsk2ClassId,
       durationMinutes: 45,
       questions: [
@@ -461,7 +452,7 @@ test.describe('Phase 8 — Grading Formula, Progress Tracking, Zero-Leak & Admin
     const finalExam = await createAndAssignObjectiveAssessment(page, origin, {
       title: 'Thi Cuối Kỳ HSK2',
       type: 'FINAL',
-      courseId: hsk2CourseId,
+      level: 'HSK2',
       classId: hsk2ClassId,
       durationMinutes: 60,
       questions: [

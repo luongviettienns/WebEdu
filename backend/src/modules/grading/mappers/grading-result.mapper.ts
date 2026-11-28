@@ -1,4 +1,5 @@
-import { AssessmentType, GradingStatus, QuestionType, SubmissionStatus } from '@prisma/client';
+import { AcademicLevel, AssessmentType, GradingStatus, QuestionType, SubmissionStatus } from '@prisma/client';
+import { getAcademicLevelLabel } from '../../../common/academic/academic-level.util.js';
 import {
   getDisplayStatusLabel,
   resolveEffectiveDueAt,
@@ -25,7 +26,7 @@ export interface TrackerAssignmentInput {
   classId: string;
   dueAt: Date;
   assessment: { title: string; type: AssessmentType; questions: QuestionForGrading[] };
-  class: { code: string; course: { name: string } | null };
+  class: { code: string; level: AcademicLevel };
 }
 
 export interface TrackerSubmissionAnswerInput {
@@ -67,7 +68,7 @@ export function toGradingTrackerAssignmentDto(
     assessmentType: row.assessment.type,
     classId: row.classId,
     classCode: row.class.code,
-    className: row.class.course?.name ?? row.class.code,
+    className: `${row.class.code} · ${getAcademicLevelLabel(row.class.level)}`,
     canMutate,
     dueAt: row.dueAt.toISOString(),
     totalPoints: sumQuestionMaxScore(questions),

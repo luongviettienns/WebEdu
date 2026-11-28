@@ -223,7 +223,7 @@ test.describe('UI Browser Bugfixes Verification (M1-M9)', () => {
     await studentCtx.close();
 
     // Rapid navigation across superadmin/admin pages triggers 0 429s
-    for (const route of ['/admin/overview', '/admin/students', '/admin/teachers', '/admin/courses', '/admin/classes', '/admin/schedule-logs', '/superadmin/settings']) {
+    for (const route of ['/admin/overview', '/admin/students', '/admin/teachers', '/admin/classes', '/admin/schedule-logs', '/superadmin/settings']) {
       await page.goto(route);
     }
     expect(rateLimited).toBe(0);
@@ -353,7 +353,7 @@ test.describe('UI Browser Bugfixes Verification (M1-M9)', () => {
       buffer: LISTENING_DOCX,
     });
     await page.getByLabel('Thêm audio').setInputFiles({ name: 'q1.mp3', mimeType: 'audio/mpeg', buffer: MINIMAL_MP3 });
-    await page.getByLabel('Khóa HSK').selectOption({ index: 1 });
+    await page.getByLabel('Cấp độ').selectOption({ index: 1 });
     await page.getByRole('button', { name: 'Tải đề lên' }).click();
     await expect(page.getByText('3 · Hoàn tất')).toBeVisible({ timeout: 25_000 });
     await page.getByRole('button', { name: 'Kiểm tra đề' }).click();
@@ -381,10 +381,10 @@ test.describe('UI Browser Bugfixes Verification (M1-M9)', () => {
     // BUG-M6-08, M7-01, M7-02, M7-03, M8-01..03, M9-01: Create & assign assessment via API with LISTENING, IMAGE_BASED, ORDERING, ESSAY
     const origin = new URL(page.url()).origin;
     const classesRes = await page.request.get(`${API_BASE_URL}/classes`);
-    const cls = ((await classesRes.json()) as { items: Array<{ id: string; code: string; course: { id: string } }> }).items.find((c) => c.code === 'HSK2-K26-01')!;
+    const cls = ((await classesRes.json()) as { items: Array<{ id: string; code: string; level: string }> }).items.find((c) => c.code === 'HSK2-K26-01')!;
     const createRes = await page.request.post(`${API_BASE_URL}/assessments`, {
       headers: { Origin: origin },
-      data: { title: 'Đề E2E Audio Hình Ảnh & Tự luận M7-M8', type: 'MINI_TEST', courseId: cls.course.id, durationMinutes: 15 },
+      data: { title: 'Đề E2E Audio Hình Ảnh & Tự luận M7-M8', type: 'MINI_TEST', level: cls.level, durationMinutes: 15 },
     });
     expect(createRes.ok()).toBeTruthy();
     const created = (await createRes.json()) as { id: string };

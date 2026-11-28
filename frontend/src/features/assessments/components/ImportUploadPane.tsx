@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
-import type { CourseItemDto } from '@/features/courses/api/courses.api';
+import { ACADEMIC_LEVEL_OPTIONS, type AcademicLevel } from '@/lib/academic-level';
 import {
   ASSESSMENT_TYPE_LABELS,
   importAssessment,
@@ -26,11 +26,9 @@ const STEPS = ['1 · Tải lên', '2 · Phân tích', '3 · Hoàn tất'] as con
 type Step = 'idle' | 'up' | 'parse' | 'done' | 'err';
 
 export function ImportUploadPane({
-  courses,
   onBack,
   onImported,
 }: {
-  courses: CourseItemDto[];
   onBack: () => void;
   onImported: (id: string) => void;
 }) {
@@ -38,7 +36,7 @@ export function ImportUploadPane({
   const imageRef = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState('');
   const [type, setType] = useState<AssessmentType>('HOMEWORK');
-  const [courseId, setCourseId] = useState('');
+  const [level, setLevel] = useState<AcademicLevel | ''>('');
   const [duration, setDuration] = useState('');
   const [durationTouched, setDurationTouched] = useState(false);
   const [docFile, setDocFile] = useState<File | null>(null);
@@ -51,7 +49,6 @@ export function ImportUploadPane({
   const [guideOpen, setGuideOpen] = useState(false);
   const [draggingExtras, setDraggingExtras] = useState(false);
 
-  const selectedCourseId = courseId || (courses.length === 1 ? courses[0]?.id : '') || '';
   const stepIdx = step === 'up' ? 0 : step === 'parse' ? 1 : step === 'done' ? 2 : -1;
   const busy = step === 'up' || step === 'parse';
 
@@ -96,8 +93,8 @@ export function ImportUploadPane({
     setError('');
     setAssessmentId('');
     setSummary('');
-    if (!selectedCourseId) {
-      setError('Khóa HSK là bắt buộc');
+    if (!level) {
+      setError('Cấp độ là bắt buộc');
       return;
     }
     const parsedDuration = parseOptionalDuration(duration);
@@ -118,7 +115,7 @@ export function ImportUploadPane({
     try {
       setStep('parse');
       const result = await importAssessment(docFile, {
-        courseId: selectedCourseId,
+        level,
         type,
         title: title.trim() || undefined,
       });
@@ -178,10 +175,10 @@ export function ImportUploadPane({
             <option key={k} value={k}>{v}</option>
           ))}
         </select>
-        <select className={FIELD} value={selectedCourseId} onChange={(e) => setCourseId(e.target.value)} aria-label="Khóa HSK">
-          <option value="">{courses.length === 0 ? "Chưa có khóa HSK hoạt động" : "Chọn khóa HSK trước khi tải đề"}</option>
-          {courses.map((c) => (
-            <option key={c.id} value={c.id}>{c.name}</option>
+        <select className={FIELD} value={level} onChange={(e) => setLevel(e.target.value as AcademicLevel | '')} aria-label="Cấp độ">
+          <option value="">Chọn cấp độ trước khi tải đề</option>
+          {ACADEMIC_LEVEL_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>{opt.label}</option>
           ))}
         </select>
         <input
@@ -245,7 +242,7 @@ export function ImportUploadPane({
             </ul>
           ) : null}
         </div>
-        <button type="button" disabled={!docFile || !selectedCourseId || busy}
+        <button type="button" disabled={!docFile || !level || busy}
           className="md:col-span-2 w-fit rounded-lg bg-[var(--red)] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
           onClick={() => void runImport()}>
           Tải đề lên

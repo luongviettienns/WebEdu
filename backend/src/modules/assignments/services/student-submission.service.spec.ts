@@ -8,6 +8,7 @@ import {
   StreamableFile,
 } from '@nestjs/common';
 import {
+  AcademicLevel,
   AssessmentType,
   ClassStatus,
   GradingStatus,
@@ -63,7 +64,7 @@ function makeAssignmentRow(overrides?: {
     effectiveDurationMinutes:
       overrides?.effectiveDurationMinutes === undefined ? 30 : overrides.effectiveDurationMinutes,
     instructions: 'Đọc kỹ đề',
-    class: { code: 'HSK1-A', status: ClassStatus.ACTIVE, course: { name: 'Tiếng Trung HSK 1' } },
+    class: { code: 'HSK1-A', status: ClassStatus.ACTIVE, level: AcademicLevel.HSK1 },
     assessment: {
       title: 'Bài kiểm tra 1',
       type: AssessmentType.MINI_TEST,
@@ -137,9 +138,8 @@ function makeMockDeps() {
         id: 'cls-1',
         code: 'HSK1-A',
         teacherId: 'teacher-1',
-        courseId: 'course-1',
+        level: AcademicLevel.HSK1,
         status: 'ACTIVE',
-        course: { name: 'Tiếng Trung HSK 1' },
       })),
     },
     classAssignment,

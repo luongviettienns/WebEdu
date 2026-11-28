@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import {
+  AcademicLevel,
   GradingStatus,
   QuestionType,
   Role,
@@ -32,9 +33,8 @@ describe('GradePublicationService (Slice 7.4)', () => {
           id: 'cls-1',
           code: 'HSK1-K26-01',
           teacherId: 'teacher-1',
-          courseId: 'course-1',
+          level: AcademicLevel.HSK1,
           status: 'ACTIVE',
-          course: { name: 'HSK 1' },
         })),
       },
       classAssignment: { findUnique: vi.fn() },

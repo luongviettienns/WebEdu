@@ -152,16 +152,13 @@ test.describe('Phase 7 — AI Config, Grading Console, 2-Step Publication & Zero
     // 2. Teacher creates, publishes, and assigns mixed (SINGLE_CHOICE + ESSAY) assessment with short future dueAt
     await logoutViaApi(page);
     await loginThroughUi(page, 'teacher.lan@webedu.vn');
-    const coursesRes = await page.request.get(`${API_BASE_URL}/courses`);
-    const coursesJson = (await coursesRes.json()) as { items: Array<{ id: string; code: string }> };
-    const hsk2Course = coursesJson.items.find((c) => c.code === 'HSK2')!;
 
     const asmRes = await page.request.post(`${API_BASE_URL}/assessments`, {
       headers: { Origin: origin },
       data: {
         title: 'Kiểm tra HSK2 Chấm Tự luận E2E',
         type: 'MINI_TEST',
-        courseId: hsk2Course.id,
+        level: 'HSK2',
         durationMinutes: 30,
       },
     });

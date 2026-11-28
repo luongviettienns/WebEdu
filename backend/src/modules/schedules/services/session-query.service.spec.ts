@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import {
+  AcademicLevel,
   AttendanceStatus,
   ClassStatus,
   Role,
@@ -51,7 +52,7 @@ function makeSessionRow(overrides: Record<string, unknown> = {}) {
       code: 'HSK1-K26-01',
       status: ClassStatus.ACTIVE,
       teacherId: 'teacher-1',
-      course: { name: 'Tiếng Trung HSK 1' },
+      level: AcademicLevel.HSK1,
       teacher: { id: 'teacher-1', fullName: 'Trương Mỹ Lan' },
     },
     makeupForSession: null,

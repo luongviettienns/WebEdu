@@ -107,7 +107,7 @@ export function ScheduleChangeLogsView({
             <option value="">Tất cả lớp học</option>
             {classes.map((cls) => (
               <option key={cls.id} value={cls.id}>
-                {cls.code} · {cls.course.name}
+                {cls.code} · {cls.levelLabel}
               </option>
             ))}
           </select>

@@ -1,9 +1,11 @@
 import {
+  AcademicLevel,
   AttendanceStatus,
   EnrollmentStatus,
   SessionStatus,
   type AssessmentType,
 } from '@prisma/client';
+import { getAcademicLevelLabel } from '../../../common/academic/academic-level.util.js';
 import { formatIsoDateUtc, resolveVnToday } from '../../../common/utils/timezone.util.js';
 import type { AttendancePolicy } from '../../attendance/policies/attendance.policy.js';
 import type { ClassNextSessionDto } from '../../classes/classes.types.js';
@@ -39,12 +41,12 @@ export function selectPrimaryEnrollment<
   })[0]!;
 }
 
-export function toGradingFormulaDto(course: GradingFormulaDto): GradingFormulaDto {
+export function toGradingFormulaDto(cls: GradingFormulaDto): GradingFormulaDto {
   return {
-    miniTestWeight: course.miniTestWeight,
-    midtermWeight: course.midtermWeight,
-    finalWeight: course.finalWeight,
-    passingScore: course.passingScore,
+    miniTestWeight: cls.miniTestWeight,
+    midtermWeight: cls.midtermWeight,
+    finalWeight: cls.finalWeight,
+    passingScore: cls.passingScore,
   };
 }
 
@@ -120,7 +122,7 @@ export function toAdminOverviewSessionDto(session: {
   isMakeup: boolean;
   class: {
     code: string;
-    course: { name: string };
+    level: AcademicLevel;
     teacher: { fullName: string };
   };
 }): AdminOverviewSessionDto {
@@ -128,7 +130,8 @@ export function toAdminOverviewSessionDto(session: {
     id: session.id,
     classId: session.classId,
     classCode: session.class.code,
-    courseName: session.class.course.name,
+    level: session.class.level,
+    levelLabel: getAcademicLevelLabel(session.class.level),
     teacherName: session.class.teacher.fullName,
     sessionNumber: session.sessionNumber ?? null,
     sessionDate: formatIsoDateUtc(session.sessionDate),

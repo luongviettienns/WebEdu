@@ -21,11 +21,11 @@ export const SUMMARY_INCLUDE = {
       title: true,
       type: true,
       description: true,
-      courseId: true,
+      level: true,
       questions: { select: { points: true } },
     },
   },
-  class: { select: { code: true, course: { select: { name: true } } } },
+  class: { select: { code: true, level: true } },
   assignedBy: { select: { fullName: true } },
 } as const;
 

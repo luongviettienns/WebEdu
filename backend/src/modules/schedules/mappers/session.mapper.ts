@@ -1,4 +1,5 @@
 import {
+  AcademicLevel,
   AttendanceStatus,
   ClassStatus,
   Role,
@@ -6,6 +7,7 @@ import {
   SessionStatus,
   SessionType,
 } from '@prisma/client';
+import { getAcademicLevelLabel } from '../../../common/academic/academic-level.util.js';
 import type { AuthenticatedUser } from '../../../common/auth/auth.types.js';
 import {
   formatDateTimeVn,
@@ -40,7 +42,7 @@ export interface LessonSessionEntity {
     code: string;
     status: ClassStatus;
     teacherId: string;
-    course: { name: string };
+    level: AcademicLevel;
     teacher: { id: string; fullName: string };
   };
   makeupForSession: {
@@ -167,7 +169,8 @@ export function toLessonSessionItemDto(
     id: entity.id,
     classId: entity.classId,
     classCode: entity.class.code,
-    courseName: entity.class.course.name,
+    level: entity.class.level,
+    levelLabel: getAcademicLevelLabel(entity.class.level),
     teacherId: entity.class.teacher.id,
     teacherName: entity.class.teacher.fullName,
     sessionNumber: entity.sessionNumber,

@@ -37,17 +37,15 @@ export function resolvePrefetchEndpoints(
         ...(isAdmin ? ['/teachers?limit=100'] : []),
       ];
     case '/teacher/assessments':
-      return ['/assessments?page=1&limit=20', '/courses'];
+      return ['/assessments?page=1&limit=20'];
     case '/admin/overview':
       return ['/progress/admin-overview'];
     case '/admin/students':
       return ['/students?page=1&limit=20', '/classes?limit=100'];
     case '/admin/students/pending':
       return ['/students/pending-enrollment', '/students/available-classes'];
-    case '/admin/courses':
-      return ['/courses'];
     case '/admin/classes':
-      return ['/classes?page=1&limit=20', '/courses'];
+      return ['/classes?page=1&limit=20'];
     case '/admin/schedules':
       return [
         getDefaultCalendarEndpoint(),

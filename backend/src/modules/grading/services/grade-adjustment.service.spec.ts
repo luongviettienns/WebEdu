@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import {
+  AcademicLevel,
   QuestionType,
   Role,
   SubmissionStatus,
@@ -31,9 +32,8 @@ describe('GradeAdjustmentService (Slice 7.4 — FUNC-061, FUNC-064)', () => {
           id: 'cls-1',
           code: 'HSK1-K26-01',
           teacherId: 'teacher-1',
-          courseId: 'course-1',
+          level: AcademicLevel.HSK1,
           status: 'ACTIVE',
-          course: { name: 'HSK 1' },
         })),
       },
       submission: {

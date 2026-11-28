@@ -1,3 +1,4 @@
+import type { AcademicLevel } from '@/lib/academic-level';
 import { buildQueryString, fetchPortalCached, requestJson } from '@/lib/api-client';
 import type { SessionDisplayStatus, SessionStatus, SessionType } from '@/features/schedules/api/schedules.api';
 
@@ -38,7 +39,8 @@ export interface SessionAttendanceSheet {
     id: string;
     classId: string;
     classCode: string;
-    courseName: string;
+    level: AcademicLevel;
+    levelLabel: string;
     teacherName: string;
     sessionNumber: number | null;
     type: SessionType;
@@ -81,7 +83,8 @@ export interface StudentAttendanceMetrics {
 export interface ClassAttendanceMatrix {
   classId: string;
   classCode: string;
-  courseName: string;
+  level: AcademicLevel;
+  levelLabel: string;
   totalSessionsTarget: number;
   editedRecordKeys?: string[];
   sessions: Array<{
@@ -112,13 +115,15 @@ export interface StudentMyAttendance {
   classes: Array<{
     classId: string;
     classCode: string;
-    courseName: string;
+    level: AcademicLevel;
+    levelLabel: string;
     enrollmentStatus: string;
   }>;
   activeClass: {
     classId: string;
     classCode: string;
-    courseName: string;
+    level: AcademicLevel;
+    levelLabel: string;
     teacherName: string;
     totalSessions: number;
     enrolledDate: string;

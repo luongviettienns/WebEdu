@@ -1,5 +1,6 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import {
+  AcademicLevel,
   QuestionType,
   Role,
   SubmissionStatus,
@@ -40,7 +41,7 @@ describe('PublishedGradesRepository (Zero-Leak Gate FUNC-063)', () => {
     classId: 'cls-1',
     assignedAt: new Date('2026-11-13T00:00:00.000Z'),
     dueAt: new Date('2026-11-20T16:59:59.000Z'),
-    class: { code: 'HSK1-K26-01', course: { name: 'HSK 1' } },
+    class: { code: 'HSK1-K26-01', level: AcademicLevel.HSK1 },
     assessment: {
       title: 'Kiểm tra HSK 1',
       questions: [

@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import {
+  AcademicLevel,
   AssessmentType,
   GradingStatus,
   QuestionType,
@@ -36,9 +37,8 @@ describe('TeacherGradingService (Slice 7.3)', () => {
           id: 'cls-1',
           code: 'HSK1-K26-01',
           teacherId: 'teacher-1',
-          courseId: 'course-1',
+          level: AcademicLevel.HSK1,
           status: 'ACTIVE',
-          course: { name: 'HSK 1' },
         })),
       },
       submission: {
@@ -102,7 +102,7 @@ describe('TeacherGradingService (Slice 7.3)', () => {
             { id: 'q-2', position: 2, type: QuestionType.ESSAY, prompt: 'Viết đoạn', points: 5, payload: { sampleAnswer: '你好' } },
           ],
         },
-        class: { code: 'HSK1-K26-01', course: { name: 'HSK 1' } },
+        class: { code: 'HSK1-K26-01', level: AcademicLevel.HSK1 },
       },
       answers: [
         { id: 'a-1', questionId: 'q-1', answerPayload: { selectedOptionIds: ['a'] }, audioPlayCount: 0, isCorrect: true, earnedPoints: 5, aiSuggestedPoints: null, aiFeedback: null, teacherComment: null, teacherEdited: false },

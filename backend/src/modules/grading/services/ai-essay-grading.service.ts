@@ -93,7 +93,7 @@ export class AiEssayGradingService implements OnModuleInit {
             classId: true,
             assessment: {
               select: {
-                course: { select: { level: true } },
+                level: true,
                 questions: {
                   where: { type: QuestionType.ESSAY },
                   orderBy: { position: 'asc' },
@@ -167,7 +167,7 @@ export class AiEssayGradingService implements OnModuleInit {
       const reviewed = {
         prompt,
         maxPoints: effectiveMaxPoints,
-        courseLevel: submission.classAssignment.assessment.course?.level ?? null,
+        level: submission.classAssignment.assessment.level ?? null,
         sampleAnswer: sampleAnswer || null,
         rubric: rubric || null,
         studentAnswer: reviewedAnswer,

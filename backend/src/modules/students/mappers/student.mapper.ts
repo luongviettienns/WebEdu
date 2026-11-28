@@ -1,10 +1,11 @@
 import {
+  AcademicLevel,
   ClassStatus,
   EnrollmentStatus,
   Role,
-  type CourseLevel,
   type UserStatus,
 } from '@prisma/client';
+import { getAcademicLevelLabel } from '../../../common/academic/academic-level.util.js';
 import {
   formatDateTimeVn,
   formatIsoDateUtc,
@@ -40,7 +41,7 @@ interface StudentUserLike {
   roles: Role[];
   createdAt?: Date;
   studentProfile?: StudentProfileLike | null;
-  enrollments?: EnrollmentWithClassCourse[];
+  enrollments?: EnrollmentWithClass[];
 }
 
 function toConsentStatus(
@@ -139,7 +140,7 @@ export function toAvailableClassDto(cls: {
   code: string;
   status: ClassStatus;
   startDate: Date;
-  course: { name: string; level: CourseLevel };
+  level: AcademicLevel;
   teacher: { fullName: string };
   _count: { enrollments: number };
 }): AvailableClassDto {
@@ -148,14 +149,14 @@ export function toAvailableClassDto(cls: {
     code: cls.code,
     status: cls.status,
     startDate: formatIsoDateUtc(cls.startDate),
-    courseName: cls.course.name,
-    courseLevel: cls.course.level,
+    level: cls.level,
+    levelLabel: getAcademicLevelLabel(cls.level),
     teacherName: cls.teacher.fullName,
     activeStudentsCount: cls._count.enrollments,
   };
 }
 
-interface EnrollmentWithClassCourse {
+interface EnrollmentWithClass {
   id: string;
   classId: string;
   status: EnrollmentStatus;
@@ -165,13 +166,13 @@ interface EnrollmentWithClassCourse {
   class: {
     code: string;
     status: ClassStatus;
-    course: { code: string; name: string };
+    level: AcademicLevel;
     teacher?: { fullName: string } | null;
   };
 }
 
 export function toLearningRecord(
-  enrollment: EnrollmentWithClassCourse,
+  enrollment: EnrollmentWithClass,
   accessMode: 'FULL' | 'READ_ONLY',
 ): Record<string, unknown> {
   return {
@@ -179,8 +180,8 @@ export function toLearningRecord(
     classId: enrollment.classId,
     classCode: enrollment.class.code,
     classStatus: enrollment.class.status,
-    courseCode: enrollment.class.course.code,
-    courseName: enrollment.class.course.name,
+    level: enrollment.class.level,
+    levelLabel: getAcademicLevelLabel(enrollment.class.level),
     enrollmentStatus: enrollment.status,
     enrolledDate: formatIsoDateUtc(enrollment.enrolledDate),
     accessMode,
@@ -188,14 +189,14 @@ export function toLearningRecord(
 }
 
 export function toPastClassRecord(
-  enrollment: EnrollmentWithClassCourse,
+  enrollment: EnrollmentWithClass,
 ): Record<string, unknown> {
   return {
     enrollmentId: enrollment.id,
     classId: enrollment.classId,
     classCode: enrollment.class.code,
-    courseCode: enrollment.class.course.code,
-    courseName: enrollment.class.course.name,
+    level: enrollment.class.level,
+    levelLabel: getAcademicLevelLabel(enrollment.class.level),
     teacherName: enrollment.class.teacher?.fullName ?? null,
     enrollmentStatus: enrollment.status,
     enrolledDate: formatIsoDateUtc(enrollment.enrolledDate),

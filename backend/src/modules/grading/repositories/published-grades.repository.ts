@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { SubmissionStatus } from '@prisma/client';
+import { getAcademicLevelLabel } from '../../../common/academic/academic-level.util.js';
 import type { AuthenticatedUser } from '../../../common/auth/auth.types.js';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
 import { getDisplayStatusLabel } from '../../assignments/mappers/assignment.mapper.js';
@@ -40,7 +41,7 @@ export class PublishedGradesRepository {
             },
           },
         },
-        class: { select: { code: true, course: { select: { name: true } } } },
+        class: { select: { code: true, level: true } },
       },
     });
 
@@ -83,7 +84,7 @@ export class PublishedGradesRepository {
       },
     });
 
-    const className = assignment.class.course?.name ?? assignment.class.code;
+    const className = `${assignment.class.code} · ${getAcademicLevelLabel(assignment.class.level)}`;
     const ineligibleZero = submission?.submittedAt === null &&
       CONFIRMED_OR_PUBLISHED_STATUSES.has(submission.status) &&
       !isAssignmentEligibleForAnyEnrollment(assignment, await this.prisma.enrollment.findMany({

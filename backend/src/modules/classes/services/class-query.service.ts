@@ -44,15 +44,6 @@ import {
 import { ClassAccessService } from './class-access.service.js';
 
 const CLASS_DETAIL_INCLUDE = {
-  course: {
-    select: {
-      id: true,
-      code: true,
-      name: true,
-      level: true,
-      defaultSessions: true,
-    },
-  },
   teacher: {
     select: {
       id: true,
@@ -119,8 +110,8 @@ export class ClassQueryService {
       where.teacherId = query.teacherId.trim();
     }
 
-    if (query.courseId?.trim()) {
-      where.courseId = query.courseId.trim();
+    if (query.level) {
+      where.level = query.level;
     }
 
     if (query.excludeClassId?.trim()) {
@@ -139,7 +130,6 @@ export class ClassQueryService {
     if (search) {
       where.OR = [
         { code: { contains: search, mode: 'insensitive' } },
-        { course: { name: { contains: search, mode: 'insensitive' } } },
         { teacher: { fullName: { contains: search, mode: 'insensitive' } } },
       ];
     }

@@ -1,5 +1,5 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { AssessmentStatus, ClassStatus, EnrollmentStatus, Prisma, Role } from '@prisma/client';
+import { AcademicLevel, AssessmentStatus, ClassStatus, EnrollmentStatus, Prisma, Role } from '@prisma/client';
 import type { AuthenticatedUser } from '../../../common/auth/auth.types.js';
 import type { PrismaService } from '../../../common/prisma/prisma.service.js';
 
@@ -22,9 +22,8 @@ export interface ClassAccessRecord {
   id: string;
   code: string;
   teacherId: string;
-  courseId: string;
+  level: AcademicLevel;
   status: ClassStatus;
-  course: { name: string };
 }
 
 export type ClassAssignmentViewerResolution =
@@ -41,9 +40,8 @@ export class AssignmentAccessPolicy {
         id: true,
         code: true,
         teacherId: true,
-        courseId: true,
+        level: true,
         status: true,
-        course: { select: { name: true } },
       },
     });
     if (!cls) {

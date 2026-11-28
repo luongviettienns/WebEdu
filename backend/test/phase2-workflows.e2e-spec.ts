@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import bcrypt from 'bcryptjs';
 import {
+  AcademicLevel,
   ClassStatus,
-  CourseLevel,
   Role,
   UserStatus,
 } from '@prisma/client';
@@ -106,19 +106,11 @@ describe('Phase 2 Full Domain Workflows (e2e — Real PostgreSQL FUNC-006..012)'
       })
       .expect(409);
 
-    // Create Course + ACTIVE Class led by this teacher
-    const course = await harness.prisma.course.create({
-      data: {
-        code: 'HSK4',
-        name: 'HSK 4 Trung Cấp',
-        level: CourseLevel.HSK4,
-      },
-    });
-
+    // Create ACTIVE Class led by this teacher
     const cls = await harness.prisma.class.create({
       data: {
         code: 'HSK4-K26-01',
-        courseId: course.id,
+        level: AcademicLevel.HSK4,
         teacherId,
         status: ClassStatus.ACTIVE,
         startDate: new Date('2026-10-01T00:00:00.000Z'),
@@ -254,7 +246,7 @@ describe('Phase 2 Full Domain Workflows (e2e — Real PostgreSQL FUNC-006..012)'
       .send({ classNameOrId: 'NON-EXISTENT-999' })
       .expect(404);
 
-    // Seed real Teacher, Course, COMPLETED class, and UPCOMING class
+    // Seed real Teacher, COMPLETED class, and UPCOMING class
     const teacher = await harness.prisma.user.create({
       data: {
         email: 'gv.hsk1@webedu.vn',
@@ -265,13 +257,10 @@ describe('Phase 2 Full Domain Workflows (e2e — Real PostgreSQL FUNC-006..012)'
         status: UserStatus.ACTIVE,
       },
     });
-    const course = await harness.prisma.course.create({
-      data: { code: 'HSK1', name: 'HSK 1 Sơ Cấp', level: CourseLevel.HSK1 },
-    });
     await harness.prisma.class.create({
       data: {
         code: 'HSK1-OLD-00',
-        courseId: course.id,
+        level: AcademicLevel.HSK1,
         teacherId: teacher.id,
         status: ClassStatus.COMPLETED,
         startDate: new Date('2026-01-01T00:00:00.000Z'),
@@ -280,7 +269,7 @@ describe('Phase 2 Full Domain Workflows (e2e — Real PostgreSQL FUNC-006..012)'
     const openClass = await harness.prisma.class.create({
       data: {
         code: 'HSK1-K26-01',
-        courseId: course.id,
+        level: AcademicLevel.HSK1,
         teacherId: teacher.id,
         status: ClassStatus.UPCOMING,
         startDate: new Date('2026-11-15T00:00:00.000Z'),

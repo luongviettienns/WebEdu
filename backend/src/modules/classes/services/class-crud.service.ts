@@ -1,10 +1,18 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
-import { ClassStatus, Prisma } from '@prisma/client';
+import { AcademicLevel, ClassStatus } from '@prisma/client';
+import {
+  DEFAULT_FINAL_WEIGHT,
+  DEFAULT_MIDTERM_WEIGHT,
+  DEFAULT_MINI_TEST_WEIGHT,
+  DEFAULT_PASSING_SCORE,
+  getAcademicLevelLabel,
+  validateGradingConfig,
+} from '../../../common/academic/academic-level.util.js';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
 import { writeAuditLog } from '../../../common/audit/audit-log.util.js';
 import { NotificationAcademicTriggersService } from '../../notifications/services/notification-academic-triggers.service.js';
 import { isPrismaUniqueConstraintError } from '../../../common/utils/prisma-error.util.js';
-import { formatIsoDateUtc, isVnFutureDate, resolveVnCalendarDateForDb, resolveVnToday } from '../../../common/utils/timezone.util.js';
+import { formatIsoDateUtc, resolveVnToday } from '../../../common/utils/timezone.util.js';
 import { syncTeacherActiveClassesCount } from '../../../common/policies/teacher-invariants.policy.js';
 import type { AuthenticatedUser } from '../../../common/auth/auth.types.js';
 import type { CreateClassDto, UpdateClassDto } from '../dto/classes.dto.js';
@@ -19,13 +27,13 @@ import {
 } from '../policies/class-schedule.util.js';
 import {
   assertStartDateMutableInTx,
-  assertValidActiveCourseInDb,
   assertValidActiveTeacherInDb,
   findNextScheduledSession,
   findTeacherScheduleConflictWarning,
   getClassMutabilityCountsInTx,
   resolveUpdateClassScheduleConflictInTx,
   resolveUpdatedClassSchedule,
+  validateAndLockTeacherReassignment,
 } from '../policies/class-session-lifecycle.util.js';
 import {
   CLASS_ITEM_INCLUDE,
@@ -46,6 +54,15 @@ export class ClassCrudService {
 
   async createClass(actor: AuthenticatedUser, dto: CreateClassDto): Promise<ClassItemDto> {
     const code = normalizeAndValidateClassCode(dto.code ?? '');
+    if (!Object.values(AcademicLevel).includes(dto.level)) {
+      throw new BadRequestException('Cấp độ lớp học không hợp lệ');
+    }
+    const gradingConfig = validateGradingConfig({
+      miniTestWeight: dto.miniTestWeight ?? DEFAULT_MINI_TEST_WEIGHT,
+      midtermWeight: dto.midtermWeight ?? DEFAULT_MIDTERM_WEIGHT,
+      finalWeight: dto.finalWeight ?? DEFAULT_FINAL_WEIGHT,
+      passingScore: dto.passingScore ?? DEFAULT_PASSING_SCORE,
+    });
     const scheduleDays = normalizeScheduleDays(dto.scheduleDays ?? []);
     const { startTime: scheduleStartTime, endTime: scheduleEndTime } =
       assertValidTimeRange(dto.scheduleStartTime ?? '', dto.scheduleEndTime ?? '');
@@ -59,13 +76,11 @@ export class ClassCrudService {
       const { created, scheduleConflictWarning, nextSession } = await this.prisma.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT id FROM "users" WHERE id = ${dto.teacherId} FOR UPDATE`;
         await assertValidActiveTeacherInDb(tx, dto.teacherId);
-        await tx.$queryRaw`SELECT id FROM "courses" WHERE id = ${dto.courseId} FOR SHARE`;
-        const course = await assertValidActiveCourseInDb(tx, dto.courseId);
 
         const duplicate = await tx.class.findUnique({ where: { code } });
         if (duplicate) throw new ConflictException('Mã lớp học đã tồn tại trong hệ thống');
 
-        const totalSessions = validateClassTotalSessions(dto.totalSessions ?? course.defaultSessions ?? 24);
+        const totalSessions = validateClassTotalSessions(dto.totalSessions ?? 24);
         const expectedEndDate = calculateExpectedEndDate(startDate, scheduleDays, totalSessions);
         const warning = await findTeacherScheduleConflictWarning(tx, dto.teacherId, {
           scheduleDays,
@@ -78,7 +93,8 @@ export class ClassCrudService {
         const cls = (await tx.class.create({
           data: {
             code,
-            courseId: course.id,
+            level: dto.level,
+            ...gradingConfig,
             teacherId: dto.teacherId,
             status,
             startDate,
@@ -116,10 +132,10 @@ export class ClassCrudService {
           action: 'CLASS_CREATED',
           targetType: 'Class',
           targetId: cls.id,
-          metadata: { code: cls.code, courseId: course.id, teacherId: dto.teacherId, totalSessions, startDate: formatIsoDateUtc(startDate), expectedEndDate: formatIsoDateUtc(expectedEndDate) },
+          metadata: { code: cls.code, level: cls.level, ...gradingConfig, teacherId: dto.teacherId, totalSessions, startDate: formatIsoDateUtc(startDate), expectedEndDate: formatIsoDateUtc(expectedEndDate) },
         });
         await this.academicNotifications?.onTeacherAssignedClassTx(tx, {
-          teacherId: dto.teacherId, classId: cls.id, classCode: cls.code, courseName: cls.course.name, isReassignment: false, actorId: actor.id,
+          teacherId: dto.teacherId, classId: cls.id, classCode: cls.code, levelLabel: getAcademicLevelLabel(cls.level), isReassignment: false, actorId: actor.id,
         });
         const nextSession = await findNextScheduledSession(tx, cls.id);
         return { created: cls, scheduleConflictWarning: warning, nextSession };
@@ -154,22 +170,31 @@ export class ClassCrudService {
           if (duplicate) throw new ConflictException('Mã lớp học đã tồn tại trong hệ thống');
         }
 
-        let nextCourseId = existing.courseId;
-        if (dto.courseId !== undefined && dto.courseId !== existing.courseId) {
+        let nextLevel = existing.level;
+        if (dto.level !== undefined && dto.level !== existing.level) {
+          if (!Object.values(AcademicLevel).includes(dto.level)) {
+            throw new BadRequestException('Cấp độ lớp học không hợp lệ');
+          }
           const hasEnrollments =
             (existing.enrollments?.length ?? 0) > 0 || (existing._count?.enrollments ?? 0) > 0;
           if (hasEnrollments || existing.status === ClassStatus.ACTIVE) {
             throw new BadRequestException(
-              'Không thể đổi khóa học HSK khi lớp đã có học viên hoặc đang diễn ra',
+              'Không thể đổi cấp độ lớp học khi lớp đã có học viên hoặc đang diễn ra',
             );
           }
-          nextCourseId = (await assertValidActiveCourseInDb(tx, dto.courseId)).id;
+          nextLevel = dto.level;
         }
+        const gradingConfig = validateGradingConfig({
+          miniTestWeight: dto.miniTestWeight ?? existing.miniTestWeight,
+          midtermWeight: dto.midtermWeight ?? existing.midtermWeight,
+          finalWeight: dto.finalWeight ?? existing.finalWeight,
+          passingScore: dto.passingScore ?? existing.passingScore,
+        });
 
         const nextTeacherId = dto.teacherId ?? existing.teacherId;
         const teacherChanged = nextTeacherId !== existing.teacherId;
         const assignedFromDate = teacherChanged
-          ? await this.validateAndLockTeacherReassignment(
+          ? await validateAndLockTeacherReassignment(
               tx,
               classId,
               existing.teacherId,
@@ -211,7 +236,8 @@ export class ClassCrudService {
           where: { id: classId },
           data: {
             code: nextCode,
-            courseId: nextCourseId,
+            level: nextLevel,
+            ...gradingConfig,
             teacherId: nextTeacherId,
             status: nextStatus,
             startDate: nextStartDate,
@@ -284,7 +310,7 @@ export class ClassCrudService {
             },
           });
           await this.academicNotifications?.onTeacherAssignedClassTx(tx, {
-            teacherId: nextTeacherId, classId: cls.id, classCode: cls.code, courseName: cls.course.name, isReassignment: true, actorId: actor.id,
+            teacherId: nextTeacherId, classId: cls.id, classCode: cls.code, levelLabel: getAcademicLevelLabel(cls.level), isReassignment: true, actorId: actor.id,
           });
         } else if (nextStatus !== existing.status) {
           await syncTeacherActiveClassesCount(tx, nextTeacherId);
@@ -294,7 +320,7 @@ export class ClassCrudService {
           action: 'CLASS_UPDATED',
           targetType: 'Class',
           targetId: classId,
-          metadata: { code: cls.code, courseId: cls.courseId, teacherId: cls.teacherId, status: cls.status, totalSessions: cls.totalSessions, expectedEndDate: formatIsoDateUtc(reconciled.expectedEndDate ?? nextExpectedEndDate) },
+          metadata: { code: cls.code, level: cls.level, ...gradingConfig, teacherId: cls.teacherId, status: cls.status, totalSessions: cls.totalSessions, expectedEndDate: formatIsoDateUtc(reconciled.expectedEndDate ?? nextExpectedEndDate) },
         });
         const mutability = startDateChanged ? { completedSessionsCount: 0, isStartDateLocked: false } : await getClassMutabilityCountsInTx(tx, classId);
         const nextSession = await findNextScheduledSession(tx, classId);
@@ -307,38 +333,5 @@ export class ClassCrudService {
       }
       throw err;
     }
-  }
-
-  private async validateAndLockTeacherReassignment(
-    tx: Prisma.TransactionClient,
-    classId: string,
-    previousTeacherId: string,
-    nextTeacherId: string,
-    rawAssignedFrom?: string,
-  ): Promise<Date> {
-    const assignedFromDate = resolveVnCalendarDateForDb(rawAssignedFrom);
-    if (!assignedFromDate) {
-      throw new BadRequestException('Ngày bàn giao giáo viên không hợp lệ (YYYY-MM-DD)');
-    }
-    if (isVnFutureDate(assignedFromDate)) {
-      throw new BadRequestException(
-        'Chưa hỗ trợ lên lịch bàn giao giáo viên vào ngày tương lai: quyền phụ trách thay đổi ngay khi lưu. Vui lòng chọn ngày hôm nay hoặc ngày đã qua, hoặc đổi giáo viên đúng vào ngày bàn giao',
-      );
-    }
-    const sortedTeachers = [previousTeacherId, nextTeacherId].sort((a, b) => a.localeCompare(b));
-    for (const tid of sortedTeachers) {
-      await tx.$queryRaw`SELECT id FROM "users" WHERE id = ${tid} FOR UPDATE`;
-    }
-    await assertValidActiveTeacherInDb(tx, nextTeacherId);
-
-    const openAssignment = await tx.classTeacherAssignment.findFirst({
-      where: { classId, assignedTo: null },
-    });
-    if (openAssignment && assignedFromDate.getTime() < openAssignment.assignedFrom.getTime()) {
-      throw new BadRequestException(
-        'Ngày bàn giao giáo viên mới không được nhỏ hơn ngày bắt đầu phân công hiện tại',
-      );
-    }
-    return assignedFromDate;
   }
 }

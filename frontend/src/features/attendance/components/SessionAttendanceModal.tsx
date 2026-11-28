@@ -137,7 +137,7 @@ export function SessionAttendanceModal({ sessionId, onClose, onSaved }: SessionA
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-xs">
             <div className="space-y-0.5 text-[var(--ink-2)]">
               <div>
-                <strong className="text-[var(--ink)]">{sheet.session.courseName}</strong> · GV:{' '}
+                <strong className="text-[var(--ink)]">{sheet.session.levelLabel}</strong> · GV:{' '}
                 {sheet.session.teacherName}
               </div>
               <div className="num">

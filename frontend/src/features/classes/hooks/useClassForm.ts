@@ -7,33 +7,43 @@ import {
   updateClass,
   type ClassItem,
   type ClassStatus,
-  type CourseItem,
   type TeacherOptionItem,
 } from '@/features/classes/api/classes.api';
+import {
+  formatPassingScore,
+  validateClassGradingInputs,
+  type ClassGradingFormValues,
+} from '@/features/classes/utils/class-grading.util';
 import {
   MAX_CLASS_TOTAL_SESSIONS,
   getTodayVnIsoDate,
   validateClassFormInput,
 } from '@/features/classes/utils/schedule.util';
 import { focusDialogField, type DialogFieldIssue } from '@/features/common/components/BaseDialog';
+import type { AcademicLevel } from '@/lib/academic-level';
 import { extractErrorMessage } from '@/lib/api-client';
 
 export interface UseClassFormArgs {
   mode: 'create' | 'edit';
   initialData?: ClassItem | null;
-  courses: readonly CourseItem[];
   onSuccess: (saved: ClassItem) => void;
 }
 
 /**
  * Trạng thái + kiểm tra hợp lệ + gửi dữ liệu của form lớp học (tách khỏi phần giao diện).
- * Không tự chọn giáo viên/khóa học: người dùng phải chọn rõ ràng.
+ * Không tự chọn giáo viên/cấp độ: người dùng phải chọn rõ ràng.
  */
-export function useClassForm({ mode, initialData, courses, onSuccess }: UseClassFormArgs) {
+export function useClassForm({ mode, initialData, onSuccess }: UseClassFormArgs) {
   const todayIso = getTodayVnIsoDate();
 
   const [code, setCode] = useState(initialData?.code ?? '');
-  const [courseId, setCourseIdState] = useState(initialData?.courseId ?? '');
+  const [level, setLevel] = useState<AcademicLevel | ''>(initialData?.level ?? '');
+  const [grading, setGradingState] = useState<ClassGradingFormValues>({
+    miniTestWeight: String(initialData?.miniTestWeight ?? 20),
+    midtermWeight: String(initialData?.midtermWeight ?? 30),
+    finalWeight: String(initialData?.finalWeight ?? 50),
+    passingScore: formatPassingScore(initialData?.passingScore ?? 5),
+  });
   const [teacher, setTeacher] = useState<TeacherOptionItem | null>(
     initialData
       ? {
@@ -65,7 +75,7 @@ export function useClassForm({ mode, initialData, courses, onSuccess }: UseClass
     scheduleText: initialData?.scheduleText ?? 'Đang tính lịch học...',
   });
 
-  const isCourseLocked =
+  const isLevelLocked =
     mode === 'edit' &&
     Boolean(initialData && (initialData.totalEnrollmentsCount > 0 || initialData.status === 'ACTIVE'));
   const isStartDateLocked =
@@ -147,15 +157,8 @@ export function useClassForm({ mode, initialData, courses, onSuccess }: UseClass
     initialData?.id,
   ]);
 
-  const setCourseId = (nextCourseId: string) => {
-    setCourseIdState(nextCourseId);
-    if (mode === 'create') {
-      const selected = courses.find((c) => c.id === nextCourseId);
-      if (selected?.defaultSessions && selected.defaultSessions > 0) {
-        setTotalSessions(String(selected.defaultSessions));
-      }
-    }
-  };
+  const setGrading = (patch: Partial<ClassGradingFormValues>) =>
+    setGradingState((prev) => ({ ...prev, ...patch }));
 
   const toggleDay = (dayValue: number) =>
     setScheduleDays((prev) =>
@@ -175,23 +178,29 @@ export function useClassForm({ mode, initialData, courses, onSuccess }: UseClass
     setFieldIssue(null);
     const normalizedCode = code.trim().toUpperCase();
     const trimmedStartDate = startDate.trim();
-    const parsedSessions = Number(totalSessions.trim());
+    const parsedTotal = Number(totalSessions.trim());
     const teacherId = teacher?.id ?? '';
 
     const validationError = validateClassFormInput({
       code: normalizedCode,
-      courseId,
+      level,
       teacherId,
       scheduleDays,
       scheduleStartTime,
       scheduleEndTime,
       startDate: trimmedStartDate,
-      parsedSessions,
+      parsedSessions: parsedTotal,
       teacherAssignedFrom: isTeacherChanged ? teacherAssignedFrom : undefined,
       todayIso,
     });
     if (validationError) {
       showFieldError(validationError);
+      return;
+    }
+
+    const gradingValidation = validateClassGradingInputs(grading);
+    if (!gradingValidation.ok) {
+      showFieldError({ field: gradingValidation.field, message: gradingValidation.error });
       return;
     }
 
@@ -201,19 +210,21 @@ export function useClassForm({ mode, initialData, courses, onSuccess }: UseClass
         mode === 'create'
           ? await createClass({
               code: normalizedCode,
-              courseId,
+              level: level as AcademicLevel,
+              ...gradingValidation.data,
               teacherId,
               scheduleDays,
               scheduleStartTime,
               scheduleEndTime,
               startDate: trimmedStartDate,
-              totalSessions: parsedSessions,
+              totalSessions: parsedTotal,
               status,
               notes: notes.trim() || undefined,
             })
           : await updateClass(initialData!.id, {
               code: normalizedCode,
-              courseId: isCourseLocked ? undefined : courseId,
+              level: isLevelLocked ? undefined : (level as AcademicLevel),
+              ...gradingValidation.data,
               teacherId,
               teacherAssignedFrom: isTeacherChanged ? teacherAssignedFrom : undefined,
               teacherChangeReason: isTeacherChanged ? teacherChangeReason.trim() || undefined : undefined,
@@ -221,7 +232,7 @@ export function useClassForm({ mode, initialData, courses, onSuccess }: UseClass
               scheduleStartTime,
               scheduleEndTime,
               startDate: isStartDateLocked ? undefined : trimmedStartDate,
-              totalSessions: parsedSessions,
+              totalSessions: parsedTotal,
               status,
               notes: notes.trim() || null,
             });
@@ -242,7 +253,8 @@ export function useClassForm({ mode, initialData, courses, onSuccess }: UseClass
     todayIso,
     values: {
       code,
-      courseId,
+      level,
+      grading,
       teacher,
       teacherAssignedFrom,
       teacherChangeReason,
@@ -256,7 +268,8 @@ export function useClassForm({ mode, initialData, courses, onSuccess }: UseClass
     },
     set: {
       code: setCode,
-      courseId: setCourseId,
+      level: setLevel,
+      grading: setGrading,
       teacher: setTeacher,
       teacherAssignedFrom: setTeacherAssignedFrom,
       teacherChangeReason: setTeacherChangeReason,
@@ -270,7 +283,7 @@ export function useClassForm({ mode, initialData, courses, onSuccess }: UseClass
     },
     toggleDay,
     derived: {
-      isCourseLocked,
+      isLevelLocked,
       isStartDateLocked,
       isTeacherChanged,
       expectedEndDatePreview,

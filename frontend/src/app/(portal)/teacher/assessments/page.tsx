@@ -35,7 +35,6 @@ function AssessmentsContent({
     return (
       <AssessmentEditor
         assessmentId={view.id}
-        courses={bank.courses}
         onBack={() => {
           setView({ mode: 'list' });
           bank.reload();
@@ -47,7 +46,6 @@ function AssessmentsContent({
   if (view.mode === 'upload') {
     return (
       <ImportUploadPane
-        courses={bank.activeCourses}
         onBack={() => setView({ mode: 'list' })}
         onImported={(id) => setView({ mode: 'review', id })}
       />
@@ -79,12 +77,11 @@ function AssessmentsContent({
       ) : null}
       <AssessmentList
         items={bank.items}
-        courses={bank.courses}
         currentUserId={currentUserId}
         isAdmin={isAdmin}
         search={bank.search}
         type={bank.type}
-        courseId={bank.courseId}
+        level={bank.level}
         status={bank.status}
         loading={bank.loading}
         page={bank.page}
@@ -92,7 +89,7 @@ function AssessmentsContent({
         total={bank.total}
         onSearch={bank.setSearch}
         onType={bank.setType}
-        onCourse={bank.setCourseId}
+        onLevel={bank.setLevel}
         onStatus={bank.setStatus}
         onPage={bank.setPage}
         onCreate={() => setView({ mode: 'edit', id: null })}

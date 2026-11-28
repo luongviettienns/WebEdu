@@ -206,7 +206,6 @@ function createSafeTruncateFn(
         "class_teacher_assignments",
         "enrollments",
         "classes",
-        "courses",
         "auth_rate_limits",
         "email_rate_limits",
         "email_verifications",

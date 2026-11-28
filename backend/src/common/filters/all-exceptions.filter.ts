@@ -112,10 +112,7 @@ export function resolvePrismaUniqueConstraintDetail(err: unknown): string {
 
   const lower = targetStr.toLowerCase();
 
-  if (lower.includes('course') || (lower.includes('code') && !lower.includes('class'))) {
-    return 'Mã khóa học đã tồn tại trong hệ thống';
-  }
-  if (lower.includes('class') && lower.includes('code')) {
+  if (lower.includes('code')) {
     return 'Mã lớp học đã tồn tại trong hệ thống';
   }
   if (lower.includes('enrollment') || lower.includes('student_id')) {

@@ -175,7 +175,7 @@ export function StudentClassHistorySection({
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0 font-semibold text-[var(--ink)]">
-                  <span className="num font-bold">{item.classCode}</span> — {item.courseName}
+                  <span className="num font-bold">{item.classCode}</span> — {item.levelLabel}
                 </div>
                 <StatusTag size="sm" tone={statusMeta.tone}>
                   {statusMeta.label}

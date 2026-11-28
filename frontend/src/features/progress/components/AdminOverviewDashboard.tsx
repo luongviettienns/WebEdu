@@ -10,6 +10,7 @@ import { AdminOverviewClassesSection } from '@/features/progress/components/Admi
 import { AdminOverviewScheduleColumn } from '@/features/progress/components/AdminOverviewScheduleColumn';
 import type { AdminOverviewResponseDto } from '@/features/progress/types/progress.types';
 import { PENDING_ENROLLMENT_UPDATED_EVENT } from '@/features/students/hooks/usePendingEnrollmentCount';
+import type { AcademicLevel } from '@/lib/academic-level';
 import { extractErrorMessage, peekPortalCache } from '@/lib/api-client';
 
 const ADMIN_OVERVIEW_REFRESH_EVENTS = [
@@ -22,7 +23,7 @@ export interface AdminOverviewDashboardProps {
 }
 
 export function AdminOverviewDashboard({ onAuthError }: AdminOverviewDashboardProps) {
-  const [courseId, setCourseId] = useState('');
+  const [level, setLevel] = useState<AcademicLevel | ''>('');
   const [teacherId, setTeacherId] = useState('');
   const [status, setStatus] = useState<ClassStatus | ''>('');
   const [includeEnded, setIncludeEnded] = useState(false);
@@ -38,7 +39,7 @@ export function AdminOverviewDashboard({ onAuthError }: AdminOverviewDashboardPr
     const controller = new AbortController();
     void (async () => {
       if (
-        courseId ||
+        level ||
         teacherId ||
         status ||
         includeEnded ||
@@ -51,7 +52,7 @@ export function AdminOverviewDashboard({ onAuthError }: AdminOverviewDashboardPr
       try {
         const res = await getAdminOverview(
           {
-            courseId: courseId || undefined,
+            level: level || undefined,
             teacherId: teacherId || undefined,
             status: status || undefined,
             includeEnded,
@@ -69,7 +70,7 @@ export function AdminOverviewDashboard({ onAuthError }: AdminOverviewDashboardPr
       }
     })();
     return () => controller.abort();
-  }, [courseId, teacherId, status, includeEnded, reloadTick, syncTick, onAuthError]);
+  }, [level, teacherId, status, includeEnded, reloadTick, syncTick, onAuthError]);
 
   const handleStatusChange = (nextStatus: ClassStatus | '') => {
     setStatus(nextStatus);
@@ -86,7 +87,7 @@ export function AdminOverviewDashboard({ onAuthError }: AdminOverviewDashboardPr
   };
 
   const clearFilters = () => {
-    setCourseId('');
+    setLevel('');
     setTeacherId('');
     setStatus('');
     setIncludeEnded(false);
@@ -201,11 +202,11 @@ export function AdminOverviewDashboard({ onAuthError }: AdminOverviewDashboardPr
           classes={classes}
           filterOptions={filterOptions}
           loading={loading}
-          courseId={courseId}
+          level={level}
           teacherId={teacherId}
           status={status}
           includeEnded={includeEnded}
-          onCourseChange={setCourseId}
+          onLevelChange={setLevel}
           onTeacherChange={setTeacherId}
           onStatusChange={handleStatusChange}
           onIncludeEndedChange={handleIncludeEndedChange}

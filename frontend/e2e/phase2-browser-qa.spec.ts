@@ -344,11 +344,11 @@ test.describe('Phase 2 Browser QA — Auth, Users & RBAC (Desktop & Mobile)', ()
     await expect(studentRow).toBeVisible();
     await studentRow.getByRole('button', { name: 'Xếp lớp' }).click();
 
-    // Verify dynamic PostgreSQL classes with Hanzi & Pinyin are rendered in dropdown (no hardcoded mocks)
+    // Verify dynamic PostgreSQL classes with Hanzi teacher name are rendered in dropdown (no hardcoded mocks)
     const classSelect = page.locator('#assign-class-select');
     await expect(classSelect).toBeVisible();
     await expect(classSelect).toContainText(
-      'HSK1-K26-01 — Tiếng Trung HSK 1 — 汉语水平考试一级 (Hànzì)',
+      'HSK1-K26-01 — HSK 1 (Sắp khai giảng • GV: Trương Mỹ Lan — 张美兰)',
     );
     await saveQaScreenshot(
       page,

@@ -124,7 +124,7 @@ export function StudentResultsView({ onAuthError }: StudentResultsViewProps) {
           >
             {classHistory.map((cls) => (
               <option key={cls.classId} value={cls.classId}>
-                {cls.classCode} — {cls.courseName}
+                {cls.classCode} — {cls.levelLabel}
               </option>
             ))}
           </select>

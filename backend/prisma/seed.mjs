@@ -2,7 +2,7 @@ import {
   PrismaClient,
   Role,
   UserStatus,
-  CourseLevel,
+  AcademicLevel,
   ClassStatus,
   EnrollmentStatus,
 } from '@prisma/client';
@@ -36,7 +36,6 @@ async function main(tx) {
       "class_teacher_assignments",
       "enrollments",
       "classes",
-      "courses",
       "auth_rate_limits",
       "email_rate_limits",
       "email_verifications",
@@ -113,67 +112,11 @@ async function main(tx) {
     },
   });
 
-  // 4. Khóa học HSK
-  const courseHsk1 = await tx.course.create({
-    data: {
-      code: 'HSK1',
-      name: 'Tiếng Trung HSK 1 — 汉语水平考试一级 (Hànzì)',
-      level: CourseLevel.HSK1,
-      defaultSessions: 24,
-      description:
-        'Giáo trình Hán ngữ Chuẩn HSK 1 (300 từ vựng nền tảng, ngữ âm Pinyin & nét chữ Hán cơ bản)',
-    },
-  });
-
-  const courseHsk2 = await tx.course.create({
-    data: {
-      code: 'HSK2',
-      name: 'Tiếng Trung HSK 2 — 初级汉语口语 (Chūjí Hànyǔ)',
-      level: CourseLevel.HSK2,
-      defaultSessions: 24,
-      description:
-        'Giáo trình Hán ngữ Chuẩn HSK 2 (600 từ vựng giao tiếp sinh hoạt & mẫu câu thông dụng)',
-    },
-  });
-
-  await tx.course.create({
-    data: {
-      code: 'HSK3',
-      name: 'Tiếng Trung HSK 3 — 中级汉语综合 (Zhōngjí Hànyǔ)',
-      level: CourseLevel.HSK3,
-      defaultSessions: 30,
-      description:
-        'Giáo trình Hán ngữ Chuẩn HSK 3 (1000 từ vựng, đọc hiểu đoạn văn & giao tiếp học thuật cơ sở)',
-    },
-  });
-
-  await tx.course.create({
-    data: {
-      code: 'HSK4',
-      name: 'Tiếng Trung HSK 4 — 中高级汉语进阶 (Zhōnggāojí Hànyǔ)',
-      level: CourseLevel.HSK4,
-      defaultSessions: 36,
-      description:
-        'Giáo trình Hán ngữ Chuẩn HSK 4 (2000 từ vựng, nghị luận xã hội & luyện đề chuyên sâu)',
-    },
-  });
-
-  await tx.course.create({
-    data: {
-      code: 'GT-CB',
-      name: 'Giao Tiếp Tiếng Trung Cơ Bản — 基础汉语会话',
-      level: CourseLevel.BASIC_COMMUNICATION,
-      defaultSessions: 20,
-      description:
-        'Luyện phản xạ nghe nói thực tế theo chủ đề đời sống, du lịch và công sở',
-    },
-  });
-
-  // 5. Lớp học
+  // 4. Lớp học
   const classHsk1 = await tx.class.create({
     data: {
       code: 'HSK1-K26-01',
-      courseId: courseHsk1.id,
+      level: AcademicLevel.HSK1,
       teacherId: teacherLan.id,
       status: ClassStatus.UPCOMING,
       startDate: new Date('2026-11-20T00:00:00.000Z'),
@@ -183,7 +126,7 @@ async function main(tx) {
   const classHsk2 = await tx.class.create({
     data: {
       code: 'HSK2-K26-01',
-      courseId: courseHsk2.id,
+      level: AcademicLevel.HSK2,
       teacherId: teacherLan.id,
       status: ClassStatus.ACTIVE,
       startDate: new Date('2026-10-01T00:00:00.000Z'),

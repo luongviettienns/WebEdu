@@ -74,8 +74,8 @@ export class AssignmentDeliveryService {
       for (const cid of classIds) {
         await tx.$queryRaw`SELECT id FROM "classes" WHERE id = ${cid} FOR UPDATE`;
         const cls = await this.accessPolicy.assertTeacherOrAdminCanAccessClass(tx, actor, cid);
-        if (cls.courseId !== visible.courseId) {
-          throw new BadRequestException('Lớp học không thuộc khóa học của đề này');
+        if (cls.level !== visible.level) {
+          throw new BadRequestException('Lớp học không cùng cấp độ với đề này');
         }
       }
 

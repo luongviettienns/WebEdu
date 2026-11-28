@@ -16,6 +16,8 @@ import {
   type QuestionUpdatePatch,
 } from '@/features/assessments/utils/question-payload';
 
+import type { AcademicLevel } from '@/lib/academic-level';
+
 import type {
   AssessmentType,
   QuestionType,
@@ -34,7 +36,7 @@ export async function listAssessments(
 ): Promise<AssessmentListResult> {
   const qs = buildQueryString({
     type: params.type,
-    courseId: params.courseId,
+    level: params.level,
     status: params.status,
     search: params.search?.trim() || undefined,
     page: params.page,
@@ -42,7 +44,7 @@ export async function listAssessments(
   });
   const canCache =
     !params.type &&
-    !params.courseId &&
+    !params.level &&
     !params.status &&
     !params.search?.trim() &&
     (!params.page || params.page === 1);
@@ -72,7 +74,7 @@ export async function getAssessmentReview(id: string, options?: RequestOptions):
 export async function createAssessment(payload: {
   title: string;
   type: AssessmentType;
-  courseId: string;
+  level: AcademicLevel;
   description?: string;
   durationMinutes?: number;
 }): Promise<TeacherAssessmentDto> {
@@ -272,12 +274,12 @@ export async function downloadOriginal(
 
 export async function importAssessment(
   file: File,
-  payload: { courseId: string; type: AssessmentType; title?: string },
+  payload: { level: AcademicLevel; type: AssessmentType; title?: string },
   signal?: AbortSignal,
 ): Promise<ImportResult> {
   const form = new FormData();
   form.append('file', file);
-  form.append('courseId', payload.courseId);
+  form.append('level', payload.level);
   form.append('type', payload.type);
   if (payload.title) form.append('title', payload.title);
 

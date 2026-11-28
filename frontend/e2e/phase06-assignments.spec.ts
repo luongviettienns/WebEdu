@@ -116,20 +116,13 @@ function futureLocalInputValue(daysAhead = 7): string {
 
 async function seedPublishedHsk2Assessment(page: Page, title: string): Promise<string> {
   const appOrigin = new URL(page.url()).origin;
-  const coursesRes = await page.request.get(`${API_BASE_URL}/courses`);
-  expect(coursesRes.ok()).toBeTruthy();
-  const coursesJson = (await coursesRes.json()) as {
-    items: Array<{ id: string; code: string }>;
-  };
-  const hsk2Course = coursesJson.items.find((c) => c.code === 'HSK2');
-  expect(hsk2Course, 'Seeded HSK2 course must exist').toBeTruthy();
 
   const createRes = await page.request.post(`${API_BASE_URL}/assessments`, {
     headers: { Origin: appOrigin },
     data: {
       title,
       type: 'MINI_TEST',
-      courseId: hsk2Course!.id,
+      level: 'HSK2',
       durationMinutes: 45,
       description: 'Bài kiểm tra tổng hợp kỹ năng HSK2',
     },
@@ -595,20 +588,13 @@ test.describe('Phase 6 — Assignment delivery, interactive exam runner & reopen
 
     await loginThroughUi(page, 'teacher.lan@webedu.vn');
     const appOrigin = new URL(page.url()).origin;
-    const coursesRes = await page.request.get(`${API_BASE_URL}/courses`);
-    expect(coursesRes.ok()).toBeTruthy();
-    const coursesJson = (await coursesRes.json()) as {
-      items: Array<{ id: string; code: string }>;
-    };
-    const hsk2Course = coursesJson.items.find((c) => c.code === 'HSK2');
-    expect(hsk2Course).toBeTruthy();
 
     const createRes = await page.request.post(`${API_BASE_URL}/assessments`, {
       headers: { Origin: appOrigin },
       data: {
         title: assessmentTitle,
         type: 'MINI_TEST',
-        courseId: hsk2Course!.id,
+        level: 'HSK2',
         durationMinutes: 15,
       },
     });

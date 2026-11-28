@@ -216,7 +216,7 @@ describe('grade-calculation.policy', () => {
     expect(summary.passStatus).toBe('PASSED');
   });
 
-  it('computes finalScore using dynamic course weights and sets passStatus PASSED/FAILED against passingScore', () => {
+  it('computes finalScore using dynamic class weights and sets passStatus PASSED/FAILED against passingScore', () => {
     const baseAssignments = [
       {
         id: 'mt-1',

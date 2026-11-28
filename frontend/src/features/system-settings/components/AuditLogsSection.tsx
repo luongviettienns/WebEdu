@@ -17,8 +17,6 @@ const AUDIT_ACTION_OPTIONS: Array<{ value: string; label: string }> = [
   { value: 'UPDATE_TEACHER', label: 'Cập nhật hồ sơ giáo viên' },
   { value: 'UPDATE_STUDENT', label: 'Cập nhật hồ sơ học viên' },
   { value: 'ASSIGN_INITIAL_CLASS', label: 'Xếp lớp ban đầu cho học viên' },
-  { value: 'COURSE_CREATED', label: 'Tạo khóa học' },
-  { value: 'COURSE_UPDATED', label: 'Cập nhật khóa học' },
   { value: 'CLASS_CREATED', label: 'Tạo lớp học' },
   { value: 'CLASS_UPDATED', label: 'Cập nhật lớp học' },
   { value: 'CLASS_TEACHER_CHANGED', label: 'Thay đổi giáo viên phụ trách lớp' },
@@ -32,7 +30,6 @@ const AUDIT_ACTION_OPTIONS: Array<{ value: string; label: string }> = [
 const AUDIT_TARGET_TYPES = new Map([
   ['User', 'Tài khoản'],
   ['Class', 'Lớp học'],
-  ['Course', 'Khóa học'],
   ['Assessment', 'Đề kiểm tra'],
   ['ClassAssignment', 'Bài được giao'],
   ['Submission', 'Bài nộp'],

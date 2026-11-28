@@ -9,7 +9,6 @@ import {
   peekPortalCache,
 } from './api-client';
 import { clearCurrentUserCache, getCurrentUser } from '@/features/auth/api/auth.api';
-import { invalidateCoursesCache, listCourses } from '@/features/courses/api/courses.api';
 import { invalidateClassesCache, listClasses } from '@/features/classes/api/classes.api';
 import {
   getAiGradingConfig,
@@ -69,7 +68,7 @@ test.describe('API request dedupe & abort helper', () => {
     }
   });
 
-  test('listCourses deduplicates StrictMode double-mounts even if first caller aborts', async () => {
+  test('listClasses deduplicates StrictMode double-mounts even if first caller aborts', async () => {
     const origFetch = globalThis.fetch;
     let calls = 0;
     let releaseFetch!: () => void;
@@ -79,25 +78,25 @@ test.describe('API request dedupe & abort helper', () => {
     globalThis.fetch = (async () => {
       calls += 1;
       await barrier;
-      return new Response(JSON.stringify({ items: [], total: 0 }), {
+      return new Response(JSON.stringify({ items: [], total: 0, page: 1, limit: 20 }), {
         status: 200,
         headers: { 'content-type': 'application/json' },
       });
     }) as typeof fetch;
 
     try {
-      invalidateCoursesCache();
+      invalidateClassesCache();
       const c1 = new AbortController();
-      const first = listCourses({}, { signal: c1.signal });
+      const first = listClasses({}, { signal: c1.signal });
       c1.abort();
-      const second = listCourses({});
+      const second = listClasses({});
       releaseFetch();
 
       await expect(first).rejects.toThrow(/aborted/i);
-      await expect(second).resolves.toEqual({ items: [], total: 0 });
+      await expect(second).resolves.toEqual({ items: [], total: 0, page: 1, limit: 20 });
       expect(calls).toBe(1);
     } finally {
-      invalidateCoursesCache();
+      invalidateClassesCache();
       globalThis.fetch = origFetch;
     }
   });
@@ -206,7 +205,7 @@ test.describe('API request dedupe & abort helper', () => {
 
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
-      if (url.endsWith('/courses') && (init?.method ?? 'GET') === 'GET') {
+      if (url.endsWith('/classes') && (init?.method ?? 'GET') === 'GET') {
         step += 1;
         if (step === 1) {
           return new Response(JSON.stringify({ tag: 'initial' }), {
@@ -240,24 +239,24 @@ test.describe('API request dedupe & abort helper', () => {
 
     try {
       clearPortalReadCache();
-      await fetchPortalCached('/courses');
-      expect(peekPortalCache('/courses')).toEqual({ tag: 'initial' });
+      await fetchPortalCached('/classes');
+      expect(peekPortalCache('/classes')).toEqual({ tag: 'initial' });
 
       // Start a slow fresh GET before a POST mutation finishes.
-      const staleGetPromise = fetchPortalCached('/courses', { fresh: true });
+      const staleGetPromise = fetchPortalCached('/classes', { fresh: true });
       await fetchApi('/teachers', { method: 'POST', body: JSON.stringify({ fullName: 'A' }) });
-      expect(peekPortalCache('/courses')).toBeUndefined();
+      expect(peekPortalCache('/classes')).toBeUndefined();
 
       releaseSlowGet();
       await staleGetPromise;
       // Stale pre-mutation GET must NOT overwrite the invalidated cache.
-      expect(peekPortalCache('/courses')).toBeUndefined();
+      expect(peekPortalCache('/classes')).toBeUndefined();
 
       // Re-populate cache, then trigger 401 -> cache cleared.
-      await fetchPortalCached('/courses');
-      expect(peekPortalCache('/courses')).toEqual({ tag: 'fresh' });
+      await fetchPortalCached('/classes');
+      expect(peekPortalCache('/classes')).toEqual({ tag: 'fresh' });
       await expect(fetchApi('/protected', { method: 'GET' })).rejects.toThrow();
-      expect(peekPortalCache('/courses')).toBeUndefined();
+      expect(peekPortalCache('/classes')).toBeUndefined();
     } finally {
       clearPortalReadCache();
       globalThis.fetch = origFetch;

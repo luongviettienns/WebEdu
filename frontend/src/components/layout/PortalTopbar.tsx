@@ -30,7 +30,6 @@ const STATIC_ROUTE_LABELS: Record<string, string> = {
   '/teacher/schedules': 'Lịch dạy',
   '/teacher/assessments': 'Ngân hàng đề',
   '/admin/overview': 'Tổng quan các lớp',
-  '/admin/courses': 'Khóa học HSK',
   '/admin/classes': 'Quản lý lớp học',
   '/admin/schedules': 'Quản lý lịch học',
   '/admin/schedule-logs': 'Nhật ký đổi lịch',

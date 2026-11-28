@@ -2,11 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BadRequestException,
   ConflictException,
-  NotFoundException,
 } from '@nestjs/common';
 import {
+  AcademicLevel,
   ClassStatus,
-  CourseLevel,
   EnrollmentStatus,
   Role,
   SessionStatus,
@@ -25,15 +24,6 @@ import { SessionGeneratorService } from '../schedules/services/session-generator
 import type { PrismaService } from '../../common/prisma/prisma.service.js';
 import type { AuthenticatedUser } from '../../common/auth/auth.types.js';
 
-interface MockCourse {
-  id: string;
-  code: string;
-  name: string;
-  level: CourseLevel;
-  defaultSessions: number | null;
-  isActive: boolean;
-}
-
 interface MockTeacherUser {
   id: string;
   fullName: string;
@@ -46,7 +36,11 @@ interface MockTeacherUser {
 interface MockClassRecord {
   id: string;
   code: string;
-  courseId: string;
+  level: AcademicLevel;
+  miniTestWeight: number;
+  midtermWeight: number;
+  finalWeight: number;
+  passingScore: number;
   teacherId: string;
   status: ClassStatus;
   startDate: Date;
@@ -83,7 +77,6 @@ interface MockEnrollmentRecord {
 
 describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Calculation & Teacher Assignment', () => {
   let service: ClassCrudService;
-  let coursesStore: Map<string, MockCourse>;
   let usersStore: Map<string, MockTeacherUser>;
   let teacherProfileCounts: Map<string, number>;
   let classesStore: Map<string, MockClassRecord>;
@@ -123,41 +116,6 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-31T05:00:00.000Z'));
-    coursesStore = new Map([
-      [
-        'course-hsk1',
-        {
-          id: 'course-hsk1',
-          code: 'HSK1',
-          name: 'Tiếng Trung HSK 1',
-          level: CourseLevel.HSK1,
-          defaultSessions: 24,
-          isActive: true,
-        },
-      ],
-      [
-        'course-hsk2',
-        {
-          id: 'course-hsk2',
-          code: 'HSK2',
-          name: 'Tiếng Trung HSK 2',
-          level: CourseLevel.HSK2,
-          defaultSessions: 30,
-          isActive: true,
-        },
-      ],
-      [
-        'course-inactive',
-        {
-          id: 'course-inactive',
-          code: 'HSK-OLD',
-          name: 'Khóa học cũ ngừng mở',
-          level: CourseLevel.HSK1,
-          defaultSessions: 20,
-          isActive: false,
-        },
-      ],
-    ]);
 
     usersStore = new Map([
       [
@@ -218,7 +176,6 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
     auditLogs = [];
 
     const enrichClass = (cls: MockClassRecord) => {
-      const course = coursesStore.get(cls.courseId)!;
       const teacher = usersStore.get(cls.teacherId)!;
       const classEnrollments = enrollmentsStore.filter(
         (e) => e.classId === cls.id,
@@ -228,7 +185,6 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
       );
       return {
         ...cls,
-        course,
         teacher,
         enrollments: activeEnrollments.map((e) => ({ id: e.id })),
         _count: { enrollments: classEnrollments.length },
@@ -239,11 +195,6 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
       $queryRaw: vi.fn(async (_strings: TemplateStringsArray, ...values: unknown[]) => {
         return [{ id: values[0] }];
       }),
-      course: {
-        findUnique: vi.fn(async ({ where }: { where: { id: string } }) => {
-          return coursesStore.get(where.id) ?? null;
-        }),
-      },
       user: {
         findUnique: vi.fn(async ({ where }: { where: { id: string } }) => {
           return usersStore.get(where.id) ?? null;
@@ -347,7 +298,11 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
           const created: MockClassRecord = {
             id: `class-${classesStore.size + 1}`,
             code: data.code as string,
-            courseId: data.courseId as string,
+            level: data.level as AcademicLevel,
+            miniTestWeight: (data.miniTestWeight as number) ?? 20,
+            midtermWeight: (data.midtermWeight as number) ?? 30,
+            finalWeight: (data.finalWeight as number) ?? 50,
+            passingScore: (data.passingScore as number) ?? 5,
             teacherId: data.teacherId as string,
             status: (data.status as ClassStatus) ?? ClassStatus.UPCOMING,
             startDate: data.startDate as Date,
@@ -377,9 +332,13 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
             const existing = classesStore.get(where.id);
             if (!existing) throw new Error('Class not found');
             if (typeof data.code === 'string') existing.code = data.code;
-            if (typeof data.courseId === 'string') {
-              existing.courseId = data.courseId;
+            if (typeof data.level === 'string') {
+              existing.level = data.level as AcademicLevel;
             }
+            if (typeof data.miniTestWeight === 'number') existing.miniTestWeight = data.miniTestWeight;
+            if (typeof data.midtermWeight === 'number') existing.midtermWeight = data.midtermWeight;
+            if (typeof data.finalWeight === 'number') existing.finalWeight = data.finalWeight;
+            if (typeof data.passingScore === 'number') existing.passingScore = data.passingScore;
             if (typeof data.teacherId === 'string') {
               existing.teacherId = data.teacherId;
             }
@@ -692,10 +651,10 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
   });
 
   describe('createClass', () => {
-    it('creates a class, defaults totalSessions from course.defaultSessions, calculates expectedEndDate, creates initial teacher assignment, and syncs teacher counter', async () => {
+    it('creates a class, defaults totalSessions to 24 and default grading weights 20/30/50/5, calculates expectedEndDate, creates initial teacher assignment, and syncs teacher counter', async () => {
       const created = await service.createClass(adminActor, {
         code: '  hsk1-k26-01  ',
-        courseId: 'course-hsk1',
+        level: AcademicLevel.HSK1,
         teacherId: 'teacher-01',
         scheduleDays: [5, 1, 3],
         scheduleStartTime: '18:00',
@@ -705,6 +664,12 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
       });
 
       expect(created.code).toBe('HSK1-K26-01');
+      expect(created.level).toBe(AcademicLevel.HSK1);
+      expect(created.levelLabel).toBe('HSK 1');
+      expect(created.miniTestWeight).toBe(20);
+      expect(created.midtermWeight).toBe(30);
+      expect(created.finalWeight).toBe(50);
+      expect(created.passingScore).toBe(5);
       expect(created.totalSessions).toBe(24);
       expect(created.scheduleDays).toEqual([1, 3, 5]);
       expect(created.scheduleText).toBe('T2-T4-T6 · 18:00–19:30');
@@ -719,23 +684,27 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
       expect(auditLogs[0]?.action).toBe('CLASS_CREATED');
     });
 
-    it('rejects inactive course, inactive/non-teacher user, and duplicate class code', async () => {
+    it('rejects invalid grading weight totals, invalid level, inactive/non-teacher user, and duplicate class code', async () => {
       await expect(
         service.createClass(adminActor, {
           code: 'HSK-MISSING-01',
-          courseId: 'course-missing',
+          level: 'BAD_LEVEL' as never,
           teacherId: 'teacher-01',
           scheduleDays: [1, 3, 5],
           scheduleStartTime: '18:00',
           scheduleEndTime: '19:30',
           startDate: '2026-11-02',
         }),
-      ).rejects.toThrowError(new NotFoundException('Không tìm thấy khóa học'));
+      ).rejects.toThrowError(new BadRequestException('Cấp độ lớp học không hợp lệ'));
 
       await expect(
         service.createClass(adminActor, {
-          code: 'HSK-INACTIVE-01',
-          courseId: 'course-inactive',
+          code: 'HSK-BAD-WEIGHT-01',
+          level: AcademicLevel.HSK1,
+          miniTestWeight: 20,
+          midtermWeight: 30,
+          finalWeight: 40,
+          passingScore: 5,
           teacherId: 'teacher-01',
           scheduleDays: [1, 3, 5],
           scheduleStartTime: '18:00',
@@ -744,14 +713,14 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
         }),
       ).rejects.toThrowError(
         new BadRequestException(
-          'Khóa học đã ngừng sử dụng, không thể mở lớp mới',
+          'Tổng tỷ trọng điểm (Kiểm tra ngắn + Giữa kỳ + Cuối khóa) phải bằng 100%',
         ),
       );
 
       await expect(
         service.createClass(adminActor, {
           code: 'HSK1-INVALID-TEACHER',
-          courseId: 'course-hsk1',
+          level: AcademicLevel.HSK1,
           teacherId: 'teacher-inactive',
           scheduleDays: [1, 3, 5],
           scheduleStartTime: '18:00',
@@ -767,7 +736,7 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
       await expect(
         service.createClass(adminActor, {
           code: 'HSK1-STUDENT-01',
-          courseId: 'course-hsk1',
+          level: AcademicLevel.HSK1,
           teacherId: 'student-01',
           scheduleDays: [1, 3, 5],
           scheduleStartTime: '18:00',
@@ -782,7 +751,7 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
 
       await service.createClass(adminActor, {
         code: 'HSK1-DUP',
-        courseId: 'course-hsk1',
+        level: AcademicLevel.HSK1,
         teacherId: 'teacher-01',
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:00',
@@ -793,7 +762,7 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
       await expect(
         service.createClass(adminActor, {
           code: ' hsk1-dup ',
-          courseId: 'course-hsk1',
+          level: AcademicLevel.HSK1,
           teacherId: 'teacher-01',
           scheduleDays: [2, 4, 6],
           scheduleStartTime: '18:00',
@@ -808,7 +777,7 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
     it('returns non-blocking scheduleConflictWarning when the assigned teacher has an overlapping UPCOMING or ACTIVE class', async () => {
       await service.createClass(adminActor, {
         code: 'HSK1-K26-01',
-        courseId: 'course-hsk1',
+        level: AcademicLevel.HSK1,
         teacherId: 'teacher-01',
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:00',
@@ -818,7 +787,7 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
 
       const overlapping = await service.createClass(adminActor, {
         code: 'HSK2-K26-02',
-        courseId: 'course-hsk2',
+        level: AcademicLevel.HSK2,
         teacherId: 'teacher-01',
         scheduleDays: [3, 5],
         scheduleStartTime: '18:30',
@@ -832,10 +801,10 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
   });
 
   describe('updateClass', () => {
-    it('blocks editing a COMPLETED or ARCHIVED class and blocks changing courseId when class has enrollments', async () => {
+    it('blocks editing a COMPLETED or ARCHIVED class and blocks changing level when class has enrollments', async () => {
       const created = await service.createClass(adminActor, {
         code: 'HSK1-EDIT-01',
-        courseId: 'course-hsk1',
+        level: AcademicLevel.HSK1,
         teacherId: 'teacher-01',
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:00',
@@ -852,11 +821,11 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
 
       await expect(
         service.updateClass(adminActor, created.id, {
-          courseId: 'course-hsk2',
+          level: AcademicLevel.HSK2,
         }),
       ).rejects.toThrowError(
         new BadRequestException(
-          'Không thể đổi khóa học HSK khi lớp đã có học viên hoặc đang diễn ra',
+          'Không thể đổi cấp độ lớp học khi lớp đã có học viên hoặc đang diễn ra',
         ),
       );
 
@@ -875,7 +844,7 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
     it('closes old ClassTeacherAssignment, opens new ClassTeacherAssignment, and syncs activeClassesCount for both teachers when teacherId changes', async () => {
       const created = await service.createClass(adminActor, {
         code: 'HSK1-REASSIGN-01',
-        courseId: 'course-hsk1',
+        level: AcademicLevel.HSK1,
         teacherId: 'teacher-01',
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:00',
@@ -919,7 +888,7 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
     it('syncs StudentProfile.assignedClass when renaming Class.code and rejects teacherAssignedFrom < openAssignment.assignedFrom', async () => {
       const created = await service.createClass(adminActor, {
         code: 'HSK1-RENAME-OLD',
-        courseId: 'course-hsk1',
+        level: AcademicLevel.HSK1,
         teacherId: 'teacher-01',
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:00',
@@ -954,7 +923,7 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
     it('REGRESSION: rejects a future teacherAssignedFrom without changing teacherId, assignments, counters or audit trail', async () => {
       const created = await service.createClass(adminActor, {
         code: 'HSK1-FUTURE-01',
-        courseId: 'course-hsk1',
+        level: AcademicLevel.HSK1,
         teacherId: 'teacher-01',
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:00',
@@ -983,7 +952,7 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
     it('REGRESSION: hands over the class on the effective date when teacherAssignedFrom is today (default) so history and access date agree', async () => {
       const created = await service.createClass(adminActor, {
         code: 'HSK1-TODAY-01',
-        courseId: 'course-hsk1',
+        level: AcademicLevel.HSK1,
         teacherId: 'teacher-01',
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:00',
@@ -1007,7 +976,7 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
     it('REGRESSION (SEC-P4-02): preserves shifted expectedEndDate when updating non-schedule fields like notes', async () => {
       const created = await service.createClass(adminActor, {
         code: 'HSK1-NOTES-01',
-        courseId: 'course-hsk1',
+        level: AcademicLevel.HSK1,
         teacherId: 'teacher-01',
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:00',
@@ -1032,7 +1001,7 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
     it('blocks startDate modification once COMPLETED session or AttendanceRecord exists, allows non-startDate updates, and returns real completedSessionsCount (FUNC-017)', async () => {
       const created = await service.createClass(adminActor, {
         code: 'HSK1-STARTDATE-LOCK',
-        courseId: 'course-hsk1',
+        level: AcademicLevel.HSK1,
         teacherId: 'teacher-01',
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:00',
@@ -1134,7 +1103,7 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
     it('createClass: no warning for a later same-slot class after the first one ends, warning once their periods overlap', async () => {
       await service.createClass(adminActor, {
         code: 'HSK1-A',
-        courseId: 'course-hsk1',
+        level: AcademicLevel.HSK1,
         teacherId: 'teacher-01',
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:00',
@@ -1145,7 +1114,7 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
 
       const after = await service.createClass(adminActor, {
         code: 'HSK1-B',
-        courseId: 'course-hsk1',
+        level: AcademicLevel.HSK1,
         teacherId: 'teacher-01',
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:00',
@@ -1157,7 +1126,7 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
 
       const overlapping = await service.createClass(adminActor, {
         code: 'HSK1-C',
-        courseId: 'course-hsk1',
+        level: AcademicLevel.HSK1,
         teacherId: 'teacher-01',
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:00',
@@ -1168,22 +1137,21 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
       expect(overlapping.scheduleConflictWarning).toContain('HSK1-A');
     });
 
-    it('REGRESSION (SEC-04): verifies active course inside transaction after acquiring row locks', async () => {
+    it('REGRESSION: validates teacher row lock and custom grading config inside transaction', async () => {
       const order: string[] = [];
       const origQueryRaw = mockPrisma.$queryRaw as ReturnType<typeof vi.fn>;
-      const origCourseFind = (mockPrisma.course as { findUnique: ReturnType<typeof vi.fn> }).findUnique;
       origQueryRaw.mockImplementationOnce(async (...args: unknown[]) => {
         order.push('lock_teacher');
         return [{ id: (args[1] as string) ?? 'teacher-01' }];
       });
-      origCourseFind.mockImplementationOnce(async (args: { where: { id: string } }) => {
-        order.push('check_course');
-        return coursesStore.get(args.where.id) ?? null;
-      });
 
-      await service.createClass(adminActor, {
+      const created = await service.createClass(adminActor, {
         code: 'HSK1-ATOMIC',
-        courseId: 'course-hsk1',
+        level: AcademicLevel.HSK1,
+        miniTestWeight: 10,
+        midtermWeight: 30,
+        finalWeight: 60,
+        passingScore: 6,
         teacherId: 'teacher-01',
         scheduleDays: [2, 4],
         scheduleStartTime: '08:00',
@@ -1192,13 +1160,16 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
         totalSessions: 6,
       });
 
-      expect(order).toEqual(['lock_teacher', 'check_course']);
+      expect(order).toEqual(['lock_teacher']);
+      expect(created.miniTestWeight).toBe(10);
+      expect(created.finalWeight).toBe(60);
+      expect(created.passingScore).toBe(6);
     });
 
     it('rejects teacher reassignment when new teacher teaches an overlapping UPCOMING/ACTIVE class from assignedFromDate, while allowing non-overlapping handoff', async () => {
       const classA = await service.createClass(adminActor, {
         code: 'HSK1-REASSIGN-CF',
-        courseId: 'course-hsk1',
+        level: AcademicLevel.HSK1,
         teacherId: 'teacher-01',
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:00',
@@ -1210,7 +1181,7 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
       // teacher-02 already teaches overlapping class on [1,3,5] 18:30-20:00 from 2026-11-02 (6 sessions -> ends 2026-11-13)
       await service.createClass(adminActor, {
         code: 'HSK1-T2-BUSY',
-        courseId: 'course-hsk1',
+        level: AcademicLevel.HSK1,
         teacherId: 'teacher-02',
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:30',
@@ -1239,7 +1210,7 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
     it('detects conflict in extended tail when totalSessions increases alongside teacherId reassignment (no stale expectedEndDate bypass)', async () => {
       const classA = await service.createClass(adminActor, {
         code: 'HSK1-EXTEND-A',
-        courseId: 'course-hsk1',
+        level: AcademicLevel.HSK1,
         teacherId: 'teacher-01',
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:00',
@@ -1251,7 +1222,7 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
       // teacher-02 starts overlapping class ONLY from 2026-11-16..2026-11-27
       await service.createClass(adminActor, {
         code: 'HSK1-EXTEND-BUSY',
-        courseId: 'course-hsk1',
+        level: AcademicLevel.HSK1,
         teacherId: 'teacher-02',
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:30',
@@ -1275,7 +1246,7 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
     it('checks actual SCHEDULED lesson_sessions on reassign: catches MANUAL/MAKEUP overlap and ignores CANCELLED sessions', async () => {
       const classA = await service.createClass(adminActor, {
         code: 'HSK1-SESS-A',
-        courseId: 'course-hsk1',
+        level: AcademicLevel.HSK1,
         teacherId: 'teacher-01',
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:00',
@@ -1287,7 +1258,7 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
       // teacher-02 has a template on Tue/Thu 08:00-09:30 (no template overlap with Mon/Wed/Fri 18:00-19:30)
       const classB = await service.createClass(adminActor, {
         code: 'HSK1-SESS-B',
-        courseId: 'course-hsk1',
+        level: AcademicLevel.HSK1,
         teacherId: 'teacher-02',
         scheduleDays: [2, 4],
         scheduleStartTime: '08:00',
@@ -1329,7 +1300,7 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
       sessionsStore[1]!.status = SessionStatus.CANCELLED;
       const classC = await service.createClass(adminActor, {
         code: 'HSK1-SESS-C',
-        courseId: 'course-hsk1',
+        level: AcademicLevel.HSK1,
         teacherId: 'teacher-02',
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:00',
@@ -1359,7 +1330,7 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
 
       const classA = await service.createClass(adminActor, {
         code: 'HSK1-CUTOFF-A',
-        courseId: 'course-hsk1',
+        level: AcademicLevel.HSK1,
         teacherId: 'teacher-01',
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:30',
@@ -1370,7 +1341,7 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
 
       const classB = await service.createClass(adminActor, {
         code: 'HSK2-CUTOFF-B',
-        courseId: 'course-hsk2',
+        level: AcademicLevel.HSK2,
         teacherId: 'teacher-02',
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:00',
@@ -1431,7 +1402,7 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
       vi.setSystemTime(new Date('2026-11-16T07:00:00.000Z'));
       const classC = await service.createClass(adminActor, {
         code: 'HSK1-CUTOFF-C',
-        courseId: 'course-hsk1',
+        level: AcademicLevel.HSK1,
         teacherId: 'teacher-01',
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:30',

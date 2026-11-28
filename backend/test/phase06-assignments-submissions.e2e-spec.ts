@@ -6,9 +6,9 @@ import path from 'node:path';
 import request from 'supertest';
 import bcrypt from 'bcryptjs';
 import {
+  AcademicLevel,
   AssessmentType,
   ClassStatus,
-  CourseLevel,
   EnrollmentStatus,
   Role,
   SubmissionStatus,
@@ -87,7 +87,6 @@ describe('Phase 6 Assignment Delivery, Exam Taking & Reopen E2E (Real PostgreSQL
   let uploadDir: string;
   let passwordHash: string;
 
-  let courseId: string;
   let classId: string;
   let teacherId: string;
   let otherTeacherId: string;
@@ -135,11 +134,6 @@ describe('Phase 6 Assignment Delivery, Exam Taking & Reopen E2E (Real PostgreSQL
     await harness.resetState();
     for (const f of fs.readdirSync(uploadDir)) fs.rmSync(path.join(uploadDir, f), { force: true });
 
-    const course = await harness.prisma.course.create({
-      data: { code: 'HSK1-P6', name: 'Tiếng Trung HSK 1', level: CourseLevel.HSK1 },
-    });
-    courseId = course.id;
-
     const teacher = await seedAndLoginUser('gv.main@webedu.vn', [Role.TEACHER], '0906000001', 'Cô Lan');
     const otherTeacher = await seedAndLoginUser('gv.other@webedu.vn', [Role.TEACHER], '0906000002', 'Thầy Minh');
     const stu = await seedAndLoginUser('hv.active@webedu.vn', [Role.STUDENT], '0906000003', 'Nguyễn An');
@@ -160,7 +154,7 @@ describe('Phase 6 Assignment Delivery, Exam Taking & Reopen E2E (Real PostgreSQL
     const cls = await harness.prisma.class.create({
       data: {
         code: 'HSK1-K26-P6',
-        courseId,
+        level: AcademicLevel.HSK1,
         teacherId,
         status: ClassStatus.ACTIVE,
         startDate: new Date('2026-10-01T00:00:00.000Z'),
@@ -198,7 +192,7 @@ describe('Phase 6 Assignment Delivery, Exam Taking & Reopen E2E (Real PostgreSQL
       .send({
         title: 'Đề tổng hợp 7 dạng HSK 1',
         type: AssessmentType.MINI_TEST,
-        courseId,
+        level: AcademicLevel.HSK1,
         durationMinutes: 30,
       })
       .expect(201);
@@ -347,7 +341,7 @@ describe('Phase 6 Assignment Delivery, Exam Taking & Reopen E2E (Real PostgreSQL
   it('Scenario 1: assigns PUBLISHED assessment (201), rejects DRAFT (400) & unassigned teacher (403), updates assignedClassCount to 1', async () => {
     const draftRes = await teacherClient
       .post('/api/v1/assessments')
-      .send({ title: 'Đề nháp', type: AssessmentType.HOMEWORK, courseId })
+      .send({ title: 'Đề nháp', type: AssessmentType.HOMEWORK, level: AcademicLevel.HSK1 })
       .expect(201);
     const draftId = (draftRes.body as { id: string }).id;
     const futureDue = new Date(Date.now() + 86_400_000).toISOString();
@@ -964,7 +958,7 @@ describe('Phase 6 Assignment Delivery, Exam Taking & Reopen E2E (Real PostgreSQL
       .send({
         title: 'Đề nháp giữ câu hỏi bị tách',
         type: AssessmentType.HOMEWORK,
-        courseId,
+        level: AcademicLevel.HSK1,
       })
       .expect(201);
     const draftCloneId = (draftCloneRes.body as { id: string }).id;
@@ -1001,7 +995,7 @@ describe('Phase 6 Assignment Delivery, Exam Taking & Reopen E2E (Real PostgreSQL
       .send({
         title: 'Đề khác kiểm tra cách ly media',
         type: AssessmentType.HOMEWORK,
-        courseId,
+        level: AcademicLevel.HSK1,
         durationMinutes: 15,
       })
       .expect(201);
@@ -1282,7 +1276,7 @@ describe('Phase 6 Assignment Delivery, Exam Taking & Reopen E2E (Real PostgreSQL
       .send({
         title: 'Đề kiểm tra Ordering HMAC & Cap Elapsed',
         type: AssessmentType.MINI_TEST,
-        courseId,
+        level: AcademicLevel.HSK1,
         durationMinutes: 30,
       })
       .expect(201);

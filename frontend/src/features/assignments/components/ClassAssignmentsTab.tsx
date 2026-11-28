@@ -10,14 +10,15 @@ import {
 import { AssignAssessmentModal } from '@/features/assignments/components/AssignAssessmentModal';
 import { ClassAssignmentTrackerModal } from '@/features/assignments/components/ClassAssignmentTrackerModal';
 import { StatusTag } from '@/features/common/components/StatusTag';
+import type { AcademicLevel } from '@/lib/academic-level';
 import { extractErrorMessage } from '@/lib/api-client';
 import { formatDateTimeVn } from '@/lib/utils/date';
 
 export interface ClassAssignmentsTabProps {
   classId: string;
   classCode: string;
-  courseId: string;
-  courseName: string;
+  level: AcademicLevel;
+  levelLabel: string;
   classStatus: string;
   canAssign: boolean;
 }
@@ -25,8 +26,8 @@ export interface ClassAssignmentsTabProps {
 export function ClassAssignmentsTab({
   classId,
   classCode,
-  courseId,
-  courseName,
+  level,
+  levelLabel,
   classStatus,
   canAssign,
 }: ClassAssignmentsTabProps) {
@@ -190,7 +191,7 @@ export function ClassAssignmentsTab({
 
       <AssignAssessmentModal
         open={assignOpen}
-        preselectedClass={{ id: classId, code: classCode, courseId, courseName }}
+        preselectedClass={{ id: classId, code: classCode, level, levelLabel }}
         onClose={() => setAssignOpen(false)}
         onAssigned={() => {
           setAssignOpen(false);

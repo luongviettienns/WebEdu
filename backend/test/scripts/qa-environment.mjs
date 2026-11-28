@@ -5,8 +5,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcryptjs';
 import {
+  AcademicLevel,
   ClassStatus,
-  CourseLevel,
   EnrollmentStatus,
   PrismaClient,
   Role,
@@ -213,7 +213,6 @@ async function seedQaFixtures(databaseUrl) {
         "system_audit_logs",
         "enrollments",
         "classes",
-        "courses",
         "auth_rate_limits",
         "email_rate_limits",
         "email_verifications",
@@ -295,26 +294,10 @@ async function seedQaFixtures(databaseUrl) {
       },
     });
 
-    const courseHsk1 = await prisma.course.create({
-      data: {
-        code: 'HSK1',
-        name: 'Tiếng Trung HSK 1 — 汉语水平考试一级 (Hànzì)',
-        level: CourseLevel.HSK1,
-      },
-    });
-
-    const courseHsk2 = await prisma.course.create({
-      data: {
-        code: 'HSK2',
-        name: 'Tiếng Trung HSK 2 — 初级汉语口语 (Chūjí Hànyǔ)',
-        level: CourseLevel.HSK2,
-      },
-    });
-
     const classHsk1 = await prisma.class.create({
       data: {
         code: 'HSK1-K26-01',
-        courseId: courseHsk1.id,
+        level: AcademicLevel.HSK1,
         teacherId: teacherLan.id,
         status: ClassStatus.UPCOMING,
         startDate: new Date('2026-11-20T00:00:00.000Z'),
@@ -324,7 +307,7 @@ async function seedQaFixtures(databaseUrl) {
     const classHsk2 = await prisma.class.create({
       data: {
         code: 'HSK2-K26-01',
-        courseId: courseHsk2.id,
+        level: AcademicLevel.HSK2,
         teacherId: teacherLan.id,
         status: ClassStatus.ACTIVE,
         startDate: new Date('2026-10-01T00:00:00.000Z'),

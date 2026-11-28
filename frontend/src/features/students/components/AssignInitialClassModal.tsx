@@ -14,7 +14,7 @@ import { formatDateDdMmYyyy, getTodayVnIsoDate } from '@/lib/utils/date';
 function formatAvailableClassOption(cls: AvailableClassDto): string {
   const statusLabel =
     cls.status === 'UPCOMING' ? 'Sắp khai giảng' : 'Đang học';
-  return `${cls.code} — ${cls.courseName} (${statusLabel} • GV: ${cls.teacherName})`;
+  return `${cls.code} — ${cls.levelLabel} (${statusLabel} • GV: ${cls.teacherName})`;
 }
 
 interface AssignInitialClassModalProps {

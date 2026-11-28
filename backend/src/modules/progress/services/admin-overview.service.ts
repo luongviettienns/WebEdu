@@ -7,6 +7,7 @@ import {
   UserStatus,
   type Prisma,
 } from '@prisma/client';
+import { getAcademicLevelLabel } from '../../../common/academic/academic-level.util.js';
 import type { AuthenticatedUser } from '../../../common/auth/auth.types.js';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
 import { formatIsoDateUtc, resolveVnToday } from '../../../common/utils/timezone.util.js';
@@ -48,8 +49,8 @@ export class AdminOverviewService {
     }
 
     const classWhere: Prisma.ClassWhereInput = {};
-    if (query.courseId?.trim()) {
-      classWhere.courseId = query.courseId.trim();
+    if (query.level) {
+      classWhere.level = query.level;
     }
     if (query.teacherId?.trim()) {
       classWhere.teacherId = query.teacherId.trim();
@@ -72,7 +73,6 @@ export class AdminOverviewService {
       pendingEnrollmentCount,
       matchingClasses,
       windowSessions,
-      courses,
       teachers,
     ] = await Promise.all([
       this.prisma.class.count({ where: { status: ClassStatus.ACTIVE } }),
@@ -90,13 +90,12 @@ export class AdminOverviewService {
         select: {
           id: true,
           code: true,
-          courseId: true,
+          level: true,
           teacherId: true,
           status: true,
           startDate: true,
           totalSessions: true,
           expectedEndDate: true,
-          course: { select: { id: true, name: true } },
           teacher: { select: { id: true, fullName: true } },
         },
       }),
@@ -118,15 +117,11 @@ export class AdminOverviewService {
           class: {
             select: {
               code: true,
-              course: { select: { name: true } },
+              level: true,
               teacher: { select: { fullName: true } },
             },
           },
         },
-      }),
-      this.prisma.course.findMany({
-        orderBy: { code: 'asc' },
-        select: { id: true, code: true, name: true },
       }),
       this.prisma.user.findMany({
         where: { roles: { has: Role.TEACHER } },
@@ -223,8 +218,8 @@ export class AdminOverviewService {
       return {
         classId: cls.id,
         classCode: cls.code,
-        courseId: cls.courseId,
-        courseName: cls.course.name,
+        level: cls.level,
+        levelLabel: getAcademicLevelLabel(cls.level),
         teacherId: cls.teacherId,
         teacherName: cls.teacher.fullName,
         status: cls.status,
@@ -258,7 +253,7 @@ export class AdminOverviewService {
       classes,
       todaySessions,
       upcomingSessions,
-      filterOptions: { courses, teachers },
+      filterOptions: { teachers },
     };
   }
 }

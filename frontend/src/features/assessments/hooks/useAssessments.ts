@@ -1,7 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { listCourses, type CourseItemDto } from '@/features/courses/api/courses.api';
+import { useCallback, useEffect, useState } from 'react';
 import {
   addQuestion,
   createAssessment,
@@ -34,6 +33,7 @@ import {
   type QuestionUpdatePatch,
 } from '@/features/assessments/utils/question-payload';
 import { useDebounce } from '@/features/common/hooks/useDebounce';
+import type { AcademicLevel } from '@/lib/academic-level';
 import { extractErrorMessage, peekPortalCache } from '@/lib/api-client';
 
 const PAGE_SIZE = 20;
@@ -43,10 +43,9 @@ export function useAssessments() {
   const [total, setTotal] = useState(() => peekPortalCache<{ total: number }>('/assessments?page=1&limit=20')?.total ?? 0);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(PAGE_SIZE);
-  const [courses, setCourses] = useState<CourseItemDto[]>(() => peekPortalCache<{ items: CourseItemDto[] }>('/courses')?.items ?? []);
   const [search, setSearch] = useState('');
   const [type, setType] = useState<AssessmentType | ''>('');
-  const [courseId, setCourseId] = useState('');
+  const [level, setLevel] = useState<AcademicLevel | ''>('');
   const [status, setStatus] = useState<AssessmentStatus | ''>('');
   const [loading, setLoading] = useState(() => !peekPortalCache('/assessments?page=1&limit=20'));
   const [error, setError] = useState('');
@@ -55,27 +54,19 @@ export function useAssessments() {
   const reload = useCallback(() => setReloadTick((t) => t + 1), []);
   const handleSearch = useCallback((v: string) => { setSearch(v); setPage(1); }, []);
   const handleType = useCallback((v: AssessmentType | '') => { setType(v); setPage(1); }, []);
-  const handleCourseId = useCallback((v: string) => { setCourseId(v); setPage(1); }, []);
+  const handleLevel = useCallback((v: AcademicLevel | '') => { setLevel(v); setPage(1); }, []);
   const handleStatus = useCallback((v: AssessmentStatus | '') => { setStatus(v); setPage(1); }, []);
   useEffect(() => {
     const controller = new AbortController();
-    void listCourses({}, { signal: controller.signal })
-      .then((res) => { if (!controller.signal.aborted) setCourses(res.items ?? []); })
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, []);
-  const activeCourses = useMemo(() => courses.filter((c) => c.isActive), [courses]);
-  useEffect(() => {
-    const controller = new AbortController();
     void (async () => {
-      if (debouncedSearch.trim() || type || courseId || status || page > 1 || reloadTick > 0 || !peekPortalCache('/assessments?page=1&limit=20')) setLoading(true);
+      if (debouncedSearch.trim() || type || level || status || page > 1 || reloadTick > 0 || !peekPortalCache('/assessments?page=1&limit=20')) setLoading(true);
       setError('');
       try {
         const res = await listAssessments(
           {
             search: debouncedSearch.trim() || undefined,
             type: type || undefined,
-            courseId: courseId || undefined,
+            level: level || undefined,
             status: status || undefined,
             page,
             limit: PAGE_SIZE,
@@ -94,22 +85,22 @@ export function useAssessments() {
       }
     })();
     return () => controller.abort();
-  }, [debouncedSearch, type, courseId, status, page, reloadTick]);
+  }, [debouncedSearch, type, level, status, page, reloadTick]);
   return {
-    items, total, page, limit, setPage, courses, activeCourses,
+    items, total, page, limit, setPage,
     search, setSearch: handleSearch, type, setType: handleType,
-    courseId, setCourseId: handleCourseId, status, setStatus: handleStatus,
+    level, setLevel: handleLevel, status, setStatus: handleStatus,
     loading, error, reload,
   };
 }
-export type AssessmentMetaField = 'title' | 'course' | 'duration';
+export type AssessmentMetaField = 'title' | 'level' | 'duration';
 type InvalidAssessmentMeta = (field: AssessmentMetaField, message: string) => void;
 export function useAssessmentWorkspace(assessmentId: string | null, mode: 'edit' | 'review') {
   const [detail, setDetail] = useState<TeacherAssessmentDto | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [type, setType] = useState<AssessmentType>('HOMEWORK');
-  const [courseId, setCourseId] = useState('');
+  const [level, setLevel] = useState<AcademicLevel | ''>('');
   const [durationMinutes, setDurationMinutes] = useState('');
   const [durationTouched, setDurationTouched] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, QuestionDraft>>({});
@@ -129,7 +120,7 @@ export function useAssessmentWorkspace(assessmentId: string | null, mode: 'edit'
         setTitle(row.title);
         setDescription(row.description ?? '');
         setType(row.type);
-        setCourseId(row.courseId);
+        setLevel(row.level);
         setDurationMinutes(row.durationMinutes ? String(row.durationMinutes) : '');
         setDurationTouched(false);
         setDrafts({});
@@ -183,7 +174,7 @@ export function useAssessmentWorkspace(assessmentId: string | null, mode: 'edit'
       return null;
     };
     if (!title.trim()) return report('title', 'Nhập tên đề.');
-    if (!detail && !courseId) return report('course', 'Chọn khóa HSK cho đề này.');
+    if (!detail && !level) return report('level', 'Chọn cấp độ cho đề này.');
     const parsed = parseDurationMinutes(durationMinutes);
     if (!parsed.ok) return report('duration', parsed.error);
     return { title: title.trim(), description: description.trim(), durationMinutes: parsed.value ?? null };
@@ -199,7 +190,7 @@ export function useAssessmentWorkspace(assessmentId: string | null, mode: 'edit'
             description: meta.description || undefined,
             durationMinutes: meta.durationMinutes ?? undefined,
             type,
-            courseId,
+            level: level as AcademicLevel,
           })
         : await saveAssessmentAndDrafts(detail, meta, drafts, replaceQuestion);
       setDetail(next);
@@ -290,7 +281,7 @@ export function useAssessmentWorkspace(assessmentId: string | null, mode: 'edit'
 
   return {
     detail, title, setTitle, description, setDescription, type, setType: handleTypeChange,
-    courseId, setCourseId, durationMinutes, setDurationMinutes: handleDurationChange,
+    level, setLevel, durationMinutes, setDurationMinutes: handleDurationChange,
     drafts, setQuestionDraft: (id: string, next: QuestionDraft) => setDrafts((c) => ({ ...c, [id]: next })),
     library, saving, error, setError, saved, preview, setPreview,
     questions, isLocked, hasNeedsReview,

@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  AcademicLevel,
   GradingStatus,
   QuestionType,
   Role,
@@ -38,9 +39,8 @@ describe('AutoGradingService (Slice 7.1)', () => {
           id: 'cls-1',
           code: 'HSK1-A',
           teacherId: 'teacher-1',
-          courseId: 'course-1',
+          level: AcademicLevel.HSK1,
           status: 'ACTIVE',
-          course: { name: 'HSK 1' },
         })),
       },
       submission: {

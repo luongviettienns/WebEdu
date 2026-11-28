@@ -129,7 +129,7 @@ export function StudentAttendanceView() {
           >
             {data.classes.map((cls) => (
               <option key={cls.classId} value={cls.classId}>
-                {cls.classCode} — {cls.courseName}
+                {cls.classCode} — {cls.levelLabel}
               </option>
             ))}
           </select>

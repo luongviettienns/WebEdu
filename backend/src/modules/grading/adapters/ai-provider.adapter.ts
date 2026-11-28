@@ -118,13 +118,13 @@ export function buildZeroPiiEssayGradingMessages(input: AiEssayGradingInput): {
     'Chỉ trả về DUY NHẤT một JSON object hợp lệ với đúng 2 trường:',
     '{"suggestedPoints": number, "feedback": string}',
     'Quy tắc:',
-    '- suggestedPoints nằm trong [0, maxPoints] của JSON đầu vào, theo bước 0.25; bám sát courseLevel, sampleAnswer và rubric (nếu có).',
+    '- suggestedPoints nằm trong [0, maxPoints] của JSON đầu vào, theo bước 0.25; bám sát level, sampleAnswer và rubric (nếu có).',
     '- Đánh giá theo: (1) Đúng ý/ngữ cảnh, (2) Ngữ pháp & trật tự từ tiếng Trung, (3) Từ vựng/lượng từ & chữ Hán.',
     '- feedback viết bằng tiếng Việt ngắn gọn: khen điểm đúng, chỉ lỗi sai cụ thể và gợi ý 1 câu sửa mẫu (nếu chưa đạt điểm tối đa).',
   ].join('\n');
 
   const userPayload = {
-    courseLevel: input.courseLevel ?? null,
+    level: input.level ?? null,
     questionPrompt: input.prompt,
     maxPoints: input.maxPoints,
     sampleAnswer: input.sampleAnswer ?? null,

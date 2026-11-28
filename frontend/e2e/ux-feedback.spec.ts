@@ -38,7 +38,7 @@ test('protects assessment and new question drafts and focuses missing metadata',
   expect(warned).toBeTruthy();
   await expect(title).toHaveValue('Đề kiểm thử giao diện');
   if (info.project.name === 'mobile-chromium') await page.getByRole('button', { name: 'Đóng menu' }).click();
-  await page.getByLabel('Khóa HSK').selectOption({ index: 1 });
+  await page.getByLabel('Cấp độ').selectOption({ index: 1 });
   await page.getByRole('button', { name: 'Lưu nháp' }).click();
   const question = page.getByLabel('Nội dung câu hỏi');
   await question.fill('Câu hỏi đang soạn');
@@ -92,13 +92,13 @@ test('enrollment focuses the invalid date and narrow schedules explain horizonta
   }
 });
 
-test('Word file chooser is keyboard-reachable and multiple courses require a selection', async ({ page }, info) => {
+test('Word file chooser is keyboard-reachable and level selection is required', async ({ page }, info) => {
   await login(page, 'teacher.lan@webedu.vn');
   await page.goto('/teacher/assessments');
   await page.getByRole('button', { name: 'Tải đề Word' }).click();
-  const course = page.getByLabel('Khóa HSK');
-  await expect(course.locator('option')).toHaveCount(3);
-  await expect(course).toHaveValue('');
+  const level = page.getByLabel('Cấp độ');
+  await expect(level.locator('option')).toHaveCount(6);
+  await expect(level).toHaveValue('');
   await page.getByLabel('Thời gian làm bài').focus();
   await page.keyboard.press('Tab');
   const input = page.getByLabel('Tải đề Word (.docx)', { exact: true });
@@ -107,8 +107,8 @@ test('Word file chooser is keyboard-reachable and multiple courses require a sel
   await chooser.setFiles(join(__dirname, 'fixtures', 'sample-questions.docx'));
   const submit = page.getByRole('button', { name: 'Tải đề lên' });
   await expect(submit).toBeDisabled();
-  await evidence(page, info, '06-tep-word-va-chon-khoa');
-  await course.selectOption({ index: 2 });
+  await evidence(page, info, '06-tep-word-va-chon-cap-do');
+  await level.selectOption({ index: 2 });
   await expect(submit).toBeEnabled();
 });
 

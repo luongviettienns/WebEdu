@@ -134,7 +134,7 @@ export class NotificationAcademicTriggersService {
       teacherId: string;
       classId: string;
       classCode: string;
-      courseName: string;
+      levelLabel: string;
       isReassignment?: boolean;
       actorId?: string;
     },
@@ -146,7 +146,7 @@ export class NotificationAcademicTriggersService {
       content: {
         type: NotificationType.TEACHER_ASSIGNED_CLASS,
         classCode: input.classCode,
-        courseName: input.courseName,
+        levelLabel: input.levelLabel,
         isReassignment: input.isReassignment,
       },
     });

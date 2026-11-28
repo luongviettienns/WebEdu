@@ -1,3 +1,5 @@
+import type { AcademicLevel } from '@/lib/academic-level';
+
 export type AssessmentType = 'HOMEWORK' | 'MINI_TEST' | 'MIDTERM' | 'FINAL';
 export type AssessmentStatus = 'DRAFT' | 'PUBLISHED';
 export type QuestionType =
@@ -41,7 +43,8 @@ export interface TeacherAssessmentDto {
   title: string;
   description?: string;
   type: AssessmentType;
-  courseId: string;
+  level: AcademicLevel;
+  levelLabel: string;
   durationMinutes: number | null;
   status: AssessmentStatus;
   isLocked: boolean;
@@ -67,7 +70,7 @@ export interface ImportResult {
 
 export interface ListAssessmentsParams {
   type?: AssessmentType;
-  courseId?: string;
+  level?: AcademicLevel;
   status?: AssessmentStatus;
   search?: string;
   page?: number;

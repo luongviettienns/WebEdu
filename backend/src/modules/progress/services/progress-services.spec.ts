@@ -1,9 +1,9 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import {
+  AcademicLevel,
   AssessmentType,
   AttendanceStatus,
   ClassStatus,
-  CourseLevel,
   EnrollmentStatus,
   Role,
   SessionStatus,
@@ -47,43 +47,30 @@ describe('ProgressModule Services (StudentProgressService, ClassProgressService,
     let service: StudentProgressService;
     let mockPrisma: Record<string, Record<string, ReturnType<typeof vi.fn>>>;
 
-    const courseOld = {
-      id: 'course-1',
-      code: 'HSK1',
-      name: 'Tiếng Trung HSK 1',
-      level: CourseLevel.HSK1,
+    const classOld = {
+      id: 'class-old',
+      code: 'HSK1-K25',
+      level: AcademicLevel.HSK1,
       miniTestWeight: 20,
       midtermWeight: 30,
       finalWeight: 50,
       passingScore: 5.0,
-    };
-    const courseActive = {
-      id: 'course-2',
-      code: 'HSK2',
-      name: 'Tiếng Trung HSK 2',
-      level: CourseLevel.HSK2,
-      miniTestWeight: 30,
-      midtermWeight: 0,
-      finalWeight: 70,
-      passingScore: 5.5,
-    };
-
-    const classOld = {
-      id: 'class-old',
-      code: 'HSK1-K25',
       status: ClassStatus.COMPLETED,
       totalSessions: 24,
       expectedEndDate: new Date('2026-06-01T00:00:00.000Z'),
-      course: courseOld,
       teacher: { id: 'tea-old', fullName: 'Cô Mai' },
     };
     const classActive = {
       id: 'class-active',
       code: 'HSK2-K26',
+      level: AcademicLevel.HSK2,
+      miniTestWeight: 30,
+      midtermWeight: 0,
+      finalWeight: 70,
+      passingScore: 5.5,
       status: ClassStatus.ACTIVE,
       totalSessions: 20,
       expectedEndDate: new Date('2026-12-30T00:00:00.000Z'),
-      course: courseActive,
       teacher: { id: 'tea-1', fullName: 'Cô Lan' },
     };
 
@@ -321,16 +308,15 @@ describe('ProgressModule Services (StudentProgressService, ClassProgressService,
     const clsEntity = {
       id: 'cls-1',
       code: 'HSK2-01',
+      level: AcademicLevel.HSK2,
+      miniTestWeight: 20,
+      midtermWeight: 30,
+      finalWeight: 50,
+      passingScore: 5.0,
       status: ClassStatus.ACTIVE,
       teacherId: teacherActor.id,
       totalSessions: 10,
       expectedEndDate: new Date('2026-12-20T00:00:00.000Z'),
-      course: {
-        miniTestWeight: 20,
-        midtermWeight: 30,
-        finalWeight: 50,
-        passingScore: 5.0,
-      },
       teacher: { fullName: 'Cô Lan' },
     };
 
@@ -566,13 +552,12 @@ describe('ProgressModule Services (StudentProgressService, ClassProgressService,
             {
               id: 'cls-1',
               code: 'HSK1-01',
-              courseId: 'c-1',
+              level: AcademicLevel.HSK1,
               teacherId: 'tea-1',
               status: ClassStatus.ACTIVE,
               startDate: new Date('2026-10-01T00:00:00.000Z'),
               totalSessions: 10,
               expectedEndDate: new Date('2026-12-15T00:00:00.000Z'),
-              course: { id: 'c-1', name: 'HSK 1' },
               teacher: { id: 'tea-1', fullName: 'Cô Lan' },
             },
           ]),
@@ -583,9 +568,6 @@ describe('ProgressModule Services (StudentProgressService, ClassProgressService,
             .mockResolvedValueOnce(14) // activeStudentsCount
             .mockResolvedValueOnce(3), // pendingEnrollmentCount
           findMany: vi.fn(async () => [{ id: 'tea-1', fullName: 'Cô Lan' }]),
-        },
-        course: {
-          findMany: vi.fn(async () => [{ id: 'c-1', code: 'HSK1', name: 'HSK 1' }]),
         },
         lessonSession: {
           groupBy: vi.fn(async () => [{ classId: 'cls-1', _count: { _all: 1 } }]),
@@ -616,7 +598,7 @@ describe('ProgressModule Services (StudentProgressService, ClassProgressService,
                 isMakeup: false,
                 class: {
                   code: 'HSK1-01',
-                  course: { name: 'HSK 1' },
+                  level: AcademicLevel.HSK1,
                   teacher: { fullName: 'Cô Lan' },
                 },
               },
@@ -631,7 +613,7 @@ describe('ProgressModule Services (StudentProgressService, ClassProgressService,
                 isMakeup: true,
                 class: {
                   code: 'HSK1-01',
-                  course: { name: 'HSK 1' },
+                  level: AcademicLevel.HSK1,
                   teacher: { fullName: 'Cô Lan' },
                 },
               },
@@ -727,7 +709,6 @@ describe('ProgressModule Services (StudentProgressService, ClassProgressService,
       expect(res.upcomingSessions).toHaveLength(1);
       expect(res.upcomingSessions[0]?.isMakeup).toBe(true);
 
-      expect(res.filterOptions.courses).toHaveLength(1);
       expect(res.filterOptions.teachers).toHaveLength(1);
     });
 
@@ -736,13 +717,12 @@ describe('ProgressModule Services (StudentProgressService, ClassProgressService,
         {
           id: 'cls-ended',
           code: 'HSK1-OLD',
-          courseId: 'c-1',
+          level: AcademicLevel.HSK1,
           teacherId: 'tea-1',
           status: ClassStatus.COMPLETED,
           startDate: new Date('2026-06-01T00:00:00.000Z'),
           totalSessions: 24,
           expectedEndDate: new Date('2026-08-30T00:00:00.000Z'),
-          course: { id: 'c-1', name: 'HSK 1' },
           teacher: { id: 'tea-1', fullName: 'Cô Lan' },
         },
       ]);

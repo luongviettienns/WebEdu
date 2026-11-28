@@ -1,4 +1,4 @@
-import type { SessionChangeAction, SessionStatus, SessionType } from '@prisma/client';
+import type { AcademicLevel, SessionChangeAction, SessionStatus, SessionType } from '@prisma/client';
 
 /**
  * Computed UI status combining persisted `SessionStatus` and `Asia/Ho_Chi_Minh` calendar date.
@@ -31,7 +31,8 @@ export interface LessonSessionItemDto {
   id: string;
   classId: string;
   classCode: string;
-  courseName: string;
+  level: AcademicLevel;
+  levelLabel: string;
   teacherId: string;
   teacherName: string;
   sessionNumber: number | null;

@@ -2,8 +2,8 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import request from 'supertest';
 import bcrypt from 'bcryptjs';
 import {
+  AcademicLevel,
   ClassStatus,
-  CourseLevel,
   EnrollmentStatus,
   Role,
   UserStatus,
@@ -16,7 +16,7 @@ import {
 import { obtainVerificationCodeViaHttp } from './helpers/auth-test-helpers.js';
 
 /**
- * Canonical 104-endpoint inventory through Phase 9 (`NotificationsController`).
+ * Canonical 101-endpoint inventory through Phase 9 (`NotificationsController`, without CoursesController).
  * Any route added to a NestJS controller that is not listed here will fail
  * the self-check test in Step 2B.API.2 / Step 3.A.
  */
@@ -64,10 +64,6 @@ export const DECLARED_PHASE2_API_INVENTORY: ReadonlyArray<{
   { method: 'GET', path: '/api/v1/system-settings/ai-grading', isPublic: false },
   { method: 'PUT', path: '/api/v1/system-settings/ai-grading', isPublic: false },
   { method: 'POST', path: '/api/v1/system-settings/ai-grading/test', isPublic: false },
-  // CoursesController (3)
-  { method: 'GET', path: '/api/v1/courses', isPublic: false },
-  { method: 'POST', path: '/api/v1/courses', isPublic: false },
-  { method: 'PATCH', path: '/api/v1/courses/:id', isPublic: false },
   // ClassesController (10)
   { method: 'GET', path: '/api/v1/classes', isPublic: false },
   { method: 'POST', path: '/api/v1/classes/preview-schedule', isPublic: false },
@@ -237,7 +233,7 @@ describe('API Inventory Self-Check, Full RBAC Matrix & Contract Hardening (Real 
     );
 
     expect(actualRoutes).toEqual(declaredRoutes);
-    expect(actualRoutes).toHaveLength(104);
+    expect(actualRoutes).toHaveLength(101);
   });
 
   it('Step 3.A: Enforces complete RBAC × Data-State matrix across all protected endpoints (Unauthenticated, Revoked, INACTIVE, STUDENT, TEACHER 4 states, ADMIN, pure SUPERADMIN, Multi-Role)', async () => {
@@ -336,20 +332,12 @@ describe('API Inventory Self-Check, Full RBAC Matrix & Contract Hardening (Real 
       },
     });
 
-    // Seed Course + Classes + Students + Enrollments for DEC-024 / DEC-025 verification
-    const course = await harness.prisma.course.create({
-      data: {
-        code: 'HSK2',
-        name: 'HSK 2 Standard',
-        level: CourseLevel.HSK2,
-      },
-    });
-
+    // Seed Classes + Students + Enrollments for DEC-024 / DEC-025 verification
     const activeClass = await harness.prisma.class.create({
       data: {
         code: 'HSK2-A',
         status: ClassStatus.ACTIVE,
-        courseId: course.id,
+        level: AcademicLevel.HSK2,
         teacherId: activeTeacher.id, // Replaced teacher.replaced!
         startDate: new Date('2026-09-01T00:00:00.000Z'),
       },
@@ -359,7 +347,7 @@ describe('API Inventory Self-Check, Full RBAC Matrix & Contract Hardening (Real 
       data: {
         code: 'HSK1-OLD',
         status: ClassStatus.COMPLETED,
-        courseId: course.id,
+        level: AcademicLevel.HSK2,
         teacherId: completedTeacher.id,
         startDate: new Date('2026-01-15T00:00:00.000Z'),
         actualEndDate: new Date('2026-06-01T00:00:00.000Z'),
@@ -487,9 +475,6 @@ describe('API Inventory Self-Check, Full RBAC Matrix & Contract Hardening (Real 
       { method: 'get', url: '/api/v1/system-settings/ai-grading' },
       { method: 'put', url: '/api/v1/system-settings/ai-grading' },
       { method: 'post', url: '/api/v1/system-settings/ai-grading/test' },
-      { method: 'get', url: '/api/v1/courses' },
-      { method: 'post', url: '/api/v1/courses' },
-      { method: 'patch', url: `/api/v1/courses/${course.id}` },
       { method: 'get', url: '/api/v1/classes' },
       { method: 'get', url: `/api/v1/classes/${activeClass.id}` },
       { method: 'post', url: '/api/v1/classes' },
@@ -587,7 +572,6 @@ describe('API Inventory Self-Check, Full RBAC Matrix & Contract Hardening (Real 
       `/api/v1/students/${studentPending.id}/class-history`,
       `/api/v1/students/${studentPending.id}/learning-records`,
       '/api/v1/teachers',
-      '/api/v1/courses',
       '/api/v1/classes',
       `/api/v1/classes/${activeClass.id}`,
       '/api/v1/system-settings/users',
@@ -726,15 +710,6 @@ describe('API Inventory Self-Check, Full RBAC Matrix & Contract Hardening (Real 
       .set('Authorization', `Bearer ${activeTeacherToken}`)
       .expect(403);
     await request(server)
-      .get('/api/v1/courses')
-      .set('Authorization', `Bearer ${activeTeacherToken}`)
-      .expect(200);
-    await request(server)
-      .post('/api/v1/courses')
-      .set('Authorization', `Bearer ${activeTeacherToken}`)
-      .send({ code: 'HSK3', name: 'HSK 3', level: CourseLevel.HSK3 })
-      .expect(403);
-    await request(server)
       .post('/api/v1/classes/preview-schedule')
       .set('Authorization', `Bearer ${activeTeacherToken}`)
       .send({
@@ -766,7 +741,6 @@ describe('API Inventory Self-Check, Full RBAC Matrix & Contract Hardening (Real 
     for (const saDeniedUrl of [
       '/api/v1/students/pending-enrollment',
       '/api/v1/students/available-classes',
-      '/api/v1/courses',
       '/api/v1/classes',
       `/api/v1/classes/${activeClass.id}`,
       `/api/v1/students/${studentA.id}/class-history`,
@@ -1159,14 +1133,11 @@ describe('API Inventory Self-Check, Full RBAC Matrix & Contract Hardening (Real 
         status: UserStatus.ACTIVE,
       },
     });
-    const course = await harness.prisma.course.create({
-      data: { code: 'HSK1-RACE', name: 'HSK 1 Race', level: CourseLevel.HSK1 },
-    });
     await harness.prisma.class.create({
       data: {
         code: 'CLS-RACE-01',
         status: ClassStatus.ACTIVE,
-        courseId: course.id,
+        level: AcademicLevel.HSK1,
         teacherId: teacher.id,
         startDate: new Date('2026-10-01T00:00:00.000Z'),
       },

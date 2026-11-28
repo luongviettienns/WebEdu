@@ -1,3 +1,4 @@
+import { getAcademicLevelLabel } from '../../../common/academic/academic-level.util.js';
 import type { TeacherAssessmentDto, TeacherQuestionDto } from '../assessments.types.js';
 
 type QuestionRow = {
@@ -15,7 +16,7 @@ type AssessmentRow = {
   title: string;
   description?: string | null;
   type: TeacherAssessmentDto['type'];
-  courseId: string;
+  level: TeacherAssessmentDto['level'];
   durationMinutes: number | null;
   status: TeacherAssessmentDto['status'];
   isLocked: boolean;
@@ -46,7 +47,8 @@ export function toTeacherAssessmentDto(a: AssessmentRow): TeacherAssessmentDto {
     title: a.title,
     description: a.description ?? '',
     type: a.type,
-    courseId: a.courseId,
+    level: a.level,
+    levelLabel: getAcademicLevelLabel(a.level),
     durationMinutes: a.durationMinutes,
     status: a.status,
     isLocked: a.isLocked,

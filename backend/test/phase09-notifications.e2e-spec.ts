@@ -2,9 +2,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import bcrypt from 'bcryptjs';
 import {
+  AcademicLevel,
   AssessmentStatus,
   AssessmentType,
-  CourseLevel,
   NotificationType,
   QuestionType,
   Role,
@@ -48,7 +48,6 @@ describe('Phase 9 Notifications In-App, 14 Academic Triggers & Zero-Leak E2E (Re
   let studentAId: string;
   let studentBId: string;
   let droppedStudentId: string;
-  let courseId: string;
   let classId: string;
   let targetClassId: string;
 
@@ -143,15 +142,6 @@ describe('Phase 9 Notifications In-App, 14 Academic Triggers & Zero-Leak E2E (Re
     });
     droppedStudentId = droppedStudent.id;
 
-    const course = await harness.prisma.course.create({
-      data: {
-        code: 'HSK1-P9',
-        name: 'HSK 1 Chuẩn',
-        level: CourseLevel.HSK1,
-      },
-    });
-    courseId = course.id;
-
     const login = async (email: string) => {
       const res = await request(server)
         .post('/api/v1/auth/login')
@@ -169,7 +159,7 @@ describe('Phase 9 Notifications In-App, 14 Academic Triggers & Zero-Leak E2E (Re
       .post('/api/v1/classes')
       .send({
         code: 'HSK1-P9-01',
-        courseId,
+        level: AcademicLevel.HSK1,
         teacherId,
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:00',
@@ -184,7 +174,7 @@ describe('Phase 9 Notifications In-App, 14 Academic Triggers & Zero-Leak E2E (Re
       .post('/api/v1/classes')
       .send({
         code: 'HSK1-P9-02',
-        courseId,
+        level: AcademicLevel.HSK1,
         teacherId,
         scheduleDays: [2, 4, 6],
         scheduleStartTime: '18:00',
@@ -302,7 +292,7 @@ describe('Phase 9 Notifications In-App, 14 Academic Triggers & Zero-Leak E2E (Re
       data: {
         title: 'Mini-test HSK1 Phase 9',
         type: AssessmentType.MINI_TEST,
-        courseId,
+        level: AcademicLevel.HSK1,
         status: AssessmentStatus.PUBLISHED,
         createdById: teacherId,
         questions: {

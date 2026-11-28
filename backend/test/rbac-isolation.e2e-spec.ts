@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import bcrypt from 'bcryptjs';
 import {
+  AcademicLevel,
   ClassStatus,
-  CourseLevel,
   EnrollmentStatus,
   Role,
   UserStatus,
@@ -37,7 +37,6 @@ describe('RBAC, Multi-Tenant IDOR, DEC-024/025/026 & Superadmin Isolation (e2e ‚
     saTeacher: 'u-sa-teacher',
     saStudent: 'u-sa-student',
     teacherStudent: 'u-teacher-student',
-    courseHsk2: 'c-hsk2',
     classActive: 'cls-hsk2-active',
     classCompleted: 'cls-hsk1-completed',
   };
@@ -105,21 +104,12 @@ describe('RBAC, Multi-Tenant IDOR, DEC-024/025/026 & Superadmin Isolation (e2e ‚
       ],
     });
 
-    // Seed Course + Completed Class (led by teacherOld) + Active Class (originally teacherOld, replaced by teacherNew)
-    await harness.prisma.course.create({
-      data: {
-        id: IDS.courseHsk2,
-        code: 'HSK2',
-        name: 'Ti·∫øng Trung HSK 2 (ÂàùÁ∫ßÊ±âËØ≠)',
-        level: CourseLevel.HSK2,
-      },
-    });
-
+    // Seed Completed Class (led by teacherOld) + Active Class (originally teacherOld, replaced by teacherNew)
     await harness.prisma.class.create({
       data: {
         id: IDS.classCompleted,
         code: 'HSK1-DONE-01',
-        courseId: IDS.courseHsk2,
+        level: AcademicLevel.HSK2,
         teacherId: IDS.teacherOld,
         status: ClassStatus.COMPLETED,
         startDate: new Date('2026-01-15T00:00:00.000Z'),
@@ -131,7 +121,7 @@ describe('RBAC, Multi-Tenant IDOR, DEC-024/025/026 & Superadmin Isolation (e2e ‚
       data: {
         id: IDS.classActive,
         code: 'HSK2-LIVE-01',
-        courseId: IDS.courseHsk2,
+        level: AcademicLevel.HSK2,
         teacherId: IDS.teacherNew, // Replaced teacherOld!
         status: ClassStatus.ACTIVE,
         startDate: new Date('2026-09-01T00:00:00.000Z'),

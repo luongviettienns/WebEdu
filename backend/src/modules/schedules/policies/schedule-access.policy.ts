@@ -1,5 +1,5 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { ClassStatus, EnrollmentStatus, Role } from '@prisma/client';
+import { AcademicLevel, ClassStatus, EnrollmentStatus, Role } from '@prisma/client';
 import type { PrismaService } from '../../../common/prisma/prisma.service.js';
 import type { AuthenticatedUser } from '../../../common/auth/auth.types.js';
 
@@ -14,7 +14,7 @@ export interface ClassAccessTarget {
   scheduleStartTime: string;
   scheduleEndTime: string;
   startDate: Date;
-  course: { name: string };
+  level: AcademicLevel;
   teacher: { id: string; fullName: string };
 }
 
@@ -34,7 +34,7 @@ export class ScheduleAccessPolicy {
         scheduleStartTime: true,
         scheduleEndTime: true,
         startDate: true,
-        course: { select: { name: true } },
+        level: true,
         teacher: { select: { id: true, fullName: true } },
       },
     });

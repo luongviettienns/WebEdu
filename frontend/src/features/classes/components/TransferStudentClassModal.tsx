@@ -138,17 +138,17 @@ function TransferStudentClassModalContent({
           testId="transfer-target-picker"
           legend="Lớp chuyển đến"
           required
-          searchPlaceholder="Tìm lớp theo mã lớp, tên khóa, giáo viên..."
+          searchPlaceholder="Tìm lớp theo mã lớp hoặc giáo viên..."
           fetchPage={fetchPage}
           getId={(cls) => cls.id}
           selectedId={target?.id ?? ''}
           onSelect={setTarget}
-          selectedSummary={target ? `${target.code} — ${target.course.name}` : undefined}
+          selectedSummary={target ? `${target.code} — ${target.levelLabel}` : undefined}
           emptyMessage="Không có lớp Sắp mở hoặc Đang học nào phù hợp để chuyển đến."
           errorFallback="Không thể tải danh sách lớp chuyển đến"
           renderOption={(cls) => (
             <>
-              <span className="num font-semibold text-[var(--ink)]">{cls.code}</span> — {cls.course.name}{' '}
+              <span className="num font-semibold text-[var(--ink)]">{cls.code}</span> — {cls.levelLabel}{' '}
               <span className="text-xs text-[var(--ink-2)]">
                 ({formatClassStatusLabel(cls.status)} · GV: {cls.teacher.fullName})
               </span>

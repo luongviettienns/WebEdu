@@ -1,5 +1,5 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { AssessmentStatus, AssessmentType, MediaKind, QuestionType, Role } from '@prisma/client';
+import { AcademicLevel, AssessmentStatus, AssessmentType, MediaKind, QuestionType, Role } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 import { toTeacherAssessmentDto } from '../mappers/assessment.mapper.js';
 import { assertCanViewAssessment, listVisibilityWhere } from './assessment-access.policy.js';
@@ -102,7 +102,7 @@ describe('Phase 5 policies and mapper coverage', () => {
       title: 'Test',
       description: null,
       type: AssessmentType.MINI_TEST,
-      courseId: 'c-1',
+      level: AcademicLevel.HSK1,
       durationMinutes: null,
       status: AssessmentStatus.DRAFT,
       isLocked: false,
@@ -123,7 +123,7 @@ describe('Phase 5 policies and mapper coverage', () => {
       title: 'Đề giao lớp',
       description: 'Mô tả',
       type: AssessmentType.HOMEWORK,
-      courseId: 'c-1',
+      level: AcademicLevel.HSK1,
       durationMinutes: 30,
       status: AssessmentStatus.PUBLISHED,
       isLocked: true,

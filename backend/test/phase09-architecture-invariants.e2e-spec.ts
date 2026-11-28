@@ -2,11 +2,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import bcrypt from 'bcryptjs';
 import {
+  AcademicLevel,
   AssessmentStatus,
   AssessmentType,
   AttendanceStatus,
   ClassStatus,
-  CourseLevel,
   EnrollmentStatus,
   NotificationType,
   QuestionType,
@@ -106,13 +106,10 @@ describe('Phase 9 — 5 Architecture Invariants Verification (Real PostgreSQL)',
     const pastDate = new Date(todayVn.getTime() - 10 * 24 * 60 * 60 * 1000);
     const pastYmd = formatIsoDateUtc(pastDate);
 
-    const course = await harness.prisma.course.create({
-      data: { code: 'HSK1', name: 'HSK 1 Inv1', level: CourseLevel.HSK1 },
-    });
     const class1 = await harness.prisma.class.create({
       data: {
         code: 'INV1-C1',
-        courseId: course.id,
+        level: AcademicLevel.HSK1,
         teacherId: teacher.id,
         status: ClassStatus.ACTIVE,
         startDate: pastDate,
@@ -122,7 +119,7 @@ describe('Phase 9 — 5 Architecture Invariants Verification (Real PostgreSQL)',
     const class2 = await harness.prisma.class.create({
       data: {
         code: 'INV1-C2',
-        courseId: course.id,
+        level: AcademicLevel.HSK1,
         teacherId: teacher.id,
         status: ClassStatus.ACTIVE,
         startDate: pastDate,
@@ -330,13 +327,10 @@ describe('Phase 9 — 5 Architecture Invariants Verification (Real PostgreSQL)',
     const t1Date = new Date(todayVn.getTime() - 1 * dayMs);
     const t3Date = new Date(todayVn.getTime() - 3 * dayMs);
 
-    const course = await harness.prisma.course.create({
-      data: { code: 'HSK2', name: 'HSK 2 Inv34', level: CourseLevel.HSK2 },
-    });
     const cls = await harness.prisma.class.create({
       data: {
         code: 'INV34-C1',
-        courseId: course.id,
+        level: AcademicLevel.HSK2,
         teacherId: teacher.id,
         status: ClassStatus.ACTIVE,
         startDate: enrolledDate,
@@ -435,7 +429,7 @@ describe('Phase 9 — 5 Architecture Invariants Verification (Real PostgreSQL)',
       data: {
         title: 'Midterm Inv4',
         type: AssessmentType.MIDTERM,
-        courseId: course.id,
+        level: AcademicLevel.HSK2,
         status: AssessmentStatus.PUBLISHED,
         createdById: teacher.id,
         questions: {
@@ -517,21 +511,14 @@ describe('Phase 9 — 5 Architecture Invariants Verification (Real PostgreSQL)',
     });
 
     const todayVn = resolveVnToday();
-    const course = await harness.prisma.course.create({
+    const cls = await harness.prisma.class.create({
       data: {
-        code: 'HSK2',
-        name: 'HSK 2 Inv5',
-        level: CourseLevel.HSK2,
+        code: 'INV5-C1',
+        level: AcademicLevel.HSK2,
         miniTestWeight: 30,
         midtermWeight: 20,
         finalWeight: 50,
         passingScore: 5.5,
-      },
-    });
-    const cls = await harness.prisma.class.create({
-      data: {
-        code: 'INV5-C1',
-        courseId: course.id,
         teacherId: teacher.id,
         status: ClassStatus.ACTIVE,
         startDate: todayVn,
@@ -547,7 +534,7 @@ describe('Phase 9 — 5 Architecture Invariants Verification (Real PostgreSQL)',
         data: {
           title,
           type,
-          courseId: course.id,
+          level: AcademicLevel.HSK2,
           status: AssessmentStatus.PUBLISHED,
           createdById: teacher.id,
           questions: {

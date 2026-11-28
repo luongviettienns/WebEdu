@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 export const DEFAULT_SITE_NAME = 'Trạm Hán Ngữ Nihao';
 export const DEFAULT_SITE_TITLE = `${DEFAULT_SITE_NAME} — Hệ Thống Quản Trị Học Tập`;
 export const DEFAULT_SITE_DESCRIPTION =
-  'Hệ thống quản lý học tập trực tuyến Trạm Hán Ngữ Nihao: theo dõi khóa học HSK, lớp học, lịch học, điểm danh, làm bài tập và kết quả học tập.';
+  'Hệ thống quản lý học tập trực tuyến Trạm Hán Ngữ Nihao: theo dõi lớp học HSK, lịch học, điểm danh, làm bài tập và kết quả học tập.';
 
 export const X_ROBOTS_NOINDEX_HEADER = 'noindex, nofollow, noarchive';
 
@@ -85,7 +85,6 @@ const EXACT_ROUTE_TITLES: Readonly<Record<string, string>> = {
   '/forgot-password': 'Khôi phục mật khẩu',
   '/reset-password': 'Đặt lại mật khẩu',
   '/admin/overview': 'Tổng quan quản trị',
-  '/admin/courses': 'Quản lý khóa học HSK',
   '/admin/classes': 'Quản lý lớp học',
   '/admin/students': 'Quản lý học viên',
   '/admin/students/pending': 'Học viên chờ xếp lớp',

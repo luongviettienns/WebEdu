@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   ConflictException,
-  NotFoundException,
 } from '@nestjs/common';
 import {
   ClassStatus,
@@ -13,6 +12,8 @@ import {
 import type { PrismaService } from '../../../common/prisma/prisma.service.js';
 import {
   formatIsoDateUtc,
+  isVnFutureDate,
+  resolveVnCalendarDateForDb,
   resolveVnToday,
   VN_TIMEZONE,
 } from '../../../common/utils/timezone.util.js';
@@ -260,18 +261,6 @@ export function resolveUpdatedClassSchedule(
   };
 }
 
-export async function assertValidActiveCourseInDb(
-  db: Prisma.TransactionClient | PrismaService,
-  courseId: string,
-): Promise<{ id: string; defaultSessions: number | null }> {
-  const course = await db.course.findUnique({ where: { id: courseId } });
-  if (!course) throw new NotFoundException('Không tìm thấy khóa học');
-  if (!course.isActive) {
-    throw new BadRequestException('Khóa học đã ngừng sử dụng, không thể mở lớp mới');
-  }
-  return course;
-}
-
 export async function assertValidActiveTeacherInDb(
   db: Prisma.TransactionClient | PrismaService,
   teacherId: string,
@@ -338,4 +327,37 @@ export function computeStudentAbsencesMap(
     }
   }
   return absencesByStudentId;
+}
+
+export async function validateAndLockTeacherReassignment(
+  tx: Prisma.TransactionClient,
+  classId: string,
+  previousTeacherId: string,
+  nextTeacherId: string,
+  rawAssignedFrom?: string,
+): Promise<Date> {
+  const assignedFromDate = resolveVnCalendarDateForDb(rawAssignedFrom);
+  if (!assignedFromDate) {
+    throw new BadRequestException('Ngày bàn giao giáo viên không hợp lệ (YYYY-MM-DD)');
+  }
+  if (isVnFutureDate(assignedFromDate)) {
+    throw new BadRequestException(
+      'Chưa hỗ trợ lên lịch bàn giao giáo viên vào ngày tương lai: quyền phụ trách thay đổi ngay khi lưu. Vui lòng chọn ngày hôm nay hoặc ngày đã qua, hoặc đổi giáo viên đúng vào ngày bàn giao',
+    );
+  }
+  const sortedTeachers = [previousTeacherId, nextTeacherId].sort((a, b) => a.localeCompare(b));
+  for (const tid of sortedTeachers) {
+    await tx.$queryRaw`SELECT id FROM "users" WHERE id = ${tid} FOR UPDATE`;
+  }
+  await assertValidActiveTeacherInDb(tx, nextTeacherId);
+
+  const openAssignment = await tx.classTeacherAssignment.findFirst({
+    where: { classId, assignedTo: null },
+  });
+  if (openAssignment && assignedFromDate.getTime() < openAssignment.assignedFrom.getTime()) {
+    throw new BadRequestException(
+      'Ngày bàn giao giáo viên mới không được nhỏ hơn ngày bắt đầu phân công hiện tại',
+    );
+  }
+  return assignedFromDate;
 }

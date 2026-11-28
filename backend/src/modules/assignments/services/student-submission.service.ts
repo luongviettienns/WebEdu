@@ -77,7 +77,7 @@ export class StudentSubmissionService {
         assessment: {
           select: { title: true, type: true, questions: { select: { points: true } } },
         },
-        class: { select: { code: true, status: true, course: { select: { name: true } } } },
+        class: { select: { code: true, status: true, level: true } },
         session: {
           select: { id: true, sessionNumber: true, sessionDate: true, startTime: true, endTime: true },
         },

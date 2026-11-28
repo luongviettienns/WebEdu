@@ -1,9 +1,9 @@
-import { IsEnum, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
-import { AssessmentType } from '@prisma/client';
+import { IsEnum, IsOptional, IsString, MaxLength } from 'class-validator';
+import { AcademicLevel, AssessmentType } from '@prisma/client';
 
 export class ImportAssessmentDto {
-  @IsUUID()
-  courseId!: string;
+  @IsEnum(AcademicLevel, { message: 'Cấp độ đề không hợp lệ' })
+  level!: AcademicLevel;
 
   @IsEnum(AssessmentType)
   type!: AssessmentType;

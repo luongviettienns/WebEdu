@@ -626,12 +626,12 @@ describe('SystemSettings Services (Slice 2.4 - FUNC-013, SEC-07, SEC-09, SEC-10)
     expect(allWithBlankAction.total).toBe(2);
   });
 
-  it('shows the recorded class and course names and resolves the affected user on old logs', async () => {
+  it('shows the recorded class codes and resolves the affected user or deleted records cleanly', async () => {
     auditLogsStore.push(
       { targetType: 'User', targetId: 'sa-2' },
       { targetType: 'User', targetId: 'removed-user' },
       { targetType: 'Class', targetId: 'removed-class', metadata: { classCode: 'HSK1-A' } },
-      { targetType: 'Course', targetId: 'removed-course', metadata: { code: 'HSK1', name: 'Tiếng Trung sơ cấp' } },
+      { targetType: 'SystemSetting', targetId: 'AI_GRADING_CONFIG' },
       { targetType: 'SystemSetting', targetId: 'CENTER_NAME' },
     );
     const logs = await service.listAuditLogs({ page: 1, limit: 10 });
@@ -639,7 +639,7 @@ describe('SystemSettings Services (Slice 2.4 - FUNC-013, SEC-07, SEC-09, SEC-10)
       'Superadmin 2',
       null,
       'HSK1-A',
-      'Tiếng Trung sơ cấp (HSK1)',
+      'Cấu hình chấm điểm bằng AI',
       'Thông tin trung tâm',
     ]);
   });

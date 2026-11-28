@@ -5,6 +5,7 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import {
+  AcademicLevel,
   GradingStatus,
   QuestionType,
   Role,
@@ -187,9 +188,8 @@ describe('AiEssayGradingService & Multi-Provider Adapter (Slice 7.2 — FUNC-057
           id: 'cls-1',
           code: 'HSK1-A',
           teacherId: 'teacher-1',
-          courseId: 'course-1',
+          level: AcademicLevel.HSK1,
           status: 'ACTIVE',
-          course: { name: 'HSK 1' },
         })),
       },
       classAssignment: { findUnique: vi.fn() },
@@ -736,11 +736,11 @@ describe('AiEssayGradingService & Multi-Provider Adapter (Slice 7.2 — FUNC-057
     ).toThrow(BadGatewayException);
   });
 
-  it('keeps systemPrompt invariant for prompt caching, includes courseLevel in userPayload, and runs bounded chunks in order', async () => {
+  it('keeps systemPrompt invariant for prompt caching, includes level in userPayload, and runs bounded chunks in order', async () => {
     const m1 = buildZeroPiiEssayGradingMessages({
       prompt: 'Câu 1',
       maxPoints: 2,
-      courseLevel: 'HSK1',
+      level: AcademicLevel.HSK1,
       sampleAnswer: '我喜欢看书。',
       rubric: null,
       studentAnswer: '我喜欢看书。',
@@ -748,15 +748,15 @@ describe('AiEssayGradingService & Multi-Provider Adapter (Slice 7.2 — FUNC-057
     const m2 = buildZeroPiiEssayGradingMessages({
       prompt: 'Câu 2',
       maxPoints: 5,
-      courseLevel: 'HSK4',
+      level: AcademicLevel.HSK4,
       sampleAnswer: null,
       rubric: 'Đủ cấu trúc 把',
       studentAnswer: '我把作业做完了。',
     });
 
     expect(m1.systemPrompt).toBe(m2.systemPrompt);
-    expect(JSON.parse(m1.userPrompt)).toMatchObject({ courseLevel: 'HSK1', maxPoints: 2 });
-    expect(JSON.parse(m2.userPrompt)).toMatchObject({ courseLevel: 'HSK4', maxPoints: 5 });
+    expect(JSON.parse(m1.userPrompt)).toMatchObject({ level: 'HSK1', maxPoints: 2 });
+    expect(JSON.parse(m2.userPrompt)).toMatchObject({ level: 'HSK4', maxPoints: 5 });
 
     let active = 0;
     let maxActive = 0;

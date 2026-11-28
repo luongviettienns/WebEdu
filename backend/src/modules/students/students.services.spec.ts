@@ -6,8 +6,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  AcademicLevel,
   ClassStatus,
-  CourseLevel,
   EnrollmentStatus,
   Role,
   UserStatus,
@@ -75,11 +75,10 @@ describe('Students services (FUNC-007, 008, 010, DEC-024..026)', () => {
   interface MockClassRecord {
     id: string;
     code: string;
-    courseId: string;
+    level: AcademicLevel;
     teacherId: string;
     status: ClassStatus;
     startDate: Date;
-    course: { id: string; code: string; name: string; level: CourseLevel };
     teacher: { id: string; fullName: string };
   }
 
@@ -124,43 +123,33 @@ describe('Students services (FUNC-007, 008, 010, DEC-024..026)', () => {
     classesStore = new Map();
     enrollmentsStore = [];
 
-    const defaultCourse = {
-      id: 'course-hsk1',
-      code: 'HSK1',
-      name: 'Tiếng Trung HSK 1',
-      level: CourseLevel.HSK1,
-    };
-
     classesStore.set('cls-k20', {
       id: 'cls-k20',
       code: 'HSK1-K20',
-      courseId: defaultCourse.id,
+      level: AcademicLevel.HSK1,
       teacherId: 'teacher-1',
       status: ClassStatus.UPCOMING,
       startDate: new Date('2026-12-01T00:00:00.000Z'),
-      course: defaultCourse,
       teacher: { id: 'teacher-1', fullName: 'Cô Giáo Lan' },
     });
 
     classesStore.set('cls-k21', {
       id: 'cls-k21',
       code: 'HSK1-K21',
-      courseId: defaultCourse.id,
+      level: AcademicLevel.HSK1,
       teacherId: 'teacher-1',
       status: ClassStatus.ACTIVE,
       startDate: new Date('2026-10-01T00:00:00.000Z'),
-      course: defaultCourse,
       teacher: { id: 'teacher-1', fullName: 'Cô Giáo Lan' },
     });
 
     classesStore.set('cls-completed', {
       id: 'cls-completed',
       code: 'HSK1-OLD',
-      courseId: defaultCourse.id,
+      level: AcademicLevel.HSK1,
       teacherId: 'teacher-1',
       status: ClassStatus.COMPLETED,
       startDate: new Date('2026-01-01T00:00:00.000Z'),
-      course: defaultCourse,
       teacher: { id: 'teacher-1', fullName: 'Cô Giáo Lan' },
     });
 
@@ -990,7 +979,7 @@ describe('Students services (FUNC-007, 008, 010, DEC-024..026)', () => {
     expect(listed.total).toBe(2);
   });
 
-  it('enriches getStudentClassHistory and toStudentDetailDto with courseCode, teacherName, reason, classHistory, and pastClasses', async () => {
+  it('enriches getStudentClassHistory and toStudentDetailDto with level, levelLabel, teacherName, reason, classHistory, and pastClasses', async () => {
     const pastEnr = {
       id: 'enr-past-1',
       classId: 'cls-completed',
@@ -1012,8 +1001,8 @@ describe('Students services (FUNC-007, 008, 010, DEC-024..026)', () => {
         enrollmentId: 'enr-past-1',
         classId: 'cls-completed',
         classCode: 'HSK1-OLD',
-        courseCode: 'HSK1',
-        courseName: 'Tiếng Trung HSK 1',
+        level: AcademicLevel.HSK1,
+        levelLabel: 'HSK 1',
         teacherName: 'Cô Giáo Lan',
         enrollmentStatus: EnrollmentStatus.COMPLETED,
         enrolledDate: '2026-01-01',

@@ -43,7 +43,7 @@ export async function listClasses(
 ): Promise<PaginatedClassesResponse> {
   const qs = buildQueryString({
     search: params?.search?.trim() || undefined,
-    courseId: params?.courseId || undefined,
+    level: params?.level || undefined,
     teacherId: params?.teacherId || undefined,
     excludeClassId: params?.excludeClassId || undefined,
     status: params?.status || undefined,
@@ -54,7 +54,7 @@ export async function listClasses(
   const resolvedSignal = resolveSignal(signal);
   const canCache =
     !params?.search?.trim() &&
-    !params?.courseId &&
+    !params?.level &&
     !params?.excludeClassId &&
     !params?.status &&
     (!params?.page || params.page === 1);

@@ -1,11 +1,9 @@
 import { BadRequestException, HttpException, HttpStatus, Injectable, OnModuleInit, Optional } from '@nestjs/common';
-import { MediaKind, Prisma } from '@prisma/client';
+import { AcademicLevel, MediaKind, Prisma } from '@prisma/client';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
 import { DOCUMENT_IMPORT_QUEUE } from '../../../common/queues/queue.constants.js';
 import { QueueService } from '../../../common/queues/queue.service.js';
 import {
-  assertActiveCourseRow,
-  assertActiveCourseWithShareLockInTx,
   assertCanViewAssessment,
   type AssessmentActor,
 } from '../policies/assessment-access.policy.js';
@@ -112,6 +110,9 @@ export class DocumentImportService implements OnModuleInit {
     buffer: Buffer,
     dto: ImportAssessmentDto,
   ): Promise<ImportResult> {
+    if (!Object.values(AcademicLevel).includes(dto.level)) {
+      throw new BadRequestException('Cấp độ đề thi không hợp lệ');
+    }
     const ext = filename.split('.').pop()?.toLowerCase() ?? '';
     if (ext !== 'docx') {
       throw new BadRequestException('Chỉ hỗ trợ file Word (.docx) tối đa 20MB');
@@ -170,13 +171,6 @@ export class DocumentImportService implements OnModuleInit {
       throw new BadRequestException(`Đề vượt quá ${MAX_ASSESSMENT_QUESTIONS} câu`);
     }
 
-    assertActiveCourseRow(
-      await this.prisma.course.findUnique({
-        where: { id: dto.courseId },
-        select: { isActive: true },
-      }),
-    );
-
     const validatedImages: Array<{ bytes: Buffer; mime: 'image/png' | 'image/jpeg' }> = [];
     for (const image of extracted.images.slice(0, MAX_IMPORT_IMAGES)) {
       if (image.bytes.byteLength === 0) continue;
@@ -208,7 +202,7 @@ export class DocumentImportService implements OnModuleInit {
             actorId,
             title,
             type: dto.type,
-            courseId: dto.courseId,
+            level: dto.level,
             originalFileName: filename,
             originalStorageKey,
             questions: parsed,
@@ -247,19 +241,18 @@ export class DocumentImportService implements OnModuleInit {
       actorId: string;
       title: string;
       type: ImportAssessmentDto['type'];
-      courseId: string;
+      level: AcademicLevel;
       originalFileName: string;
       originalStorageKey: string;
       questions: ParsedDraftQuestion[];
       images: Array<ExtractedImage & { storageKey: string }>;
     },
   ): Promise<ImportResult> {
-    await assertActiveCourseWithShareLockInTx(tx, input.courseId);
     const assessment = await tx.assessment.create({
       data: {
         title: input.title,
         type: input.type,
-        courseId: input.courseId,
+        level: input.level,
         createdById: input.actorId,
         originalFileName: input.originalFileName,
         originalStorageKey: input.originalStorageKey,

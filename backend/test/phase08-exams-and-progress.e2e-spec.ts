@@ -2,10 +2,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import bcrypt from 'bcryptjs';
 import {
+  AcademicLevel,
   AssessmentType,
   AttendanceStatus,
   ClassStatus,
-  CourseLevel,
   EnrollmentStatus,
   Role,
   SessionStatus,
@@ -40,7 +40,7 @@ function toVnOffsetIso(date: Date): string {
   return `${vnDate.toISOString().slice(0, 19)}+07:00`;
 }
 
-describe('Phase 8 Dynamic Course Weights, Zero-Leak Progress & Admin Overview E2E (Real PostgreSQL)', () => {
+describe('Phase 8 Dynamic Class Weights, Zero-Leak Progress & Admin Overview E2E (Real PostgreSQL)', () => {
   let harness: RealE2eAppHarness;
   let server: Server;
   let passwordHash: string;
@@ -122,7 +122,7 @@ describe('Phase 8 Dynamic Course Weights, Zero-Leak Progress & Admin Overview E2
   });
 
   async function createPublishedAssessmentAndAssign(params: {
-    courseId: string;
+    level: AcademicLevel;
     classId: string;
     title: string;
     type: AssessmentType;
@@ -136,7 +136,7 @@ describe('Phase 8 Dynamic Course Weights, Zero-Leak Progress & Admin Overview E2
       .send({
         title: params.title,
         type: params.type,
-        courseId: params.courseId,
+        level: params.level,
         durationMinutes: params.type === AssessmentType.HOMEWORK ? null : 30,
       })
       .expect(201);
@@ -201,14 +201,18 @@ describe('Phase 8 Dynamic Course Weights, Zero-Leak Progress & Admin Overview E2
     };
   }
 
-  it('enforces dynamic course weights, Zero-Leak (GRADED vs RETURNED), 20->10 scaling, overdue-zero rules, enrollment isolation & RBAC on real PostgreSQL', async () => {
-    // 1. Dynamic course weights validation & creation (30/0/70, passingScore 6.0)
+  it('enforces dynamic class grading weights, Zero-Leak (GRADED vs RETURNED), 20->10 scaling, overdue-zero rules, enrollment isolation & RBAC on real PostgreSQL', async () => {
+    // 1. Dynamic class weights validation & creation (30/0/70, passingScore 6.0)
     await adminClient
-      .post('/api/v1/courses')
+      .post('/api/v1/classes')
       .send({
         code: 'HSK-BAD',
-        name: 'Bad Sum Course',
-        level: CourseLevel.HSK1,
+        level: AcademicLevel.HSK1,
+        teacherId,
+        scheduleDays: [1, 3, 5],
+        scheduleStartTime: '18:00',
+        scheduleEndTime: '19:30',
+        startDate: '2026-10-01',
         miniTestWeight: 30,
         midtermWeight: 30,
         finalWeight: 50,
@@ -217,11 +221,15 @@ describe('Phase 8 Dynamic Course Weights, Zero-Leak Progress & Admin Overview E2
       .expect(400);
 
     await adminClient
-      .post('/api/v1/courses')
+      .post('/api/v1/classes')
       .send({
         code: 'HSK-BAD2',
-        name: 'Bad Passing Course',
-        level: CourseLevel.HSK1,
+        level: AcademicLevel.HSK1,
+        teacherId,
+        scheduleDays: [1, 3, 5],
+        scheduleStartTime: '18:00',
+        scheduleEndTime: '19:30',
+        startDate: '2026-10-01',
         miniTestWeight: 20,
         midtermWeight: 30,
         finalWeight: 50,
@@ -229,21 +237,26 @@ describe('Phase 8 Dynamic Course Weights, Zero-Leak Progress & Admin Overview E2
       })
       .expect(400);
 
-    const courseRes = await adminClient
-      .post('/api/v1/courses')
+    const classRes = await adminClient
+      .post('/api/v1/classes')
       .send({
-        code: 'HSK2-P8',
-        name: 'Tiếng Trung HSK 2 Trọng số 30/0/70',
-        level: CourseLevel.HSK2,
-        defaultSessions: 12,
+        code: 'HSK2-P8-A',
+        level: AcademicLevel.HSK2,
+        teacherId,
+        scheduleDays: [1, 3, 5],
+        scheduleStartTime: '18:00',
+        scheduleEndTime: '19:30',
+        startDate: '2026-10-01',
+        totalSessions: 10,
+        status: ClassStatus.ACTIVE,
         miniTestWeight: 30,
         midtermWeight: 0,
         finalWeight: 70,
         passingScore: 6.0,
       })
       .expect(201);
-    const courseId = (courseRes.body as { id: string }).id;
-    expect(courseRes.body).toMatchObject({
+    const mainClass = classRes.body as { id: string };
+    expect(classRes.body).toMatchObject({
       miniTestWeight: 30,
       midtermWeight: 0,
       finalWeight: 70,
@@ -252,27 +265,15 @@ describe('Phase 8 Dynamic Course Weights, Zero-Leak Progress & Admin Overview E2
 
     // Partial unbalanced update rejected with 400
     await adminClient
-      .patch(`/api/v1/courses/${courseId}`)
+      .patch(`/api/v1/classes/${mainClass.id}`)
       .send({ finalWeight: 60 })
       .expect(400);
 
-    // 2. Seed current class for Student A & Student B + historical old class for Student B
-    const mainClass = await harness.prisma.class.create({
-      data: {
-        code: 'HSK2-P8-A',
-        courseId,
-        teacherId,
-        status: ClassStatus.ACTIVE,
-        startDate: new Date('2026-10-01T00:00:00.000Z'),
-        totalSessions: 10,
-        expectedEndDate: new Date('2026-12-15T00:00:00.000Z'),
-      },
-    });
-
+    // 2. Seed historical old class for Student B
     const oldClass = await harness.prisma.class.create({
       data: {
         code: 'HSK1-P8-OLD',
-        courseId,
+        level: AcademicLevel.HSK2,
         teacherId: otherTeacherId,
         status: ClassStatus.COMPLETED,
         startDate: new Date('2026-01-10T00:00:00.000Z'),
@@ -316,7 +317,7 @@ describe('Phase 8 Dynamic Course Weights, Zero-Leak Progress & Admin Overview E2
       data: {
         title: 'Old Class Final',
         type: AssessmentType.FINAL,
-        courseId,
+        level: AcademicLevel.HSK2,
         createdById: otherTeacherId,
         status: 'PUBLISHED',
         isLocked: true,
@@ -353,7 +354,7 @@ describe('Phase 8 Dynamic Course Weights, Zero-Leak Progress & Admin Overview E2
 
     // 3. Create & submit MINI_TEST (20 pts max) + FINAL (20 pts max) in mainClass
     const mini1 = await createPublishedAssessmentAndAssign({
-      courseId,
+      level: AcademicLevel.HSK2,
       classId: mainClass.id,
       title: 'Mini Test 1',
       type: AssessmentType.MINI_TEST,
@@ -361,7 +362,7 @@ describe('Phase 8 Dynamic Course Weights, Zero-Leak Progress & Admin Overview E2
       pointsPerQuestion: 10,
     });
     const final1 = await createPublishedAssessmentAndAssign({
-      courseId,
+      level: AcademicLevel.HSK2,
       classId: mainClass.id,
       title: 'Final Exam',
       type: AssessmentType.FINAL,
@@ -480,9 +481,9 @@ describe('Phase 8 Dynamic Course Weights, Zero-Leak Progress & Admin Overview E2
     });
     expect(studentAPub.body.publishedResults).toHaveLength(2);
 
-    // Raise course passingScore to 7.5 -> immediately becomes FAILED
+    // Raise class passingScore to 7.5 -> immediately becomes FAILED
     await adminClient
-      .patch(`/api/v1/courses/${courseId}`)
+      .patch(`/api/v1/classes/${mainClass.id}`)
       .send({ passingScore: 7.5 })
       .expect(200);
     const studentAFailed = await studentAClient.get('/api/v1/progress/me').expect(200);
@@ -494,7 +495,7 @@ describe('Phase 8 Dynamic Course Weights, Zero-Leak Progress & Admin Overview E2
     // 5. Overdue-zero & Homework vs Exam rules + Enrollment Interval isolation for Student B
     // Assign HW1 BEFORE Student B enrolled (Student A eligible, Student B NOT eligible)
     const hwBeforeB = await createPublishedAssessmentAndAssign({
-      courseId,
+      level: AcademicLevel.HSK2,
       classId: mainClass.id,
       title: 'BTVN Trước Khi Bình Nhập Học',
       type: AssessmentType.HOMEWORK,
@@ -504,7 +505,7 @@ describe('Phase 8 Dynamic Course Weights, Zero-Leak Progress & Admin Overview E2
     });
     // Assign HW2 AFTER Student B enrolled (eligible for both A & B, overdue)
     const hwCurrent = await createPublishedAssessmentAndAssign({
-      courseId,
+      level: AcademicLevel.HSK2,
       classId: mainClass.id,
       title: 'BTVN Hiện Tại',
       type: AssessmentType.HOMEWORK,
@@ -514,7 +515,7 @@ describe('Phase 8 Dynamic Course Weights, Zero-Leak Progress & Admin Overview E2
     });
     // Assign Mini Test 2 (overdue) -> record overdue-zero + publish for Student A -> drops miniTestAvg from 5.0 to 2.5
     const miniOverdue = await createPublishedAssessmentAndAssign({
-      courseId,
+      level: AcademicLevel.HSK2,
       classId: mainClass.id,
       title: 'Mini Test 2 Quá Hạn',
       type: AssessmentType.MINI_TEST,
@@ -628,13 +629,6 @@ describe('Phase 8 Dynamic Course Weights, Zero-Leak Progress & Admin Overview E2
   });
 
   it('GET /api/v1/progress/admin-overview computes KPIs, batched averageAttendanceRatePercent, today/5-day sessions & filters', async () => {
-    const course1 = await harness.prisma.course.create({
-      data: { code: 'HSK1-OV', name: 'HSK 1 Overview', level: CourseLevel.HSK1 },
-    });
-    const course2 = await harness.prisma.course.create({
-      data: { code: 'HSK2-OV', name: 'HSK 2 Overview', level: CourseLevel.HSK2 },
-    });
-
     const todayVn = resolveVnToday(new Date());
     const yesterdayVn = new Date(todayVn.getTime() - 86_400_000);
     const plus3DaysVn = new Date(todayVn.getTime() + 3 * 86_400_000);
@@ -643,7 +637,7 @@ describe('Phase 8 Dynamic Course Weights, Zero-Leak Progress & Admin Overview E2
     const activeCls = await harness.prisma.class.create({
       data: {
         code: 'OV-ACT-01',
-        courseId: course1.id,
+        level: AcademicLevel.HSK1,
         teacherId,
         status: ClassStatus.ACTIVE,
         startDate: yesterdayVn,
@@ -653,7 +647,7 @@ describe('Phase 8 Dynamic Course Weights, Zero-Leak Progress & Admin Overview E2
     const upcomingCls = await harness.prisma.class.create({
       data: {
         code: 'OV-UPC-02',
-        courseId: course2.id,
+        level: AcademicLevel.HSK2,
         teacherId: otherTeacherId,
         status: ClassStatus.UPCOMING,
         startDate: plus3DaysVn,
@@ -663,7 +657,7 @@ describe('Phase 8 Dynamic Course Weights, Zero-Leak Progress & Admin Overview E2
     const completedCls = await harness.prisma.class.create({
       data: {
         code: 'OV-DONE-03',
-        courseId: course1.id,
+        level: AcademicLevel.HSK1,
         teacherId,
         status: ClassStatus.COMPLETED,
         startDate: new Date('2026-01-01T00:00:00.000Z'),
@@ -817,9 +811,9 @@ describe('Phase 8 Dynamic Course Weights, Zero-Leak Progress & Admin Overview E2
       isMakeup: true,
     });
 
-    // Filtering by courseId, teacherId, status, includeEnded
+    // Filtering by level, teacherId, status, includeEnded
     const filteredRes = await adminClient
-      .get(`/api/v1/progress/admin-overview?courseId=${course1.id}&teacherId=${teacherId}&includeEnded=true`)
+      .get(`/api/v1/progress/admin-overview?level=${AcademicLevel.HSK1}&teacherId=${teacherId}&includeEnded=true`)
       .expect(200);
     expect(filteredRes.body.classes.map((c: { classId: string }) => c.classId)).toEqual([
       activeCls.id,

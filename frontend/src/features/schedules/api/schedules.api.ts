@@ -1,3 +1,4 @@
+import type { AcademicLevel } from '@/lib/academic-level';
 import { buildQueryString, fetchPortalCached, requestJson } from '@/lib/api-client';
 
 export type SessionType = 'REGULAR' | 'MANUAL' | 'MAKEUP';
@@ -27,7 +28,8 @@ export interface LessonSessionItem {
   id: string;
   classId: string;
   classCode: string;
-  courseName: string;
+  level: AcademicLevel;
+  levelLabel: string;
   teacherId: string;
   teacherName: string;
   sessionNumber: number | null;

@@ -41,7 +41,7 @@ export function StudentClassProgressCard({
               {selectedClass.classCode}
             </span>
             <span className="text-sm font-semibold text-[var(--ink-2)]">
-              {selectedClass.courseName}
+              {selectedClass.levelLabel}
             </span>
           </div>
           <p className="text-xs text-[var(--ink-2)]">

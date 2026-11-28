@@ -28,7 +28,6 @@ export function SidebarNav({ groups, user, onItemClick }: SidebarNavProps) {
             {group.items.map((item) => {
               const isActive =
                 pathname === item.href ||
-                (item.href === '/admin/classes' && pathname === '/admin/courses') ||
                 (item.href !== '/admin/students' && pathname.startsWith(item.href));
 
               return (

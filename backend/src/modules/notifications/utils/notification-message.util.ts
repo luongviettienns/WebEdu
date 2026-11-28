@@ -35,7 +35,7 @@ export type BuildNotificationContentInput =
   | {
       type: typeof NotificationType.TEACHER_ASSIGNED_CLASS;
       classCode: string;
-      courseName: string;
+      levelLabel: string;
       isReassignment?: boolean;
     }
   | {
@@ -167,7 +167,7 @@ export function buildNotificationContent(
       return {
         title: input.isReassignment ? 'Nhận bàn giao lớp học' : 'Phân công lớp học mới',
         body: truncateCopy(
-          `Bạn được phân công phụ trách lớp ${input.classCode} (${input.courseName}).`,
+          `Bạn được phân công phụ trách lớp ${input.classCode} (${input.levelLabel}).`,
           500,
         ),
       };

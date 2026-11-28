@@ -5,7 +5,7 @@ import { StatusTag } from '@/features/common/components/StatusTag';
 import { ConfirmDialog } from '@/features/common/components/ConfirmDialog';
 import { PaginationBar } from '@/features/common/components/PaginationBar';
 import { TableSkeletonRows } from '@/features/common/components/TableSkeletonRows';
-import type { CourseItemDto } from '@/features/courses/api/courses.api';
+import { ACADEMIC_LEVEL_OPTIONS, getAcademicLevelLabel, type AcademicLevel } from '@/lib/academic-level';
 import {
   ASSESSMENT_TYPE_LABELS,
   deleteAssessment,
@@ -27,12 +27,11 @@ const ACTION_BTN =
 
 export function AssessmentList({
   items,
-  courses,
   currentUserId,
   isAdmin,
   search,
   type,
-  courseId,
+  level,
   status,
   loading,
   page,
@@ -40,7 +39,7 @@ export function AssessmentList({
   total,
   onSearch,
   onType,
-  onCourse,
+  onLevel,
   onStatus,
   onPage,
   onCreate,
@@ -51,12 +50,11 @@ export function AssessmentList({
   onChanged,
 }: {
   items: TeacherAssessmentDto[];
-  courses: CourseItemDto[];
   currentUserId: string;
   isAdmin: boolean;
   search: string;
   type: AssessmentType | '';
-  courseId: string;
+  level: AcademicLevel | '';
   status: AssessmentStatus | '';
   loading: boolean;
   page: number;
@@ -64,7 +62,7 @@ export function AssessmentList({
   total: number;
   onSearch: (v: string) => void;
   onType: (v: AssessmentType | '') => void;
-  onCourse: (v: string) => void;
+  onLevel: (v: AcademicLevel | '') => void;
   onStatus: (v: AssessmentStatus | '') => void;
   onPage: (page: number) => void;
   onCreate: () => void;
@@ -77,7 +75,6 @@ export function AssessmentList({
   const [error, setError] = useState('');
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<TeacherAssessmentDto | null>(null);
-  const courseName = (id: string) => courses.find((c) => c.id === id)?.name ?? id;
 
   return (
     <div className="space-y-4">
@@ -103,10 +100,10 @@ export function AssessmentList({
                 <option key={k} value={k}>{v}</option>
               ))}
             </select>
-            <select aria-label="Khóa HSK" className={`${FIELD} w-full sm:w-[180px] truncate`} value={courseId} onChange={(e) => onCourse(e.target.value)}>
-              <option value="">Tất cả khóa</option>
-              {courses.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
+            <select aria-label="Cấp độ" className={`${FIELD} w-full sm:w-[165px] truncate`} value={level} onChange={(e) => onLevel(e.target.value as AcademicLevel | '')}>
+              <option value="">Tất cả cấp độ</option>
+              {ACADEMIC_LEVEL_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
             </select>
             <select aria-label="Trạng thái" className={`${FIELD} w-full sm:w-[152px]`} value={status} onChange={(e) => onStatus(e.target.value as AssessmentStatus | '')}>
@@ -155,7 +152,7 @@ export function AssessmentList({
             <tr>
               <th className="w-[165px] px-2.5 py-2.5 whitespace-nowrap">Tên đề</th>
               <th className="w-[96px] px-2 py-2.5 whitespace-nowrap">Loại</th>
-              <th className="w-[130px] px-2 py-2.5 whitespace-nowrap">Khóa</th>
+              <th className="w-[115px] px-2 py-2.5 whitespace-nowrap">Cấp độ</th>
               <th className="w-[56px] px-1.5 py-2.5 text-center leading-tight">Số <br />câu</th>
               <th className="w-[60px] px-1.5 py-2.5 text-center leading-tight">Tổng <br />điểm</th>
               <th className="w-[105px] px-2 py-2.5 whitespace-nowrap">Người tạo</th>
@@ -183,8 +180,10 @@ export function AssessmentList({
                     ) : null}
                   </td>
                   <td className="px-2 py-2.5 whitespace-nowrap text-xs font-medium text-[var(--ink-2)]">{ASSESSMENT_TYPE_LABELS[a.type]}</td>
-                  <td className="px-2 py-2.5 max-w-[130px]">
-                    <div className="line-clamp-2 text-[var(--ink-2)]" title={courseName(a.courseId)}>{courseName(a.courseId)}</div>
+                  <td className="px-2 py-2.5 max-w-[115px]">
+                    <div className="line-clamp-2 text-[var(--ink-2)]" title={a.levelLabel || getAcademicLevelLabel(a.level)}>
+                      {a.levelLabel || getAcademicLevelLabel(a.level)}
+                    </div>
                   </td>
                   <td className="px-1.5 py-2.5 text-center font-medium num">{a.questionCount}</td>
                   <td className="px-1.5 py-2.5 text-center font-medium num">{a.totalPoints}</td>

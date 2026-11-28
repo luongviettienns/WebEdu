@@ -30,7 +30,7 @@ export const SESSION_DETAIL_INCLUDE = {
       code: true,
       status: true,
       teacherId: true,
-      course: { select: { name: true } },
+      level: true,
       teacher: { select: { id: true, fullName: true } },
     },
   },

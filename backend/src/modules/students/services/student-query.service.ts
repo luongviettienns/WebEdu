@@ -148,7 +148,6 @@ export class StudentQueryService {
               include: {
                 class: {
                   include: {
-                    course: true,
                     teacher: { select: { fullName: true } },
                   },
                 },
@@ -191,7 +190,7 @@ export class StudentQueryService {
           ? buildTeacherAuthorizedEnrollmentFilter(scope.restrictToTeacherId)
           : {}),
       },
-      include: { class: { include: { course: true } } },
+      include: { class: true },
       orderBy: { enrolledDate: 'desc' },
     });
 
@@ -235,7 +234,6 @@ export class StudentQueryService {
       include: {
         class: {
           include: {
-            course: true,
             teacher: { select: { fullName: true } },
           },
         },

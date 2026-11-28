@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
-import type { CourseItemDto } from '@/features/courses/api/courses.api';
+import React, { useRef, useState } from 'react';
+import type { AcademicLevel } from '@/lib/academic-level';
+import { ACADEMIC_LEVEL_OPTIONS } from '@/lib/academic-level';
 import {
   ASSESSMENT_TYPE_LABELS,
   type AssessmentType,
@@ -20,17 +21,14 @@ const FIELD =
 
 export function AssessmentEditor({
   assessmentId,
-  courses,
   onBack,
 }: {
   assessmentId: string | null;
-  courses: CourseItemDto[];
   onBack: () => void;
 }) {
   const ws = useAssessmentWorkspace(assessmentId, 'edit');
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [composerDirty, setComposerDirty] = useState(false);
-  const detailCourseId = ws.detail?.courseId;
   const metaRef = useRef<HTMLDivElement>(null);
   const [fieldIssue, setFieldIssue] = useState<DialogFieldIssue | null>(null);
   const reportMetaIssue = (key: AssessmentMetaField, message: string) => {
@@ -45,19 +43,10 @@ export function AssessmentEditor({
           ws.description !== (ws.detail.description ?? '') ||
           ws.durationMinutes !== (ws.detail.durationMinutes ? String(ws.detail.durationMinutes) : '') ||
           Object.keys(ws.drafts).length > 0
-      : ws.title.trim() || ws.description.trim() || ws.courseId || ws.type !== 'HOMEWORK',
+      : ws.title.trim() || ws.description.trim() || ws.level || ws.type !== 'HOMEWORK',
   );
 
   useConfirmAssessmentLeave(hasUnsavedChanges);
-
-  const courseOptions = useMemo(() => {
-    const active = courses.filter((c) => c.isActive);
-    if (detailCourseId && !active.some((c) => c.id === detailCourseId)) {
-      const existing = courses.find((c) => c.id === detailCourseId);
-      return existing ? [existing, ...active] : active;
-    }
-    return active;
-  }, [courses, detailCourseId]);
 
   return (
     <div className="min-w-0 space-y-4">
@@ -111,21 +100,21 @@ export function AssessmentEditor({
         </select>
         <div>
         <select
-          {...dialogFieldProps("assessment-course", fieldIssue)}
+          {...dialogFieldProps('assessment-level', fieldIssue)}
           className={FIELD}
-          value={ws.courseId}
-          onChange={(e) => ws.setCourseId(e.target.value)}
-          aria-label="Khóa HSK"
+          value={ws.level}
+          onChange={(e) => ws.setLevel(e.target.value as AcademicLevel | '')}
+          aria-label="Cấp độ"
           disabled={Boolean(ws.detail) || ws.saving}
         >
-          <option value="">Chọn khóa HSK</option>
-          {courseOptions.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
+          <option value="">Chọn cấp độ</option>
+          {ACADEMIC_LEVEL_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
             </option>
           ))}
         </select>
-        <DialogFieldError field="assessment-course" issue={fieldIssue} />
+        <DialogFieldError field="assessment-level" issue={fieldIssue} />
         </div>
         <div>
         <input
@@ -185,7 +174,7 @@ export function AssessmentEditor({
 
       {!ws.detail ? (
         <div className="rounded-xl border border-dashed border-[var(--line-2)] bg-[var(--surface)]/80 px-4 py-3 text-xs leading-relaxed text-[var(--ink-2)]">
-          <strong className="font-semibold text-[var(--ink)]">Bước tiếp theo:</strong> Chọn Khóa HSK và bấm{' '}
+          <strong className="font-semibold text-[var(--ink)]">Bước tiếp theo:</strong> Chọn Cấp độ và bấm{' '}
           <strong className="font-semibold text-[var(--ink)]">Lưu nháp</strong> để mở khu vực thêm câu hỏi (gồm câu{' '}
           <strong>Nghe</strong> / <strong>Hình ảnh</strong> và khung tải file MP3, ảnh). Nếu đã có đề trên Word, quay
           lại danh sách chọn <strong>Tải đề Word</strong> để import cả đề kèm file nghe/ảnh một lượt.

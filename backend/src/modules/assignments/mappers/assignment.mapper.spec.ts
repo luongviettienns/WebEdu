@@ -1,4 +1,4 @@
-import { AssessmentType, QuestionType, SubmissionStatus } from '@prisma/client';
+import { AcademicLevel, AssessmentType, QuestionType, SubmissionStatus } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 import {
   countNonEmptyAnswers,
@@ -44,12 +44,12 @@ describe('assignment.mapper', () => {
         title: 'Kiểm tra HSK 1 Bài 1',
         type: AssessmentType.MINI_TEST,
         description: null,
-        courseId: 'course-1',
+        level: AcademicLevel.HSK1,
         questions: [{ points: 1 }, { points: 2.5 }, { points: 1.5 }],
       },
       class: {
         code: 'HSK1-K26-01',
-        course: { name: 'Tiếng Trung HSK 1' },
+        level: AcademicLevel.HSK1,
       },
       assignedBy: { fullName: 'Cô Lan' },
     };
@@ -62,10 +62,11 @@ describe('assignment.mapper', () => {
         assessmentTitle: 'Kiểm tra HSK 1 Bài 1',
         assessmentType: AssessmentType.MINI_TEST,
         description: '',
-        courseId: 'course-1',
+        level: AcademicLevel.HSK1,
+        levelLabel: 'HSK 1',
         classId: 'cls-1',
         classCode: 'HSK1-K26-01',
-        className: 'Tiếng Trung HSK 1',
+        className: 'HSK1-K26-01 · HSK 1',
         sessionId: 'sess-1',
         assignedById: 'teacher-1',
         assignedByName: 'Cô Lan',
@@ -106,7 +107,7 @@ describe('assignment.mapper', () => {
       },
       class: {
         code: 'HSK1-K26-01',
-        course: { name: 'Tiếng Trung HSK 1' },
+        level: AcademicLevel.HSK1,
       },
     };
 
@@ -440,7 +441,7 @@ describe('assignment.mapper', () => {
       },
       class: {
         code: 'HSK1-K26-01',
-        course: { name: 'Tiếng Trung HSK 1' },
+        level: AcademicLevel.HSK1,
       },
     };
 

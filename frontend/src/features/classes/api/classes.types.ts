@@ -1,13 +1,8 @@
-import type { CourseItemDto, CourseLevel } from '@/features/courses/api/courses.api';
+import type { AcademicLevel } from '@/lib/academic-level';
 
 export type ClassStatus = 'UPCOMING' | 'ACTIVE' | 'COMPLETED' | 'ARCHIVED';
 export type EnrollmentStatus = 'ACTIVE' | 'TRANSFERRED' | 'DROPPED' | 'COMPLETED';
 export type ClassAccessMode = 'FULL' | 'READ_ONLY';
-
-export type CourseItem = Pick<
-  CourseItemDto,
-  'id' | 'code' | 'name' | 'level' | 'defaultSessions' | 'isActive'
->;
 
 export interface TeacherOptionItem {
   id: string;
@@ -23,15 +18,6 @@ export interface ClassTeacherSummary {
   phone: string;
 }
 export type ClassTeacherSummaryDto = ClassTeacherSummary;
-
-export interface ClassCourseSummary {
-  id: string;
-  code: string;
-  name: string;
-  level: CourseLevel;
-  defaultSessions: number | null;
-}
-export type ClassCourseSummaryDto = ClassCourseSummary;
 
 export interface ClassTeacherHistoryItem {
   id: string;
@@ -75,8 +61,12 @@ export interface ClassItem {
   id: string;
   code: string;
   status: ClassStatus;
-  courseId: string;
-  course: ClassCourseSummary;
+  level: AcademicLevel;
+  levelLabel: string;
+  miniTestWeight: number;
+  midtermWeight: number;
+  finalWeight: number;
+  passingScore: number;
   teacherId: string;
   teacher: ClassTeacherSummary;
   scheduleDays: number[];
@@ -140,7 +130,7 @@ export interface PaginatedClassesResponse {
 
 export interface ListClassesParams {
   search?: string;
-  courseId?: string;
+  level?: AcademicLevel;
   teacherId?: string;
   excludeClassId?: string;
   status?: ClassStatus;
@@ -151,8 +141,12 @@ export interface ListClassesParams {
 
 export interface CreateClassPayload {
   code: string;
-  courseId: string;
+  level: AcademicLevel;
   teacherId: string;
+  miniTestWeight?: number;
+  midtermWeight?: number;
+  finalWeight?: number;
+  passingScore?: number;
   scheduleDays: number[];
   scheduleStartTime: string;
   scheduleEndTime: string;
@@ -164,8 +158,12 @@ export interface CreateClassPayload {
 
 export interface UpdateClassPayload {
   code?: string;
-  courseId?: string;
+  level?: AcademicLevel;
   teacherId?: string;
+  miniTestWeight?: number;
+  midtermWeight?: number;
+  finalWeight?: number;
+  passingScore?: number;
   teacherChangeReason?: string;
   teacherAssignedFrom?: string;
   scheduleDays?: number[];

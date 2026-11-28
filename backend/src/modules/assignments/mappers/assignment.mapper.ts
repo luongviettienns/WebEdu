@@ -1,4 +1,5 @@
-import { AssessmentType, SubmissionStatus } from '@prisma/client';
+import { AcademicLevel, AssessmentType, SubmissionStatus } from '@prisma/client';
+import { getAcademicLevelLabel } from '../../../common/academic/academic-level.util.js';
 import { sumQuestionMaxScore } from '../../grading/policies/answer-normalizer.policy.js';
 import type {
   AssignmentDisplayStatus,
@@ -39,14 +40,14 @@ export interface StudentAssignmentRowInput {
   effectiveDurationMinutes: number | null;
   instructions: string | null;
   assessment: { title: string; type: AssessmentType; questions?: ReadonlyArray<{ points: number }> };
-  class: { code: string; course?: { name: string } | null };
+  class: { code: string; level: AcademicLevel };
   session?: { id: string; sessionNumber: number | null; sessionDate: Date; startTime: string; endTime: string } | null;
 }
 
 export interface ClassAssignmentRowInput extends StudentAssignmentRowInput {
   sessionId: string | null;
   assignedById: string;
-  assessment: StudentAssignmentRowInput['assessment'] & { description: string | null; courseId: string };
+  assessment: StudentAssignmentRowInput['assessment'] & { description: string | null; level: AcademicLevel };
   assignedBy?: { fullName: string } | null;
 }
 
@@ -119,16 +120,18 @@ export function toClassAssignmentSummaryDto(
   stats?: ClassAssignmentStatsDto,
 ): ClassAssignmentSummaryDto {
   const { questionCount, totalPoints } = summarizeQuestions(row.assessment.questions);
+  const levelLabel = getAcademicLevelLabel(row.assessment.level);
   return {
     id: row.id,
     assessmentId: row.assessmentId,
     assessmentTitle: row.assessment.title,
     assessmentType: row.assessment.type,
     description: row.assessment.description ?? '',
-    courseId: row.assessment.courseId,
+    level: row.assessment.level,
+    levelLabel,
     classId: row.classId,
     classCode: row.class.code,
-    className: row.class.course?.name ?? row.class.code,
+    className: `${row.class.code} · ${getAcademicLevelLabel(row.class.level)}`,
     sessionId: row.sessionId,
     assignedById: row.assignedById,
     assignedByName: row.assignedBy?.fullName ?? '',
@@ -156,6 +159,7 @@ export function toStudentAssignmentListItemDto(
     (status === 'NOT_STARTED' || status === SubmissionStatus.IN_PROGRESS) &&
     now.getTime() > effectiveDueAt.getTime();
 
+  const levelLabel = getAcademicLevelLabel(assignmentRow.class.level);
   return {
     assignmentId: assignmentRow.id,
     assessmentId: assignmentRow.assessmentId,
@@ -163,7 +167,9 @@ export function toStudentAssignmentListItemDto(
     assessmentType: assignmentRow.assessment.type,
     classId: assignmentRow.classId,
     classCode: assignmentRow.class.code,
-    className: assignmentRow.class.course?.name ?? assignmentRow.class.code,
+    className: `${assignmentRow.class.code} · ${levelLabel}`,
+    level: assignmentRow.class.level,
+    levelLabel,
     sessionId: assignmentRow.sessionId ?? assignmentRow.session?.id ?? null,
     session: assignmentRow.session ? {
       id: assignmentRow.session.id,

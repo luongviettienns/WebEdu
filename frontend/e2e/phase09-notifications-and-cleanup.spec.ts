@@ -143,7 +143,7 @@ test.describe('Phase 9 — Prototype Cleanup, Multi-Role Notification Bell & Zer
     const classesRes = await page.request.get(`${API_BASE_URL}/classes`);
     expect(classesRes.ok()).toBeTruthy();
     const classesJson = (await classesRes.json()) as {
-      items: Array<{ id: string; code: string; course: { id: string } }>;
+      items: Array<{ id: string; code: string; level: string }>;
     };
     const hsk2Class = classesJson.items.find((c) => c.code === 'HSK2-K26-01')!;
     const assignClassRes = await page.request.post(
@@ -164,7 +164,7 @@ test.describe('Phase 9 — Prototype Cleanup, Multi-Role Notification Bell & Zer
       data: {
         title: `Mini-test Thông Báo P9 (${runTag})`,
         type: 'MINI_TEST',
-        courseId: hsk2Class.course.id,
+        level: hsk2Class.level,
       },
     });
     expect(createAssRes.ok()).toBeTruthy();

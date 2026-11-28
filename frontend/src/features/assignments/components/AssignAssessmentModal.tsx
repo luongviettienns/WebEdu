@@ -18,13 +18,14 @@ import {
   DialogError,
 } from '@/features/common/components/BaseDialog';
 import { listClassSessions, type LessonSessionItem } from '@/features/schedules/api/schedules.api';
+import type { AcademicLevel } from '@/lib/academic-level';
 import { extractErrorMessage } from '@/lib/api-client';
 
 export interface PreselectedAssignClass {
   id: string;
   code: string;
-  courseId: string;
-  courseName?: string;
+  level: AcademicLevel;
+  levelLabel?: string;
 }
 
 export interface AssignAssessmentModalProps {
@@ -58,13 +59,13 @@ function AssignAssessmentModalBody({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
-  const assessmentCourseId = assessment?.courseId ?? '';
-  const preselectedCourseId = preselectedClass?.courseId ?? '';
+  const assessmentLevel = assessment?.level ?? '';
+  const preselectedLevel = preselectedClass?.level ?? '';
 
   useEffect(() => {
-    if (!assessmentCourseId) return;
+    if (!assessmentLevel) return;
     const controller = new AbortController();
-    void listClasses({ courseId: assessmentCourseId, limit: 100 }, { signal: controller.signal })
+    void listClasses({ level: assessmentLevel, limit: 100 }, { signal: controller.signal })
       .then((res) => {
         if (!controller.signal.aborted) {
           setClasses(
@@ -81,13 +82,13 @@ function AssignAssessmentModalBody({
         if (!controller.signal.aborted) setClassesLoading(false);
       });
     return () => controller.abort();
-  }, [assessmentCourseId]);
+  }, [assessmentLevel]);
 
   useEffect(() => {
-    if (assessment || !preselectedCourseId) return;
+    if (assessment || !preselectedLevel) return;
     const controller = new AbortController();
     void listAssessments(
-      { courseId: preselectedCourseId, status: 'PUBLISHED', limit: 100 },
+      { level: preselectedLevel, status: 'PUBLISHED', limit: 100 },
       { signal: controller.signal },
     )
       .then((res) => {
@@ -102,7 +103,7 @@ function AssignAssessmentModalBody({
         if (!controller.signal.aborted) setAssessmentsLoading(false);
       });
     return () => controller.abort();
-  }, [assessment, preselectedCourseId]);
+  }, [assessment, preselectedLevel]);
 
   const singleClassId = selectedClassIds.length === 1 ? selectedClassIds[0] : '';
   useEffect(() => {

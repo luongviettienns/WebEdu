@@ -27,7 +27,7 @@ async function openUpload(page: Page): Promise<void> {
   await page.goto('/teacher/assessments');
   await page.getByRole('button', { name: 'Tải đề Word' }).click();
   await expect(page.getByRole('heading', { name: 'Tải đề Word (.docx)' })).toBeVisible();
-  await page.getByLabel('Khóa HSK').selectOption({ index: 1 });
+  await page.getByLabel('Cấp độ').selectOption({ index: 1 });
 }
 
 test.describe('Phase 5 — Question bank & import review', () => {
@@ -43,9 +43,9 @@ test.describe('Phase 5 — Question bank & import review', () => {
     await page.getByRole('button', { name: '+ Tạo đề' }).click();
     await page.getByLabel('Tên đề').fill('Đề trắc nghiệm HSK1');
     await page.getByLabel('Loại đề').selectOption('HOMEWORK');
-    const courseSelect = page.getByLabel('Khóa HSK');
-    const courseValue = await courseSelect.locator('option').nth(1).getAttribute('value');
-    if (courseValue) await courseSelect.selectOption(courseValue);
+    const levelSelect = page.getByLabel('Cấp độ');
+    const levelValue = await levelSelect.locator('option').nth(1).getAttribute('value');
+    if (levelValue) await levelSelect.selectOption(levelValue);
     await expect(page.getByText(/Bước tiếp theo:/)).toBeVisible();
     await page.getByRole('button', { name: 'Lưu nháp' }).click();
 
@@ -148,9 +148,9 @@ test.describe('Phase 5 — Question bank & import review', () => {
     await page.getByRole('button', { name: '+ Tạo đề' }).click();
     await page.getByLabel('Tên đề').fill('Đề test thứ tự và phương án');
     await page.getByLabel('Loại đề').selectOption('HOMEWORK');
-    const courseSelect = page.getByLabel('Khóa HSK');
-    const courseValue = await courseSelect.locator('option').nth(1).getAttribute('value');
-    if (courseValue) await courseSelect.selectOption(courseValue);
+    const levelSelect = page.getByLabel('Cấp độ');
+    const levelValue = await levelSelect.locator('option').nth(1).getAttribute('value');
+    if (levelValue) await levelSelect.selectOption(levelValue);
     await page.getByRole('button', { name: 'Lưu nháp' }).click();
     await expect(page.getByText('Đã lưu nháp')).toBeVisible();
 

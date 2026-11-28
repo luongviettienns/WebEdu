@@ -1,5 +1,6 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { EnrollmentStatus, SessionStatus, SubmissionStatus } from '@prisma/client';
+import { getAcademicLevelLabel } from '../../../common/academic/academic-level.util.js';
 import type { AuthenticatedUser } from '../../../common/auth/auth.types.js';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
 import { formatIsoDateUtc } from '../../../common/utils/timezone.util.js';
@@ -45,19 +46,14 @@ export class StudentProgressService {
           select: {
             id: true,
             code: true,
+            level: true,
             status: true,
             totalSessions: true,
             expectedEndDate: true,
-            course: {
-              select: {
-                name: true,
-                level: true,
-                miniTestWeight: true,
-                midtermWeight: true,
-                finalWeight: true,
-                passingScore: true,
-              },
-            },
+            miniTestWeight: true,
+            midtermWeight: true,
+            finalWeight: true,
+            passingScore: true,
             teacher: { select: { fullName: true } },
           },
         },
@@ -171,7 +167,7 @@ export class StudentProgressService {
       this.prisma,
       assignments.map((assignment) => assignment.assessmentId),
     );
-    const gradingFormula = toGradingFormulaDto(selected.class.course);
+    const gradingFormula = toGradingFormulaDto(selected.class);
     const publishedResults: PublishedResultItemDto[] = [];
 
     const academicInputs: AcademicAssignmentInput[] = assignments.map((assignment) => {
@@ -217,7 +213,8 @@ export class StudentProgressService {
       return {
         classId: row.classId,
         classCode: row.class.code,
-        courseName: row.class.course.name,
+        level: row.class.level,
+        levelLabel: getAcademicLevelLabel(row.class.level),
         teacherName: row.class.teacher.fullName,
         enrollmentStatus: row.status,
         classStatus: row.class.status,
@@ -236,8 +233,8 @@ export class StudentProgressService {
       selectedClass: {
         classId: selected.classId,
         classCode: selected.class.code,
-        courseName: selected.class.course.name,
-        courseLevel: selected.class.course.level,
+        level: selected.class.level,
+        levelLabel: getAcademicLevelLabel(selected.class.level),
         teacherName: selected.class.teacher.fullName,
         status: selected.class.status,
         enrollmentStatus: selected.status,

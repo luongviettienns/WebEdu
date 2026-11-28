@@ -19,7 +19,7 @@ import {
   type ValidatorConstraintInterface,
   ValidatorConstraint,
 } from 'class-validator';
-import { AssessmentStatus, AssessmentType, QuestionType } from '@prisma/client';
+import { AcademicLevel, AssessmentStatus, AssessmentType, QuestionType } from '@prisma/client';
 import { isValidQuestionPoints, MAX_QUESTION_POINTS } from '../policies/question-points.policy.js';
 
 const trimValue = ({ value }: { value: unknown }): unknown =>
@@ -46,8 +46,8 @@ export class CreateAssessmentDto {
   @IsEnum(AssessmentType)
   type!: AssessmentType;
 
-  @IsUUID()
-  courseId!: string;
+  @IsEnum(AcademicLevel, { message: 'Cấp độ đề không hợp lệ' })
+  level!: AcademicLevel;
 
   @IsOptional()
   @IsString()
@@ -139,8 +139,8 @@ export class ListAssessmentsQueryDto {
   type?: AssessmentType;
 
   @IsOptional()
-  @IsUUID()
-  courseId?: string;
+  @IsEnum(AcademicLevel, { message: 'Cấp độ đề không hợp lệ' })
+  level?: AcademicLevel;
 
   @IsOptional()
   @IsString()

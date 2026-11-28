@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import request from 'supertest';
 import bcrypt from 'bcryptjs';
-import { CourseLevel, Role, UserStatus } from '@prisma/client';
+import { AcademicLevel, Role, UserStatus } from '@prisma/client';
 import {
   createRealE2eAppHarness,
   extractAuthCookie,
@@ -61,7 +61,6 @@ describe('Phase 5 assessments hardening (real PostgreSQL, HTTP)', () => {
   let harness: RealE2eAppHarness;
   let server: Server;
   let uploadDir: string;
-  let courseId: string;
   let passwordHash: string;
 
   beforeAll(async () => {
@@ -81,10 +80,6 @@ describe('Phase 5 assessments hardening (real PostgreSQL, HTTP)', () => {
   beforeEach(async () => {
     await harness.resetState();
     for (const f of fs.readdirSync(uploadDir)) fs.rmSync(path.join(uploadDir, f), { force: true });
-    const course = await harness.prisma.course.create({
-      data: { code: 'HSK1-P5', name: 'HSK 1', level: CourseLevel.HSK1 },
-    });
-    courseId = course.id;
   });
 
   async function user(email: string, roles: Role[], phone: string): Promise<Client> {
@@ -96,7 +91,7 @@ describe('Phase 5 assessments hardening (real PostgreSQL, HTTP)', () => {
   }
 
   async function createDraft(api: Client, title = 'Đề thử'): Promise<string> {
-    const res = await api.post('/api/v1/assessments').send({ title, type: 'HOMEWORK', courseId }).expect(201);
+    const res = await api.post('/api/v1/assessments').send({ title, type: 'HOMEWORK', level: AcademicLevel.HSK1 }).expect(201);
     return (res.body as { id: string }).id;
   }
 
@@ -141,7 +136,7 @@ describe('Phase 5 assessments hardening (real PostgreSQL, HTTP)', () => {
     const teacherRow = await harness.prisma.user.findUniqueOrThrow({ where: { email: 'writer-teacher@webedu.vn' } });
     const studentRow = await harness.prisma.user.findUniqueOrThrow({ where: { email: 'writer-student@webedu.vn' } });
     const cls = await harness.prisma.class.create({
-      data: { code: 'WRITING', courseId, teacherId: teacherRow.id, startDate: new Date(), status: 'ACTIVE' },
+      data: { code: 'WRITING', level: AcademicLevel.HSK1, teacherId: teacherRow.id, startDate: new Date(), status: 'ACTIVE' },
     });
     await harness.prisma.enrollment.create({
       data: { classId: cls.id, studentId: studentRow.id, status: 'ACTIVE', enrolledDate: new Date() },
@@ -231,7 +226,7 @@ describe('Phase 5 assessments hardening (real PostgreSQL, HTTP)', () => {
     const owner = await user('owner@webedu.vn', [Role.TEACHER], '0901000001');
     const imported = await owner
       .post('/api/v1/assessments/import')
-      .field('courseId', courseId)
+      .field('level', AcademicLevel.HSK1)
       .field('type', 'HOMEWORK')
       .attach('file', fs.readFileSync(SAMPLE_DOCX), {
         filename: 'sample-questions.docx',
@@ -350,7 +345,7 @@ describe('Phase 5 assessments hardening (real PostgreSQL, HTTP)', () => {
       expect(media.status).toBe(403);
       const imp = await client
         .post('/api/v1/assessments/import')
-        .field('courseId', courseId)
+        .field('level', AcademicLevel.HSK1)
         .field('type', 'HOMEWORK')
         .attach('file', fs.readFileSync(SAMPLE_DOCX), { filename: 'x.docx' });
       expect(imp.status).toBe(403);
@@ -360,7 +355,7 @@ describe('Phase 5 assessments hardening (real PostgreSQL, HTTP)', () => {
 
   it('rejects blank, oversized and malformed input instead of storing it or failing with 500', async () => {
     const owner = await user('owner@webedu.vn', [Role.TEACHER], '0901000001');
-    const create = (body: object) => owner.post('/api/v1/assessments').send({ type: 'HOMEWORK', courseId, ...body });
+    const create = (body: object) => owner.post('/api/v1/assessments').send({ type: 'HOMEWORK', level: AcademicLevel.HSK1, ...body });
     expect((await create({ title: '   ' })).status).toBe(400);
     expect((await create({ title: 'ok', durationMinutes: 2147483648 })).status).toBe(400);
     expect((await create({ title: 'ok', durationMinutes: 0 })).status).toBe(400);
@@ -447,7 +442,7 @@ describe('Phase 5 assessments hardening (real PostgreSQL, HTTP)', () => {
     const pdfBuf = Buffer.from('%PDF-1.4\n', 'ascii');
     await owner
       .post('/api/v1/assessments/import')
-      .field('courseId', courseId)
+      .field('level', AcademicLevel.HSK1)
       .field('type', 'HOMEWORK')
       .attach('file', pdfBuf, { filename: 'legacy.pdf', contentType: 'application/pdf' })
       .expect(400);
@@ -458,7 +453,7 @@ describe('Phase 5 assessments hardening (real PostgreSQL, HTTP)', () => {
     const filename = 'Đề thi Русский.docx';
     const imported = await owner
       .post('/api/v1/assessments/import')
-      .field('courseId', courseId)
+      .field('level', AcademicLevel.HSK1)
       .field('type', 'HOMEWORK')
       .attach('file', sampleDocx, {
         filename,
@@ -487,20 +482,17 @@ describe('Phase 5 assessments hardening (real PostgreSQL, HTTP)', () => {
     expect(fs.readdirSync(uploadDir)).toHaveLength(0);
   });
 
-  it('sets X-Content-Type-Options: nosniff on original and media endpoints and rejects inactive courses on create/import', async () => {
+  it('sets X-Content-Type-Options: nosniff on original and media endpoints and rejects invalid AcademicLevel on create/import', async () => {
     const owner = await user('owner@webedu.vn', [Role.TEACHER], '0901000001');
-    const inactive = await harness.prisma.course.create({
-      data: { code: 'HSK1-OFF', name: 'HSK 1 Tạm ngưng', level: CourseLevel.HSK1, isActive: false },
-    });
 
     const createBlocked = await owner
       .post('/api/v1/assessments')
-      .send({ title: 'Đề khóa ngưng', type: 'HOMEWORK', courseId: inactive.id });
+      .send({ title: 'Đề sai cấp độ', type: 'HOMEWORK', level: 'HSK99' });
     expect(createBlocked.status).toBe(400);
 
     const importBlocked = await owner
       .post('/api/v1/assessments/import')
-      .field('courseId', inactive.id)
+      .field('level', 'HSK99')
       .field('type', 'HOMEWORK')
       .attach('file', fs.readFileSync(SAMPLE_DOCX), {
         filename: 'sample-questions.docx',
@@ -511,7 +503,7 @@ describe('Phase 5 assessments hardening (real PostgreSQL, HTTP)', () => {
 
     const imported = await owner
       .post('/api/v1/assessments/import')
-      .field('courseId', courseId)
+      .field('level', AcademicLevel.HSK1)
       .field('type', 'HOMEWORK')
       .attach('file', fs.readFileSync(SAMPLE_DOCX), {
         filename: 'sample-questions.docx',

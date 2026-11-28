@@ -1,5 +1,5 @@
 import { BadRequestException, HttpStatus } from '@nestjs/common';
-import { AssessmentType } from '@prisma/client';
+import { AcademicLevel, AssessmentType } from '@prisma/client';
 import { vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
@@ -31,10 +31,8 @@ C. 明天
 
 describe('DocumentImportService (Task 5.3 TDD)', () => {
   function makePrisma() {
-    const course = { findUnique: vi.fn(async () => ({ id: 'course-1', isActive: true })) };
     const tx = {
       $queryRaw: vi.fn(async () => []),
-      course,
       assessment: {
         create: vi.fn(async () => ({ id: 'asm-imp-1' })),
       },
@@ -44,13 +42,12 @@ describe('DocumentImportService (Task 5.3 TDD)', () => {
       mediaAsset: { create: vi.fn(async () => ({ id: 'media-1' })) },
     };
     return {
-      course,
       $transaction: vi.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
       tx,
     };
   }
 
-  const dto = { courseId: 'course-1', type: AssessmentType.HOMEWORK };
+  const dto = { level: AcademicLevel.HSK1, type: AssessmentType.HOMEWORK };
 
   it('rejects legacy .doc uploads', async () => {
     const prisma = makePrisma();
@@ -156,7 +153,7 @@ describe('DocumentImportService (Task 5.3 TDD)', () => {
           title: 'Đề',
           description: null,
           type: AssessmentType.HOMEWORK,
-          courseId: 'c-1',
+          level: AcademicLevel.HSK1,
           durationMinutes: null,
           status: 'DRAFT',
           isLocked: false,
@@ -173,18 +170,19 @@ describe('DocumentImportService (Task 5.3 TDD)', () => {
     expect(review.summary).toContain('1 câu cần kiểm tra');
   });
 
-  it('rejects import into an inactive course (isActive: false)', async () => {
+  it('rejects import with an invalid AcademicLevel before extraction', async () => {
     const prisma = makePrisma();
-    prisma.course.findUnique.mockResolvedValueOnce({ id: 'course-1', isActive: false });
     const persistBytes = vi.fn(async () => 'uploads/media/orig.docx');
     const service = new DocumentImportService(prisma as never);
     service.extractors = {
       extractDocx: vi.fn(async () => ({ text: THREE_QUESTIONS, images: [] })),
       persistBytes,
     };
-    await expect(service.importFile('teacher-1', 'de.docx', DOCX, dto)).rejects.toMatchObject({
+    await expect(
+      service.importFile('teacher-1', 'de.docx', DOCX, { level: 'BAD' as never, type: AssessmentType.HOMEWORK }),
+    ).rejects.toMatchObject({
       status: 400,
-      message: 'Khóa học HSK hiện đang ngừng hoạt động',
+      message: 'Cấp độ đề thi không hợp lệ',
     });
     expect(persistBytes).not.toHaveBeenCalled();
     expect(prisma.tx.assessment.create).not.toHaveBeenCalled();
@@ -237,24 +235,6 @@ describe('DocumentImportService (Task 5.3 TDD)', () => {
       data: expect.objectContaining({ assessmentId: 'asm-imp-1', kind: 'IMAGE', mime: 'image/jpeg' }),
     });
     expect(prisma.tx).not.toHaveProperty('questionMedia');
-  });
-
-  it('re-checks course active status under FOR SHARE inside persistDraft transaction to guard against TOCTOU', async () => {
-    const prisma = makePrisma();
-    prisma.course.findUnique
-      .mockResolvedValueOnce({ id: 'course-1', isActive: true })
-      .mockResolvedValueOnce({ id: 'course-1', isActive: false });
-    const service = new DocumentImportService(prisma as never);
-    service.extractors = {
-      extractDocx: vi.fn(async () => ({ text: THREE_QUESTIONS, images: [] })),
-      persistBytes: vi.fn(async () => 'uploads/media/orig.docx'),
-    };
-    await expect(service.importFile('teacher-1', 'de.docx', DOCX, dto)).rejects.toMatchObject({
-      status: 400,
-      message: 'Khóa học HSK hiện đang ngừng hoạt động',
-    });
-    expect(prisma.tx.$queryRaw).toHaveBeenCalledTimes(1);
-    expect(prisma.tx.assessment.create).not.toHaveBeenCalled();
   });
 
   it('caps concurrent document extractions at MAX_CONCURRENT_EXTRACTS (2) with 429 and releases slots in finally', async () => {

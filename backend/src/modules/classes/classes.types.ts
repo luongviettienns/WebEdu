@@ -1,6 +1,6 @@
 import type {
+  AcademicLevel,
   ClassStatus,
-  CourseLevel,
   EnrollmentStatus,
 } from '@prisma/client';
 
@@ -26,14 +26,6 @@ export interface ClassTeacherSummaryDto {
   fullName: string;
   email: string;
   phone: string;
-}
-
-export interface ClassCourseSummaryDto {
-  id: string;
-  code: string;
-  name: string;
-  level: CourseLevel;
-  defaultSessions: number | null;
 }
 
 export interface ClassTeacherHistoryItemDto {
@@ -76,8 +68,12 @@ export interface ClassItemDto {
   id: string;
   code: string;
   status: ClassStatus;
-  courseId: string;
-  course: ClassCourseSummaryDto;
+  level: AcademicLevel;
+  levelLabel: string;
+  miniTestWeight: number;
+  midtermWeight: number;
+  finalWeight: number;
+  passingScore: number;
   teacherId: string;
   teacher: ClassTeacherSummaryDto;
   scheduleDays: number[];

@@ -3,9 +3,9 @@ import {
   ClassStatus,
   EnrollmentStatus,
   type Class,
-  type CourseLevel,
   type Prisma,
 } from '@prisma/client';
+import { getAcademicLevelLabel } from '../../../common/academic/academic-level.util.js';
 import { formatIsoDateUtc } from '../../../common/utils/timezone.util.js';
 import { formatScheduleText } from '../policies/class-schedule.util.js';
 import type {
@@ -22,9 +22,6 @@ import type {
 export const CLASS_CODE_REGEX = /^[A-Z0-9_.-]{2,20}$/;
 
 export const CLASS_ITEM_INCLUDE = {
-  course: {
-    select: { id: true, code: true, name: true, level: true, defaultSessions: true },
-  },
   teacher: {
     select: { id: true, fullName: true, email: true, phone: true },
   },
@@ -36,7 +33,6 @@ export const CLASS_ITEM_INCLUDE = {
 } satisfies Prisma.ClassInclude;
 
 export interface ClassItemEntity extends Class {
-  course: { id: string; code: string; name: string; level: CourseLevel; defaultSessions: number | null };
   teacher: { id: string; fullName: string; email: string; phone: string };
   enrollments?: Array<{ id: string; status?: EnrollmentStatus }>;
   _count?: { enrollments?: number };
@@ -117,14 +113,12 @@ export function toClassItemDto(
     id: entity.id,
     code: entity.code,
     status: entity.status,
-    courseId: entity.courseId,
-    course: {
-      id: entity.course.id,
-      code: entity.course.code,
-      name: entity.course.name,
-      level: entity.course.level,
-      defaultSessions: entity.course.defaultSessions ?? null,
-    },
+    level: entity.level,
+    levelLabel: getAcademicLevelLabel(entity.level),
+    miniTestWeight: entity.miniTestWeight,
+    midtermWeight: entity.midtermWeight,
+    finalWeight: entity.finalWeight,
+    passingScore: entity.passingScore,
     teacherId: entity.teacherId,
     teacher: {
       id: entity.teacher.id,

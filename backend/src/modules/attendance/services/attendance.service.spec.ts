@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import {
+  AcademicLevel,
   AttendanceStatus,
   ClassStatus,
   EnrollmentStatus,
@@ -64,7 +65,7 @@ describe('AttendanceCrudService & AttendanceQueryService (TDD Slice 4.3-4.4)', (
         status: ClassStatus.ACTIVE,
         teacherId: 'teacher-1',
         totalSessions: 24,
-        course: { name: 'Tiếng Trung HSK 1' },
+        level: AcademicLevel.HSK1,
         teacher: { fullName: 'Trương Mỹ Lan' },
       },
       attendanceRecords,
@@ -105,7 +106,7 @@ describe('AttendanceCrudService & AttendanceQueryService (TDD Slice 4.3-4.4)', (
               id: 'class-1',
               code: 'HSK1-K26-01',
               totalSessions: 24,
-              course: { name: 'Tiếng Trung HSK 1' },
+              level: AcademicLevel.HSK1,
               teacher: { fullName: 'Trương Mỹ Lan' },
             },
           },
@@ -120,7 +121,7 @@ describe('AttendanceCrudService & AttendanceQueryService (TDD Slice 4.3-4.4)', (
               id: 'class-1',
               code: 'HSK1-K26-01',
               totalSessions: 24,
-              course: { name: 'Tiếng Trung HSK 1' },
+              level: AcademicLevel.HSK1,
               teacher: { fullName: 'Trương Mỹ Lan' },
             },
           },
@@ -285,7 +286,7 @@ describe('AttendanceCrudService & AttendanceQueryService (TDD Slice 4.3-4.4)', (
       id: 'class-1',
       code: 'HSK1-K26-01',
       totalSessions: 24,
-      course: { name: 'Tiếng Trung HSK 1' },
+      level: AcademicLevel.HSK1,
       teacher: { fullName: 'Trương Mỹ Lan' },
     };
     const findManyMock = (mockPrisma.enrollment as { findMany: ReturnType<typeof vi.fn> }).findMany;
@@ -392,7 +393,7 @@ describe('AttendanceCrudService & AttendanceQueryService (TDD Slice 4.3-4.4)', (
           id: 'class-dropped',
           code: 'HSK2-DROPPED',
           totalSessions: 24,
-          course: { name: 'Tiếng Trung HSK 2' },
+          level: AcademicLevel.HSK2,
           teacher: { fullName: 'Vương Quốc Tuấn' },
         },
       },
