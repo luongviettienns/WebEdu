@@ -1,9 +1,20 @@
-import type { AcademicLevel, AssessmentStatus, AssessmentType, QuestionType } from '@prisma/client';
+import type { AcademicLevel, AssessmentStatus, AssessmentType, MediaKind, QuestionType } from '@prisma/client';
 
 export const MAX_ASSESSMENT_QUESTIONS = 200;
 
+export interface TeacherAssessmentSectionDto {
+  id: string;
+  position: number;
+  title: string;
+  instructions: string | null;
+  mediaAssetId: string | null;
+  mediaKind: MediaKind | null;
+  maxListens: number | null;
+}
+
 export interface TeacherQuestionDto {
   id: string;
+  sectionId: string | null;
   type: QuestionType;
   position: number;
   prompt: string;
@@ -29,6 +40,7 @@ export interface TeacherAssessmentDto {
   createdById: string;
   createdByName: string;
   updatedAt: string;
+  sections?: TeacherAssessmentSectionDto[];
   questions?: TeacherQuestionDto[];
 }
 

@@ -11,6 +11,7 @@ import type {
   StudentExamSessionDto,
 } from '@/features/assignments/api/assignments.api';
 import { StudentExamSidebar } from '@/features/assignments/components/StudentExamSidebar';
+import { SectionMediaCard } from '@/features/assignments/components/SectionMediaPlayer';
 import { StudentQuestionBody } from '@/features/assignments/components/StudentQuestionBody';
 import { SubmitConfirmModal } from '@/features/assignments/components/SubmitConfirmModal';
 import type { ExamSaveState } from '@/features/assignments/hooks/useStudentExamSession';
@@ -59,17 +60,24 @@ export function StudentExamRunner({
 }: StudentExamRunnerProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const questions = session.questions;
+  const sections = session.sections ?? [];
   const safeIndex = Math.min(Math.max(0, currentIndex), Math.max(0, questions.length - 1));
   const currentQuestion = questions[safeIndex];
+  const currentSection = currentQuestion?.sectionId
+    ? sections.find((s) => s.id === currentQuestion.sectionId) ?? null
+    : null;
+  const sectionAnchorQuestionId = currentSection
+    ? questions.find((q) => q.sectionId === currentSection.id)?.id ?? currentQuestion?.id
+    : undefined;
+  const sectionAudioPlays = sectionAnchorQuestionId
+    ? audioPlayCounts[sectionAnchorQuestionId] ?? currentSection?.audioPlayCount ?? 0
+    : currentSection?.audioPlayCount ?? 0;
   const answeredCount = questions.filter((q) => isQuestionAnswered(q, answers[q.id])).length;
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--line)] pb-4">
         <div className="space-y-1">
-          <div className="font-han text-xs uppercase tracking-widest text-[var(--red)]">
-            在线测验 · ĐANG LÀM BÀI
-          </div>
           <h1 className="text-2xl font-bold tracking-tight text-[var(--ink)]">
             {session.assignment.assessmentTitle}
           </h1>
@@ -106,6 +114,19 @@ export function StudentExamRunner({
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <section className="space-y-4 lg:col-span-8">
+          {currentSection ? (
+            <SectionMediaCard
+              key={currentSection.id}
+              assignmentId={session.assignment.assignmentId}
+              section={currentSection}
+              audioPlayCount={sectionAudioPlays}
+              onAudioPlay={
+                sectionAnchorQuestionId
+                  ? () => onAudioPlay(sectionAnchorQuestionId)
+                  : undefined
+              }
+            />
+          ) : null}
           {currentQuestion ? (
             <div className="space-y-5 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-xs sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-3">
@@ -173,6 +194,7 @@ export function StudentExamRunner({
 
         <div className="lg:col-span-4">
           <StudentExamSidebar
+            sections={sections}
             questions={questions}
             answers={answers}
             flaggedIds={flaggedIds}

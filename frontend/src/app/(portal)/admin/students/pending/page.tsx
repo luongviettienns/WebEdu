@@ -101,15 +101,9 @@ function PendingEnrollmentStudentsContent({
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--line)] pb-4 sm:items-end">
         <div>
-          <div className="font-han text-xs tracking-widest text-[var(--red)] uppercase mb-1">
-            待分班 · HÀNG ĐỢI XẾP LỚP
-          </div>
           <h1 className="text-2xl font-bold tracking-tight text-[var(--ink)]">
             Tài Khoản Chờ Xếp Lớp
           </h1>
-          <p className="mt-1 text-sm text-[var(--ink-2)] font-normal">
-            Tài khoản học viên tự đăng ký đang chờ quản trị viên phân công lớp học ban đầu.
-          </p>
         </div>
         <div className="inline-flex items-center gap-2 text-xs font-medium text-[var(--ink-2)] num">
           <span

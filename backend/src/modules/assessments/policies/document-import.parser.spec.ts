@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { QuestionType } from '@prisma/client';
-import { parseImportedQuestions } from './document-import.parser.js';
+import { parseImportedDocument, parseImportedQuestions } from './document-import.parser.js';
 
 const FIXTURE = `Câu 1. 你好吗？
 A. 我很好
@@ -244,5 +244,41 @@ B. Lựa chọn 4
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).toEqual(['a', 'b', 'c', 'd']);
     expect(parsed[0]?.needsReview).toBe(true);
+  });
+
+  it('parses multi-section Bài 1 / Phần 2 headings and instructions while keeping flat docs section-free', () => {
+    const flat = parseImportedDocument(FIXTURE);
+    expect(flat.sections).toEqual([]);
+    expect(flat.questions).toHaveLength(3);
+    expect(flat.questions.every((q) => q.sectionIndex === undefined)).toBe(true);
+
+    const sectioned = parseImportedDocument(`
+Bài 1: Nghe hiểu
+Nghe đoạn hội thoại và chọn đáp án đúng.
+Câu 1. Anh ấy đi đâu?
+A. Trường học
+B. Thư viện
+Đáp án: A
+
+Bài 2: Đọc hiểu
+Câu 2. Phiên âm của 你好 là gì?
+A. nǐ hǎo
+B. zàijiàn
+Đáp án: A
+`);
+    expect(sectioned.sections).toHaveLength(2);
+    expect(sectioned.sections[0]).toMatchObject({
+      title: 'Bài 1: Nghe hiểu',
+      instructions: 'Nghe đoạn hội thoại và chọn đáp án đúng.',
+      typeHint: QuestionType.LISTENING,
+    });
+    expect(sectioned.sections[1]).toMatchObject({
+      title: 'Bài 2: Đọc hiểu',
+      instructions: null,
+    });
+    expect(sectioned.questions[0]?.sectionIndex).toBe(0);
+    expect(sectioned.questions[0]?.type).toBe(QuestionType.LISTENING);
+    expect(sectioned.questions[1]?.sectionIndex).toBe(1);
+    expect(sectioned.questions[1]?.type).toBe(QuestionType.SINGLE_CHOICE);
   });
 });

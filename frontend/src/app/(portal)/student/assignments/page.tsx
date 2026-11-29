@@ -61,13 +61,7 @@ function StudentAssignmentsContent({ onAuthError }: { onAuthError: (err: unknown
   return (
     <div className="space-y-6">
       <div className="border-b border-[var(--line)] pb-4">
-        <div className="font-han mb-1 text-xs uppercase tracking-widest text-[var(--red)]">
-          作业与测验 · HỌC TẬP &amp; KIỂM TRA
-        </div>
         <h1 className="text-2xl font-bold tracking-tight text-[var(--ink)]">Bài tập &amp; Đề thi</h1>
-        <p className="mt-1 text-sm text-[var(--ink-2)]">
-          Làm bài tập về nhà và bài kiểm tra được giao theo lớp học của bạn.
-        </p>
       </div>
 
       <div role="group" aria-label="Lọc bài tập" className="flex flex-wrap gap-2">

@@ -69,7 +69,7 @@ test.describe('Phase 9 — Prototype Cleanup, Multi-Role Notification Bell & Zer
     const { pageErrors } = attachGuards(page);
 
     await page.goto('/login');
-    await expect(page.getByRole('heading', { name: 'Đăng nhập hệ thống' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Ghé Trạm Nihao' })).toBeVisible();
     await expect(page.getByText(/Đăng nhập nhanh/i)).toHaveCount(0);
     await expect(page.getByText(/Tài khoản demo/i)).toHaveCount(0);
     await expect(page.getByText(/Thử lỗi/i)).toHaveCount(0);

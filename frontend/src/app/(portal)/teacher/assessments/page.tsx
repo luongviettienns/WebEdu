@@ -128,11 +128,7 @@ export default function TeacherAssessmentsPage() {
   return (
     <div className="space-y-6">
       <div className="border-b border-[var(--line)] pb-4">
-        <div className="font-han mb-1 text-xs uppercase tracking-widest text-[var(--red)]">题库 · NGÂN HÀNG ĐỀ</div>
         <h1 className="text-2xl font-bold tracking-tight text-[var(--ink)]">Ngân hàng đề</h1>
-        <p className="mt-1 text-sm text-[var(--ink-2)]">
-          Tạo đề thủ công hoặc tải file Word (.docx), duyệt câu nhận diện rồi mới phát hành.
-        </p>
       </div>
       <AssessmentsContent
         currentUserId={user.id}

@@ -4,8 +4,7 @@ import React from 'react';
 import { StatusTag, type StatusTagTone } from '@/features/common/components/StatusTag';
 import type { SessionDisplayStatus } from '@/features/schedules/api/schedules.api';
 
-const DISPLAY_META: Record<SessionDisplayStatus, { label: string; tone: StatusTagTone }> = {
-  SCHEDULED: { label: 'Dự kiến', tone: 'blue' },
+const DISPLAY_META: Record<Exclude<SessionDisplayStatus, 'SCHEDULED'>, { label: string; tone: StatusTagTone }> = {
   TODAY: { label: 'Hôm nay', tone: 'amber' },
   MISSED_ATTENDANCE: { label: 'Chưa điểm danh', tone: 'red' },
   COMPLETED: { label: 'Đã học', tone: 'jade' },
@@ -13,6 +12,9 @@ const DISPLAY_META: Record<SessionDisplayStatus, { label: string; tone: StatusTa
 };
 
 export function SessionStatusBadge({ displayStatus }: { displayStatus: SessionDisplayStatus }) {
+  if (displayStatus === 'SCHEDULED') {
+    return null;
+  }
   const meta = DISPLAY_META[displayStatus];
   return <StatusTag tone={meta.tone}>{meta.label}</StatusTag>;
 }

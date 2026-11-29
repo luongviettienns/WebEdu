@@ -1,5 +1,5 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { ClassStatus, Prisma, QuestionType, SubmissionStatus } from '@prisma/client';
+import { ClassStatus, MediaKind, Prisma, QuestionType, SubmissionStatus } from '@prisma/client';
 import type { PrismaService } from '../../../common/prisma/prisma.service.js';
 import type { DbClient } from '../policies/assignment-access.policy.js';
 import { isRecord } from '../policies/submission-payload.util.js';
@@ -16,6 +16,20 @@ export async function loadAssignmentForMediaStream(db: DbClient, assignmentId: s
       assessmentId: true,
       assessment: {
         select: {
+          sections: {
+            orderBy: { position: 'asc' },
+            select: {
+              id: true,
+              mediaAssetId: true,
+              maxListens: true,
+              mediaAsset: { select: { kind: true } },
+              questions: {
+                orderBy: { position: 'asc' },
+                take: 1,
+                select: { id: true },
+              },
+            },
+          },
           questions: {
             where: { type: QuestionType.LISTENING },
             select: { id: true, payload: true },
@@ -85,6 +99,14 @@ async function consumeQuestionListeningQuota(
   });
 }
 
+export interface StreamSectionQuotaMeta {
+  id: string;
+  mediaAssetId: string | null;
+  maxListens: number | null;
+  mediaAsset?: { kind: MediaKind } | null;
+  questions: ReadonlyArray<{ id: string }>;
+}
+
 export async function recordListeningStreamQuota(
   prisma: PrismaService,
   assignmentId: string,
@@ -92,12 +114,46 @@ export async function recordListeningStreamQuota(
   listeningQuestions: ReadonlyArray<{ id: string; payload: unknown }>,
   mediaId: string,
   questionId?: string,
+  sections: ReadonlyArray<StreamSectionQuotaMeta> = [],
+  sectionId?: string,
   now: Date = new Date(),
 ): Promise<void> {
+  if (sectionId) {
+    const section = sections.find((s) => s.id === sectionId);
+    if (!section || section.mediaAssetId !== mediaId) {
+      throw new NotFoundException('Tệp nghe không thuộc bài / phần này');
+    }
+    if (section.mediaAsset?.kind !== MediaKind.AUDIO || !section.maxListens) return;
+    const anchorQuestion = section.questions[0];
+    if (!anchorQuestion) return;
+    await runQuotaTx(
+      prisma,
+      assignmentId,
+      studentId,
+      { id: anchorQuestion.id, payload: { maxListens: section.maxListens } },
+      now,
+    );
+    return;
+  }
+
   const matchingQuestions = listeningQuestions.filter(
     (q) => isRecord(q.payload) && q.payload.mediaId === mediaId,
   );
-  if (matchingQuestions.length === 0) return;
+  if (matchingQuestions.length === 0) {
+    const matchingSection = sections.find(
+      (s) => s.mediaAssetId === mediaId && s.mediaAsset?.kind === MediaKind.AUDIO && s.maxListens,
+    );
+    const anchorQuestion = matchingSection?.questions[0];
+    if (!matchingSection || !anchorQuestion) return;
+    await runQuotaTx(
+      prisma,
+      assignmentId,
+      studentId,
+      { id: anchorQuestion.id, payload: { maxListens: matchingSection.maxListens } },
+      now,
+    );
+    return;
+  }
   if (!questionId && matchingQuestions.length > 1) {
     throw new BadRequestException('Vui lòng chọn câu hỏi cần nghe');
   }
@@ -105,7 +161,16 @@ export async function recordListeningStreamQuota(
     ? matchingQuestions.find((candidate) => candidate.id === questionId)
     : matchingQuestions[0];
   if (!question) throw new NotFoundException('Tệp nghe không thuộc câu hỏi này');
+  await runQuotaTx(prisma, assignmentId, studentId, question, now);
+}
 
+async function runQuotaTx(
+  prisma: PrismaService,
+  assignmentId: string,
+  studentId: string,
+  question: { id: string; payload: unknown },
+  now: Date,
+): Promise<void> {
   await prisma.$transaction(async (tx) => {
     await lockStudentAssignment(tx, assignmentId);
     const assignment = await tx.classAssignment.findUnique({

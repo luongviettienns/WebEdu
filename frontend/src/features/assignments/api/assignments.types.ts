@@ -1,4 +1,4 @@
-import type { AssessmentType, QuestionType } from '@/features/assessments/api/assessments.types';
+import type { AssessmentType, MediaKind, QuestionType } from '@/features/assessments/api/assessments.types';
 import type { AcademicLevel } from '@/lib/academic-level';
 
 export type SubmissionStatus =
@@ -110,8 +110,20 @@ export interface SanitizedOptionDto {
   imageMediaId?: string;
 }
 
+export interface StudentExamSectionDto {
+  id: string;
+  position: number;
+  title: string;
+  instructions: string | null;
+  mediaAssetId: string | null;
+  mediaKind: MediaKind | null;
+  maxListens: number | null;
+  audioPlayCount: number;
+}
+
 export interface SanitizedQuestionDto {
   id: string;
+  sectionId: string | null;
   position: number;
   type: QuestionType;
   prompt: string;
@@ -150,6 +162,7 @@ export interface StudentExamSessionDto {
     autoSubmitted: boolean;
     dueAtOverride: string | null;
   };
+  sections: StudentExamSectionDto[];
   questions: SanitizedQuestionDto[];
   answers: StudentSubmissionAnswerDto[];
 }

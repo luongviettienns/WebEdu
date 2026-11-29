@@ -64,9 +64,6 @@ export function GradingTrackerHeader({
           >
             ← Quay lại lớp học {assignment.classCode}
           </Link>
-          <div className="font-han text-xs uppercase tracking-widest text-[var(--red)]">
-            批改与发布 · CHẤM BÀI &amp; CÔNG BỐ ĐIỂM
-          </div>
           <h1 className="text-2xl font-bold tracking-tight text-[var(--ink)]">
             {assignment.assessmentTitle}
           </h1>

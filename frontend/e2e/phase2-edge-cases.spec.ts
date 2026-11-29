@@ -57,9 +57,9 @@ test.describe('Phase 2 Edge Cases & Form Ergonomics Verification', () => {
         expect(btnBox.y + btnBox.height).toBeLessThan(viewportHeight);
       }
 
-      // Check Eastern Calligraphy Art watermark element on left side
-      const watermark = page.getByText('学', { exact: true });
-      await expect(watermark).toBeVisible();
+      // Check redesigned AuthArtSide calligraphy illustration & quote on desktop left side
+      await expect(page.locator('img[src="/images/chu-nihao-xanh-dam.png"]')).toBeVisible();
+      await expect(page.getByText('千里之行，始于足下')).toBeVisible();
     }
 
     expect(pageErrors).toEqual([]);
@@ -210,9 +210,9 @@ test.describe('Phase 2 Edge Cases & Form Ergonomics Verification', () => {
     const teacherPage = await teacherContext.newPage();
 
     try {
-      // 1. Logged-in teacher stays active on /teacher/classes
+      // 1. Logged-in teacher stays active on /teacher/overview
       await loginThroughUi(teacherPage, 'teacher.idle@webedu.vn', 'Password@123');
-      await expect(teacherPage).toHaveURL(/\/teacher\/classes/);
+      await expect(teacherPage).toHaveURL(/\/teacher\/overview/);
 
       // 2. Superadmin opens System Settings
       await loginThroughUi(page, 'superadmin@webedu.vn', 'Password@123');

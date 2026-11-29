@@ -77,11 +77,9 @@ test.describe('SEO Technical Foundation', () => {
 
     await expect(page.locator('html')).toHaveAttribute('lang', 'vi');
     await expect(page).toHaveTitle('Đăng nhập | Trạm Hán Ngữ Nihao');
-    await expect(page.locator('[lang="zh-Hans"]').filter({ hasText: /^学而时习之，不亦说乎？$/ })).toHaveCount(1);
-    await expect(page.locator('[lang="zh-Hans"]').filter({ hasText: /^学$/ })).toHaveCount(1);
-    await expect(page.locator('[lang="zh-Hans"]').filter({ hasText: /^登录$/ })).toHaveCount(1);
-    const systemLabel = page.getByText(/HỆ THỐNG HSK/);
-    await expect(systemLabel).toHaveCSS('font-family', /be[ _]vietnam[ _]pro/i);
+    await expect(page.locator('[lang="zh-Hans"]').filter({ hasText: /^千里之行，始于足下$/ })).toHaveCount(1);
+    await expect(page.locator('[lang="zh-Hans"]').filter({ hasText: /^汉语小站$/ }).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Ghé Trạm Nihao' })).toHaveCSS('font-family', /be[ _]vietnam[ _]pro/i);
     const indexable = (await (await request.get('/robots.txt')).text()).includes('Sitemap:');
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
       'content', indexable ? /^index,\s*follow/ : /noindex/,

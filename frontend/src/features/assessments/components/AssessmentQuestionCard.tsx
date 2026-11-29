@@ -1,15 +1,14 @@
 'use client';
 
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import {
   QUESTION_TYPE_LABELS,
   type TeacherQuestionDto,
 } from '@/features/assessments/api/assessments.api';
 import type { MediaItem } from '@/features/assessments/components/MediaAttach';
 import { QuestionTypeFields } from '@/features/assessments/components/QuestionTypeFields';
+import { getNeedsReviewHint } from '@/features/assessments/utils/review-hints';
 import {
-  asOptions,
-  asStrings,
   buildConfirmQuestionPatch,
   buildDirtyQuestionPatch,
   type QuestionDraft,
@@ -20,53 +19,6 @@ const PROMPT_INPUT =
   'w-full min-w-0 max-w-full rounded-lg border border-[var(--line-2)] bg-white px-3 py-2 text-sm text-[var(--ink)] focus:border-[var(--blue)] focus:outline-none disabled:bg-[var(--surface-2)]';
 const POINTS_INPUT =
   'w-20 rounded-lg border border-[var(--line-2)] bg-white px-2.5 py-2 text-sm text-[var(--ink)] focus:border-[var(--blue)] focus:outline-none disabled:bg-[var(--surface-2)]';
-
-function getNeedsReviewHint(question: TeacherQuestionDto, draft: QuestionDraft): string {
-  if (!draft.prompt.trim()) {
-    return 'Chưa có nội dung câu hỏi — hãy nhập đề bài vào ô bên dưới.';
-  }
-  const opts = asOptions(draft.payload);
-  if (
-    (question.type === 'SINGLE_CHOICE' ||
-      question.type === 'MULTIPLE_CHOICE' ||
-      question.type === 'LISTENING' ||
-      question.type === 'IMAGE_BASED') &&
-    opts.length > 4
-  ) {
-    return 'Số phương án đang vượt quá 4 — hãy xóa bớt phương án thừa còn 2–4 phương án rồi chọn đáp án đúng.';
-  }
-  if (
-    (question.type === 'SINGLE_CHOICE' || question.type === 'MULTIPLE_CHOICE') &&
-    asStrings(draft.payload, 'correctOptionIds').length === 0
-  ) {
-    return 'Chưa chọn đáp án đúng — hãy tích chọn phương án đúng (A/B/C/D) bên dưới rồi bấm "Lưu & xác nhận".';
-  }
-  if (question.type === 'FILL_BLANK' && asStrings(draft.payload, 'acceptedAnswers').length === 0) {
-    return 'Chưa có đáp án điền khuyết — hãy gõ ít nhất 1 đáp án đúng bên dưới rồi bấm "Lưu & xác nhận".';
-  }
-  if (question.type === 'ORDERING' && !String(draft.payload.correctSentence ?? '').trim()) {
-    return 'Chưa có câu hoàn chỉnh — hãy kiểm tra các mảnh từ và nhập câu đúng sau khi sắp xếp.';
-  }
-  if (question.type === 'LISTENING') {
-    if (!String(draft.payload.mediaId ?? '').trim()) {
-      return 'Câu nghe chưa có file âm thanh — hãy chọn hoặc tải lên file MP3/WAV bên dưới.';
-    }
-    if (opts.length > 0 && asStrings(draft.payload, 'correctOptionIds').length === 0) {
-      return 'Câu nghe đã có phương án trắc nghiệm nhưng chưa chọn đáp án đúng — hãy tích chọn đáp án đúng bên dưới rồi bấm "Lưu & xác nhận".';
-    }
-  }
-  if (question.type === 'IMAGE_BASED') {
-    const hasStemImage = Boolean(String(draft.payload.mediaId ?? '').trim());
-    const optionImageCount = opts.filter((o) => Boolean(o.imageMediaId?.trim())).length;
-    if (!hasStemImage && optionImageCount < 2) {
-      return 'Câu nhìn hình cần ảnh đề hoặc ít nhất 2 phương án ảnh — hãy chọn hoặc tải ảnh minh họa bên dưới.';
-    }
-    if (opts.length > 0 && asStrings(draft.payload, 'correctOptionIds').length === 0) {
-      return 'Câu nhìn hình đã có phương án nhưng chưa chọn đáp án đúng — hãy tích chọn đáp án đúng bên dưới rồi bấm "Lưu & xác nhận".';
-    }
-  }
-  return 'Hãy kiểm tra lại nội dung và đáp án máy vừa tách tự động, nếu đã chuẩn hãy bấm "Lưu & xác nhận".';
-}
 
 export function AssessmentQuestionCard({
   question,
@@ -103,25 +55,42 @@ export function AssessmentQuestionCard({
   onDelete: (question: TeacherQuestionDto) => void;
   onValidationError?: (message: string) => void;
 }) {
+  const [cardError, setCardError] = useState<string | null>(null);
+  const promptRef = useRef<HTMLInputElement | null>(null);
+  const pointsRef = useRef<HTMLInputElement | null>(null);
+
   const isDirty =
     draft.prompt !== question.prompt ||
     draft.points !== String(question.points) ||
     JSON.stringify(draft.payload) !== JSON.stringify(question.payload);
 
+  const reportCardError = (err: unknown) => {
+    const message = err instanceof Error ? err.message : 'Dữ liệu câu hỏi không hợp lệ';
+    setCardError(message);
+    if (message.toLowerCase().includes('nội dung')) {
+      promptRef.current?.focus();
+    } else if (message.toLowerCase().includes('điểm')) {
+      pointsRef.current?.focus();
+    }
+    onValidationError?.(message);
+  };
+
   const handleSave = () => {
+    setCardError(null);
     try {
       const patch = buildDirtyQuestionPatch(question, draft, true);
       if (patch) onSave(question, patch);
     } catch (err) {
-      onValidationError?.(err instanceof Error ? err.message : 'Dữ liệu câu hỏi không hợp lệ');
+      reportCardError(err);
     }
   };
 
   const handleConfirm = () => {
+    setCardError(null);
     try {
       onConfirm(question, buildConfirmQuestionPatch(draft));
     } catch (err) {
-      onValidationError?.(err instanceof Error ? err.message : 'Dữ liệu câu hỏi không hợp lệ');
+      reportCardError(err);
     }
   };
 
@@ -176,6 +145,7 @@ export function AssessmentQuestionCard({
             <label className="flex items-center gap-1.5 text-xs font-medium text-[var(--ink-2)]">
               <span>Điểm</span>
               <input
+                ref={pointsRef}
                 type="number"
                 min="0.25"
                 step="0.25"
@@ -183,7 +153,10 @@ export function AssessmentQuestionCard({
                 value={draft.points}
                 aria-label={`Điểm câu ${index + 1}`}
                 disabled={disabled || saving}
-                onChange={(e) => onDraftChange(question.id, { ...draft, points: e.target.value })}
+                onChange={(e) => {
+                  setCardError(null);
+                  onDraftChange(question.id, { ...draft, points: e.target.value });
+                }}
               />
             </label>
           )}
@@ -199,11 +172,15 @@ export function AssessmentQuestionCard({
 
       {!preview ? (
         <input
+          ref={promptRef}
           className={PROMPT_INPUT}
           value={draft.prompt}
           aria-label={`Nội dung câu ${index + 1}`}
           disabled={disabled || saving}
-          onChange={(e) => onDraftChange(question.id, { ...draft, prompt: e.target.value })}
+          onChange={(e) => {
+            setCardError(null);
+            onDraftChange(question.id, { ...draft, prompt: e.target.value });
+          }}
         />
       ) : null}
 
@@ -216,8 +193,20 @@ export function AssessmentQuestionCard({
         assessmentId={assessmentId}
         mediaLibrary={mediaLibrary}
         onUploadMedia={onUploadMedia}
-        onChange={(next) => onDraftChange(question.id, { ...draft, payload: next })}
+        onChange={(next) => {
+          setCardError(null);
+          onDraftChange(question.id, { ...draft, payload: next });
+        }}
       />
+
+      {!preview && cardError ? (
+        <div
+          role="alert"
+          className="rounded-lg border border-[var(--red)]/30 bg-[var(--red-soft)] px-3 py-2 text-xs font-medium text-[var(--red-ink)]"
+        >
+          {cardError}
+        </div>
+      ) : null}
 
       {!preview ? (
         <div className="flex flex-wrap items-center gap-3 pt-1 text-xs font-semibold">

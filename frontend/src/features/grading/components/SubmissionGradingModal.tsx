@@ -6,6 +6,7 @@ import { StatusTag } from '@/features/common/components/StatusTag';
 import { AdjustGradeDialog } from '@/features/grading/components/AdjustGradeDialog';
 import { GradeAuditLogList } from '@/features/grading/components/GradeAuditLogList';
 import { GradingQuestionCard } from '@/features/grading/components/GradingQuestionCard';
+import { SectionMediaCard } from '@/features/assignments/components/SectionMediaPlayer';
 import { useSubmissionGradingDetail } from '@/features/grading/hooks/useSubmissionGradingDetail';
 import { formatUpdatedGradeBadge } from '@/features/grading/utils/grading-status';
 
@@ -128,24 +129,35 @@ export function SubmissionGradingModal({
           ) : detail ? (
             <>
               <div className="space-y-4">
-                {detail.questions.map((q) => (
-                  <GradingQuestionCard
-                    key={q.questionId}
-                    assignmentId={detail.assignment.id}
-                    question={q}
-                    scoreValue={g.scores[q.questionId] ?? ''}
-                    commentValue={g.comments[q.questionId] ?? ''}
-                    canEditManually={Boolean(canEditManually)}
-                    aiLoading={g.busy === `ai-${q.questionId}`}
-                    onScoreChange={(v) => g.setScores((p) => ({ ...p, [q.questionId]: v }))}
-                    onCommentChange={(v) => g.setComments((p) => ({ ...p, [q.questionId]: v }))}
-                    onRequestAi={(review) => g.handleRequestAi(q.questionId, review)}
-                    onApplyAi={(pts, fb) => {
-                      g.setScores((p) => ({ ...p, [q.questionId]: String(pts) }));
-                      if (fb) g.setComments((p) => ({ ...p, [q.questionId]: fb }));
-                    }}
-                  />
-                ))}
+                {detail.questions.map((q, idx) => {
+                  const prevSectionId = idx > 0 ? detail.questions[idx - 1]?.sectionId : undefined;
+                  const section =
+                    q.sectionId && q.sectionId !== prevSectionId
+                      ? (detail.sections ?? []).find((s) => s.id === q.sectionId) ?? null
+                      : null;
+                  return (
+                    <React.Fragment key={q.questionId}>
+                      {section ? (
+                        <SectionMediaCard assignmentId={detail.assignment.id} section={section} />
+                      ) : null}
+                      <GradingQuestionCard
+                        assignmentId={detail.assignment.id}
+                        question={q}
+                        scoreValue={g.scores[q.questionId] ?? ''}
+                        commentValue={g.comments[q.questionId] ?? ''}
+                        canEditManually={Boolean(canEditManually)}
+                        aiLoading={g.busy === `ai-${q.questionId}`}
+                        onScoreChange={(v) => g.setScores((p) => ({ ...p, [q.questionId]: v }))}
+                        onCommentChange={(v) => g.setComments((p) => ({ ...p, [q.questionId]: v }))}
+                        onRequestAi={(review) => g.handleRequestAi(q.questionId, review)}
+                        onApplyAi={(pts, fb) => {
+                          g.setScores((p) => ({ ...p, [q.questionId]: String(pts) }));
+                          if (fb) g.setComments((p) => ({ ...p, [q.questionId]: fb }));
+                        }}
+                      />
+                    </React.Fragment>
+                  );
+                })}
               </div>
 
               <div className="rounded-xl border border-[var(--line)] bg-white p-4">

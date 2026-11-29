@@ -13,6 +13,7 @@ export type QuestionDraft = {
 };
 
 export type QuestionUpdatePatch = {
+  sectionId?: string | null;
   prompt?: string;
   payload?: Record<string, unknown>;
   points?: number;

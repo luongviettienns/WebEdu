@@ -123,10 +123,7 @@ export function ClassSessionsTab({
       ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="text-base font-bold text-[var(--ink)]">Danh sách buổi học chi tiết</h3>
-          <p className="text-xs text-[var(--ink-2)]">Nhấn vào từng buổi để xem chi tiết, đổi lịch, hủy buổi hoặc mở bảng điểm danh.</p>
-        </div>
+        <h3 className="text-base font-bold text-[var(--ink)]">Danh sách buổi học chi tiết</h3>
         {canMutateSchedule ? (
           <button
             type="button"

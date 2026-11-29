@@ -11,6 +11,7 @@ import {
   type StudentExamSessionDto,
 } from '@/features/assignments/api/assignments.api';
 import { PublishedQuestionReviewCard } from '@/features/assignments/components/PublishedQuestionReviewCard';
+import { SectionMediaCard } from '@/features/assignments/components/SectionMediaPlayer';
 import { StudentQuestionBody } from '@/features/assignments/components/StudentQuestionBody';
 import { StatusTag } from '@/features/common/components/StatusTag';
 import {
@@ -75,9 +76,6 @@ export function StudentSubmittedView({ session }: StudentSubmittedViewProps) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--line)] pb-4">
         <div className="space-y-1">
-          <div className="font-han text-xs uppercase tracking-widest text-[var(--red)]">
-            已交答卷 · XEM BÀI NỘP
-          </div>
           <h1 className="text-2xl font-bold tracking-tight text-[var(--ink)]">
             {assignment.assessmentTitle}
           </h1>
@@ -151,47 +149,71 @@ export function StudentSubmittedView({ session }: StudentSubmittedViewProps) {
 
       {publishedResult ? (
         <div className="space-y-4">
-          {publishedResult.questions.map((q) => (
-            <PublishedQuestionReviewCard
-              key={q.questionId}
-              assignmentId={assignment.assignmentId}
-              question={q}
-            />
-          ))}
+          {publishedResult.questions.map((q, idx) => {
+            const prevSectionId = idx > 0 ? publishedResult.questions[idx - 1]?.sectionId : undefined;
+            const section =
+              q.sectionId && q.sectionId !== prevSectionId
+                ? (publishedResult.sections ?? []).find((s) => s.id === q.sectionId) ?? null
+                : null;
+            return (
+              <React.Fragment key={q.questionId}>
+                {section ? (
+                  <SectionMediaCard assignmentId={assignment.assignmentId} section={section} />
+                ) : null}
+                <PublishedQuestionReviewCard
+                  assignmentId={assignment.assignmentId}
+                  question={q}
+                />
+              </React.Fragment>
+            );
+          })}
         </div>
       ) : (
         <div className="space-y-4">
           {questions.map((q, idx) => {
             const entry = answerMap.get(q.id);
+            const prevSectionId = idx > 0 ? questions[idx - 1]?.sectionId : undefined;
+            const section =
+              q.sectionId && q.sectionId !== prevSectionId
+                ? (session.sections ?? []).find((s) => s.id === q.sectionId) ?? null
+                : null;
             return (
-              <article
-                key={q.id}
-                className="space-y-4 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-xs"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="num rounded-md bg-[var(--surface-2)] px-2.5 py-1 text-xs font-bold text-[var(--ink)]">
-                      Câu {idx + 1}
+              <React.Fragment key={q.id}>
+                {section ? (
+                  <SectionMediaCard
+                    assignmentId={assignment.assignmentId}
+                    section={section}
+                    audioPlayCount={section.audioPlayCount}
+                  />
+                ) : null}
+                <article
+                  className="space-y-4 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="num rounded-md bg-[var(--surface-2)] px-2.5 py-1 text-xs font-bold text-[var(--ink)]">
+                        Câu {idx + 1}
+                      </span>
+                      <StatusTag tone="outline" dot={false}>
+                        {QUESTION_TYPE_LABELS[q.type]}
+                      </StatusTag>
+                    </div>
+                    <span className="num text-xs font-semibold text-[var(--ink-2)]">
+                      {q.points} điểm
                     </span>
-                    <StatusTag tone="outline" dot={false}>
-                      {QUESTION_TYPE_LABELS[q.type]}
-                    </StatusTag>
                   </div>
-                  <span className="num text-xs font-semibold text-[var(--ink-2)]">
-                    {q.points} điểm
-                  </span>
-                </div>
-                <p className="whitespace-pre-line text-base font-medium text-[var(--ink)]">
-                  {q.prompt}
-                </p>
-                <StudentQuestionBody
-                  question={q}
-                  assignmentId={assignment.assignmentId}
-                  answer={entry?.payload}
-                  audioPlayCount={entry?.audioPlayCount ?? 0}
-                  readOnly
-                />
-              </article>
+                  <p className="whitespace-pre-line text-base font-medium text-[var(--ink)]">
+                    {q.prompt}
+                  </p>
+                  <StudentQuestionBody
+                    question={q}
+                    assignmentId={assignment.assignmentId}
+                    answer={entry?.payload}
+                    audioPlayCount={entry?.audioPlayCount ?? 0}
+                    readOnly
+                  />
+                </article>
+              </React.Fragment>
             );
           })}
         </div>

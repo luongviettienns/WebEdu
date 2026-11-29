@@ -26,7 +26,6 @@ import {
   AdminAccessNotice,
   PendingClassNotice,
 } from '@/features/students/components/StudentOverviewCards';
-import { useBrandConfig } from '@/features/system-settings/hooks/useBrandConfig';
 import { ApiClientError, extractErrorMessage, peekPortalCache } from '@/lib/api-client';
 import { STATUS_LABELS, type Role } from '@/types/user';
 
@@ -42,7 +41,6 @@ function StudentOverviewContent({
   profile,
   onAuthError,
 }: StudentOverviewContentProps) {
-  const { centerName } = useBrandConfig();
   const isStudentAccount = profile.roles.includes('STUDENT');
   const studentEndpoint = isStudentAccount ? `/students/${encodeURIComponent(profile.id)}` : null;
 
@@ -149,15 +147,9 @@ function StudentOverviewContent({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--line)] pb-4">
         <div>
-          <div className="font-han text-xs tracking-widest text-[var(--red)] uppercase mb-1">
-            概览 · TỔNG QUAN HỌC TẬP
-          </div>
           <h1 className="text-2xl font-bold tracking-tight text-[var(--ink)]">
             Chào {profile.fullName ? profile.fullName.trim().split(/\s+/).slice(-2).join(' ') : 'Học viên'}, hôm nay học gì?
           </h1>
-          <p className="mt-1 text-sm text-[var(--ink-2)] font-normal">
-            Theo dõi thông tin lớp học, lịch học và tiến độ học tập tại {centerName}
-          </p>
         </div>
         <StatusTag tone={getUserStatusTone(currentStatus)}>
           {STATUS_LABELS[currentStatus]}

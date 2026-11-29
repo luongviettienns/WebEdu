@@ -3,6 +3,7 @@ import type {
   AdminOverviewResponseDto,
   ClassProgressReportDto,
   StudentProgressResponseDto,
+  TeacherOverviewResponseDto,
 } from '@/features/progress/types/progress.types';
 import {
   buildQueryString,
@@ -60,4 +61,10 @@ export async function getAdminOverview(
     method: 'GET',
     signal: options?.signal,
   });
+}
+
+export async function getTeacherOverview(
+  options?: RequestOptions,
+): Promise<TeacherOverviewResponseDto> {
+  return fetchPortalCached<TeacherOverviewResponseDto>('/progress/teacher-overview', options);
 }

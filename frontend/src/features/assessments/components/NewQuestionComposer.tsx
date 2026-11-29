@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   QUESTION_TYPE_LABELS,
   type QuestionType,
@@ -21,16 +21,6 @@ const TEXT_TYPES: QuestionType[] = [
 ];
 const MEDIA_TYPES: QuestionType[] = ['LISTENING', 'IMAGE_BASED'];
 
-const TYPE_HINTS: Record<QuestionType, string> = {
-  SINGLE_CHOICE: 'Viết câu hỏi, điền A B C D, bấm ô tròn cạnh đáp án đúng.',
-  MULTIPLE_CHOICE: 'Tích mọi ô vuông là đáp án đúng.',
-  FILL_BLANK: 'Dùng ____ cho chỗ trống. Mỗi dòng một đáp án, hoặc dán 您好 | 你好.',
-  ORDERING: 'Mỗi dòng một mảnh từ, hoặc dán 我 / 姓 / 王 như file Word. Điền câu đúng.',
-  ESSAY: 'Điền đáp án mẫu và tiêu chí chấm nếu có.',
-  LISTENING: 'Gắn file nghe tại đây. Không ghi tên file trong Word.',
-  IMAGE_BASED: 'Gắn ảnh tại đây, rồi chọn đáp án.',
-};
-
 const PROMPT_HINT: Record<QuestionType, string> = {
   SINGLE_CHOICE: 'Ví dụ: 你好吗？',
   MULTIPLE_CHOICE: 'Ví dụ: 玛丽会说哪些语言？',
@@ -46,6 +36,7 @@ const CHIP =
 
 export function NewQuestionComposer({
   assessmentId,
+  sectionId,
   mediaLibrary,
   onUploadMedia,
   onAdd,
@@ -54,6 +45,7 @@ export function NewQuestionComposer({
   saving = false,
 }: {
   assessmentId: string;
+  sectionId?: string | null;
   mediaLibrary: MediaItem[];
   onUploadMedia?: (file: File) => Promise<string>;
   onAdd: (input: {
@@ -61,7 +53,8 @@ export function NewQuestionComposer({
     prompt: string;
     payload: Record<string, unknown>;
     points: number;
-  }) => Promise<boolean>;
+    sectionId?: string | null;
+  }) => Promise<string | null>;
   onDirtyChange: (dirty: boolean) => void;
   disabled?: boolean;
   saving?: boolean;
@@ -70,28 +63,62 @@ export function NewQuestionComposer({
   const [prompt, setPrompt] = useState('');
   const [points, setPoints] = useState('1');
   const [payload, setPayload] = useState<Record<string, unknown>>(() => emptyPayload('SINGLE_CHOICE'));
+  const [promptError, setPromptError] = useState<string | null>(null);
+  const [pointsError, setPointsError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const promptRef = useRef<HTMLTextAreaElement | null>(null);
+  const pointsRef = useRef<HTMLInputElement | null>(null);
+
   const locked = disabled || saving;
   const dirty = Boolean(prompt.trim() || points !== '1' || JSON.stringify(payload) !== JSON.stringify(emptyPayload(qType)));
   useEffect(() => { onDirtyChange(dirty); }, [dirty, onDirtyChange]);
 
   const handleAdd = async () => {
+    setPromptError(null);
+    setPointsError(null);
+    setSubmitError(null);
+
+    const trimmedPrompt = prompt.trim();
+    if (!trimmedPrompt) {
+      setPromptError('Nội dung câu hỏi không được để trống');
+      promptRef.current?.focus();
+      promptRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
     const parsedPoints = Number(points);
-    const ok = await onAdd({
+    if (
+      !Number.isFinite(parsedPoints) ||
+      parsedPoints < 0.25 ||
+      parsedPoints > 1000 ||
+      Math.abs(parsedPoints * 4 - Math.round(parsedPoints * 4)) >= 1e-6
+    ) {
+      setPointsError('Điểm câu hỏi phải từ 0.25 đến 1000 và chia hết cho 0.25');
+      pointsRef.current?.focus();
+      pointsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+
+    const errMsg = await onAdd({
       type: qType,
-      prompt: prompt.trim(),
+      prompt: trimmedPrompt,
       payload,
-      points: Number.isFinite(parsedPoints) ? parsedPoints : 0,
+      points: parsedPoints,
+      ...(sectionId !== undefined ? { sectionId } : {}),
     });
-    if (ok) {
+    if (errMsg === null) {
       setPrompt('');
       setPoints('1');
       setPayload(emptyPayload(qType));
+    } else {
+      setSubmitError(errMsg);
     }
   };
 
   const pickType = (next: QuestionType) => {
     setQType(next);
     setPayload(emptyPayload(next));
+    setSubmitError(null);
   };
 
   const renderChips = (types: QuestionType[]) =>
@@ -115,49 +142,76 @@ export function NewQuestionComposer({
 
   return (
     <section aria-label="Thêm câu hỏi mới" className="min-w-0 space-y-2.5 border-t border-[var(--line)] pt-3">
-      <p className="text-xs font-medium text-[var(--ink-2)]">Chọn dạng câu, viết nội dung, rồi bấm Thêm câu.</p>
-      <div role="radiogroup" aria-label="Dạng câu" className="space-y-2">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--ink-3)]">
-          Câu chữ — giống file Word mẫu
-        </p>
+      <div role="radiogroup" aria-label="Dạng câu" className="space-y-1.5">
         <div className="flex flex-wrap gap-1.5">{renderChips(TEXT_TYPES)}</div>
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--ink-3)]">
-          Nghe / hình — gắn file tại đây
-        </p>
         <div className="flex flex-wrap gap-1.5">{renderChips(MEDIA_TYPES)}</div>
       </div>
-      <p className="text-xs text-[var(--ink-2)]">{TYPE_HINTS[qType]}</p>
       <label className="flex items-center gap-1.5 text-xs font-medium text-[var(--ink-2)]">
         <span>Điểm</span>
         <input
+          ref={pointsRef}
           type="number"
           min="0.25"
           step="0.25"
-          className={`${FIELD} w-24`}
+          className={`${FIELD} w-24 ${pointsError ? 'border-[var(--red)] focus:border-[var(--red)]' : ''}`}
           value={points}
-          onChange={(e) => setPoints(e.target.value)}
+          onChange={(e) => {
+            setPointsError(null);
+            setSubmitError(null);
+            setPoints(e.target.value);
+          }}
           aria-label="Điểm"
+          aria-invalid={Boolean(pointsError)}
           disabled={locked}
         />
       </label>
-      <textarea
-        className={`${FIELD} w-full`}
-        rows={2}
-        value={prompt}
-        onChange={(e) => setPrompt(e.target.value)}
-        placeholder={PROMPT_HINT[qType]}
-        aria-label="Nội dung câu hỏi"
-        disabled={locked}
-      />
+      {pointsError ? (
+        <p role="alert" className="text-xs font-medium text-[var(--red-ink)]">
+          {pointsError}
+        </p>
+      ) : null}
+      <div className="space-y-1">
+        <textarea
+          ref={promptRef}
+          className={`${FIELD} w-full ${promptError ? 'border-[var(--red)] focus:border-[var(--red)]' : ''}`}
+          rows={2}
+          value={prompt}
+          onChange={(e) => {
+            setPromptError(null);
+            setSubmitError(null);
+            setPrompt(e.target.value);
+          }}
+          placeholder={PROMPT_HINT[qType]}
+          aria-label="Nội dung câu hỏi"
+          aria-invalid={Boolean(promptError)}
+          disabled={locked}
+        />
+        {promptError ? (
+          <p role="alert" className="text-xs font-medium text-[var(--red-ink)]">
+            {promptError}
+          </p>
+        ) : null}
+      </div>
       <QuestionTypeFields
         type={qType}
         payload={payload}
-        onChange={setPayload}
+        onChange={(next) => {
+          setSubmitError(null);
+          setPayload(next);
+        }}
         disabled={locked}
         onUploadMedia={onUploadMedia}
         assessmentId={assessmentId}
         mediaLibrary={mediaLibrary}
       />
+      {submitError ? (
+        <div
+          role="alert"
+          className="rounded-lg border border-[var(--red)]/30 bg-[var(--red-soft)] px-3 py-2 text-xs font-medium text-[var(--red-ink)]"
+        >
+          {submitError}
+        </div>
+      ) : null}
       <button
         type="button"
         disabled={locked}

@@ -2,6 +2,7 @@ import type { AcademicLevel } from '@/lib/academic-level';
 
 export type AssessmentType = 'HOMEWORK' | 'MINI_TEST' | 'MIDTERM' | 'FINAL';
 export type AssessmentStatus = 'DRAFT' | 'PUBLISHED';
+export type MediaKind = 'IMAGE' | 'AUDIO';
 export type QuestionType =
   | 'SINGLE_CHOICE'
   | 'MULTIPLE_CHOICE'
@@ -28,8 +29,19 @@ export const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
   IMAGE_BASED: 'Kèm hình ảnh',
 };
 
+export interface TeacherAssessmentSectionDto {
+  id: string;
+  position: number;
+  title: string;
+  instructions: string | null;
+  mediaAssetId: string | null;
+  mediaKind: MediaKind | null;
+  maxListens: number | null;
+}
+
 export interface TeacherQuestionDto {
   id: string;
+  sectionId?: string | null;
   type: QuestionType;
   position: number;
   prompt: string;
@@ -55,6 +67,7 @@ export interface TeacherAssessmentDto {
   createdById: string;
   createdByName?: string;
   updatedAt: string;
+  sections?: TeacherAssessmentSectionDto[];
   questions?: TeacherQuestionDto[];
   recognizedCount?: number;
   needsReviewCount?: number;

@@ -123,8 +123,11 @@ export class AssignmentsController {
     @Param('assignmentId', ParseUUIDPipe) assignmentId: string,
     @Param('mediaId', ParseUUIDPipe) mediaId: string,
     @Query('questionId', new ParseUUIDPipe({ optional: true })) questionId?: string,
+    @Query('sectionId', new ParseUUIDPipe({ optional: true })) sectionId?: string,
   ) {
-    return this.submissions.streamAssignmentMedia(assignmentId, mediaId, actor, questionId);
+    return sectionId
+      ? this.submissions.streamAssignmentMedia(assignmentId, mediaId, actor, questionId, sectionId)
+      : this.submissions.streamAssignmentMedia(assignmentId, mediaId, actor, questionId);
   }
 
   @Post('submissions/:submissionId/reopen')

@@ -23,7 +23,13 @@ import {
   persistMediaBytes,
   unlinkStoredFile,
 } from './document-extract.js';
-import { collectPayloadMediaIds, remapPayloadMediaIds } from '../policies/payload-media.util.js';
+import { collectPayloadMediaIds } from '../policies/payload-media.util.js';
+import {
+  cloneAssessmentChildrenTx,
+  collectAssessmentMediaIds,
+  deleteOrphanAssessmentMediaTx,
+  FULL_ASSESSMENT_INCLUDE,
+} from './assessment-lifecycle.util.js';
 import { resolvePagination } from '../../../common/utils/pagination.util.js';
 import { toTeacherAssessmentDto } from '../mappers/assessment.mapper.js';
 import { AssessmentMediaAccessService } from './assessment-media-access.service.js';
@@ -34,7 +40,6 @@ import type {
   UpdateAssessmentDto,
 } from '../dto/assessments.dto.js';
 
-const QUESTIONS_ORDERED = { orderBy: { position: 'asc' as const } };
 const WITH_AUTHOR = {
   createdBy: { select: { fullName: true } },
   _count: { select: { classAssignments: true } },
@@ -67,7 +72,7 @@ export class AssessmentCrudService {
         durationMinutes: dto.durationMinutes ?? null,
         createdById: actorId,
       },
-      include: { questions: QUESTIONS_ORDERED, ...WITH_AUTHOR },
+      include: FULL_ASSESSMENT_INCLUDE,
     });
     return toTeacherAssessmentDto(created);
   }
@@ -110,10 +115,7 @@ export class AssessmentCrudService {
   }
 
   async getDetail(id: string, actor: AssessmentActor): Promise<TeacherAssessmentDto> {
-    const row = await this.prisma.assessment.findUnique({
-      where: { id },
-      include: { questions: QUESTIONS_ORDERED, ...WITH_AUTHOR },
-    });
+    const row = await this.prisma.assessment.findUnique({ where: { id }, include: FULL_ASSESSMENT_INCLUDE });
     assertCanViewAssessment(actor, row);
     return toTeacherAssessmentDto(row);
   }
@@ -132,7 +134,7 @@ export class AssessmentCrudService {
           ...(dto.description !== undefined ? { description: dto.description.trim() || null } : {}),
           ...(dto.durationMinutes !== undefined ? { durationMinutes: dto.durationMinutes } : {}),
         },
-        include: { questions: QUESTIONS_ORDERED, ...WITH_AUTHOR },
+        include: FULL_ASSESSMENT_INCLUDE,
       });
       return toTeacherAssessmentDto(updated);
     });
@@ -148,8 +150,9 @@ export class AssessmentCrudService {
         throw new ConflictException('Đề đã phát hành, chỉ được nhân bản bản mới');
       }
       const assets = await tx.mediaAsset.findMany({ where: { assessmentId: id }, select: { storageKey: true } });
-      await tx.mediaAsset.deleteMany({ where: { assessmentId: id } });
       await tx.question.deleteMany({ where: { assessmentId: id } });
+      await tx.assessmentSection?.deleteMany?.({ where: { assessmentId: id } });
+      await tx.mediaAsset.deleteMany({ where: { assessmentId: id } });
       await tx.assessment.delete({ where: { id } });
       const keys = assets.map((m) => m.storageKey);
       if (existing.originalStorageKey) keys.push(existing.originalStorageKey);
@@ -161,10 +164,14 @@ export class AssessmentCrudService {
   async duplicate(id: string, actor: AssessmentActor): Promise<TeacherAssessmentDto> {
     const source = await this.prisma.assessment.findUnique({
       where: { id },
-      include: { questions: QUESTIONS_ORDERED },
+      include: {
+        sections: { orderBy: { position: 'asc' } },
+        questions: { orderBy: { position: 'asc' } },
+      },
     });
     assertCanViewAssessment(actor, source);
-    const referencedIds = [...new Set(source.questions.flatMap((q) => collectPayloadMediaIds(q.payload)))];
+    const sourceSections = source.sections ?? [];
+    const referencedIds = collectAssessmentMediaIds(source.questions, sourceSections);
     const sourceAssets = await this.prisma.mediaAsset.findMany({
       where: { OR: [{ assessmentId: id }, { assessmentId: null, id: { in: referencedIds } }] },
       orderBy: { createdAt: 'asc' },
@@ -173,12 +180,20 @@ export class AssessmentCrudService {
     try {
       return await this.prisma.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT id FROM "assessments" WHERE id = ${id} FOR SHARE`;
-        const fresh = await tx.assessment.findUnique({ where: { id }, include: { questions: QUESTIONS_ORDERED } });
+        const fresh = await tx.assessment.findUnique({
+          where: { id },
+          include: {
+            sections: { orderBy: { position: 'asc' } },
+            questions: { orderBy: { position: 'asc' } },
+          },
+        });
         assertCanViewAssessment(actor, fresh);
+        const freshSections = fresh.sections ?? [];
         const clonedIds = new Set(clonedAssets.map(({ asset }) => asset.id));
         if (
           fresh.originalStorageKey !== source.originalStorageKey ||
           (fresh.originalStorageKey && !originalKey) ||
+          freshSections.some((s) => s.mediaAssetId && !clonedIds.has(s.mediaAssetId)) ||
           fresh.questions.some((q) => collectPayloadMediaIds(q.payload).some((mediaId) => !clonedIds.has(mediaId)))
         ) {
           throw new ConflictException('Không thể sao chép đầy đủ tệp của đề. Vui lòng kiểm tra tệp và thử lại');
@@ -195,27 +210,8 @@ export class AssessmentCrudService {
             createdById: actor.id,
           },
         });
-        const idMap = new Map<string, string>();
-        for (const { asset, destKey } of clonedAssets) {
-          const created = await tx.mediaAsset.create({
-            data: { kind: asset.kind, mime: asset.mime, sizeBytes: asset.sizeBytes, storageKey: destKey, assessmentId: copy.id },
-          });
-          idMap.set(asset.id, created.id);
-        }
-        if (fresh.questions.length > 0) {
-          await tx.question.createMany({
-            data: fresh.questions.map((q, i) => ({
-              assessmentId: copy.id,
-              type: q.type,
-              position: i + 1,
-              prompt: q.prompt,
-              payload: remapPayloadMediaIds(q.payload, idMap) as Prisma.InputJsonValue,
-              points: q.points,
-              needsReview: q.needsReview,
-            })),
-          });
-        }
-        const full = await tx.assessment.findUnique({ where: { id: copy.id }, include: { questions: QUESTIONS_ORDERED, ...WITH_AUTHOR } });
+        await cloneAssessmentChildrenTx(tx, copy.id, clonedAssets, freshSections, fresh.questions);
+        const full = await tx.assessment.findUnique({ where: { id: copy.id }, include: FULL_ASSESSMENT_INCLUDE });
         return toTeacherAssessmentDto(full!);
       });
     } catch (err) {
@@ -227,10 +223,7 @@ export class AssessmentCrudService {
   async publish(id: string, actor: AssessmentActor): Promise<TeacherAssessmentDto> {
     const { dto, orphanKeys } = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "assessments" WHERE id = ${id} FOR UPDATE`;
-      const existing = await tx.assessment.findUnique({
-        where: { id },
-        include: { questions: QUESTIONS_ORDERED, ...WITH_AUTHOR },
-      });
+      const existing = await tx.assessment.findUnique({ where: { id }, include: FULL_ASSESSMENT_INCLUDE });
       if (!existing) throw new NotFoundException('Không tìm thấy đề');
       assertCanMutateAssessment(actor, existing.createdById);
       if (existing.status === AssessmentStatus.PUBLISHED || existing.isLocked) {
@@ -250,24 +243,13 @@ export class AssessmentCrudService {
         this.assertPublishableEssay(q.type, q.payload);
       }
 
-      const referencedIds = [...new Set(existing.questions.flatMap((q) => collectPayloadMediaIds(q.payload)))];
-      const orphanWhere: Prisma.MediaAssetWhereInput = referencedIds.length > 0
-        ? { assessmentId: id, id: { notIn: referencedIds } }
-        : { assessmentId: id };
-      const orphans = await tx.mediaAsset.findMany({ where: orphanWhere, select: { id: true, storageKey: true } });
-      if (orphans.length > 0) {
-        await tx.mediaAsset.deleteMany({ where: { id: { in: orphans.map((m) => m.id) } } });
-      }
-
+      const orphanKeys = await deleteOrphanAssessmentMediaTx(tx, id, existing.questions, existing.sections ?? []);
       const updated = await tx.assessment.update({
         where: { id },
         data: { status: AssessmentStatus.PUBLISHED },
-        include: { questions: QUESTIONS_ORDERED, ...WITH_AUTHOR },
+        include: FULL_ASSESSMENT_INCLUDE,
       });
-      return {
-        dto: toTeacherAssessmentDto(updated),
-        orphanKeys: orphans.map((m) => m.storageKey).filter(Boolean),
-      };
+      return { dto: toTeacherAssessmentDto(updated), orphanKeys };
     });
     if (orphanKeys.length > 0) {
       await Promise.all(orphanKeys.map(unlinkStoredFile));

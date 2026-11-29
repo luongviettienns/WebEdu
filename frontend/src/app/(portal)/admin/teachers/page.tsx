@@ -122,15 +122,9 @@ function AdminTeachersContent({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--line)] pb-4">
         <div>
-          <div className="font-han text-xs tracking-widest text-[var(--red)] uppercase mb-1">
-            教师管理 · ĐỘI NGŨ GIÁO VIÊN
-          </div>
           <h1 className="text-2xl font-bold tracking-tight text-[var(--ink)]">
             Quản Lý Tài Khoản Giáo Viên
           </h1>
-          <p className="mt-1 text-sm text-[var(--ink-2)] font-normal">
-            Quản lý danh sách giáo viên, chuyên môn và trạng thái giảng dạy.
-          </p>
         </div>
         <button
           type="button"

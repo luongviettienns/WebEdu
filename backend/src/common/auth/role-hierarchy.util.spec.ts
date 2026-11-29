@@ -72,7 +72,7 @@ describe('Role Hierarchy & RBAC Utilities (FUNC-009 & FUNC-013)', () => {
 
   it('returns correct default redirect path for each effective role (FUNC-003)', () => {
     expect(getDefaultRedirectByRole(Role.STUDENT)).toBe('/student/overview');
-    expect(getDefaultRedirectByRole(Role.TEACHER)).toBe('/teacher/classes');
+    expect(getDefaultRedirectByRole(Role.TEACHER)).toBe('/teacher/overview');
     expect(getDefaultRedirectByRole(Role.ADMIN)).toBe('/admin/students');
     expect(getDefaultRedirectByRole(Role.SUPERADMIN)).toBe('/superadmin/settings');
   });

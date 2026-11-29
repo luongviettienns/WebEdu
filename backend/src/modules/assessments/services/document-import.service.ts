@@ -9,9 +9,10 @@ import {
 } from '../policies/assessment-access.policy.js';
 import { assertSafeDocxZip, assertSafeUpload, detectSafeImageMime } from '../policies/media-upload.policy.js';
 import {
-  parseImportedQuestions,
+  parseImportedDocument,
   type ExtractedImage,
   type ParsedDraftQuestion,
+  type ParsedImportedSection,
 } from '../policies/document-import.parser.js';
 import { toTeacherAssessmentDto } from '../mappers/assessment.mapper.js';
 import {
@@ -163,7 +164,7 @@ export class DocumentImportService implements OnModuleInit {
       throw new BadRequestException('Không nhận diện được câu hỏi nào');
     }
 
-    const parsed = parseImportedQuestions(extracted.text);
+    const { sections, questions: parsed } = parseImportedDocument(extracted.text);
     if (parsed.length === 0) {
       throw new BadRequestException('Không nhận diện được câu hỏi nào');
     }
@@ -205,6 +206,7 @@ export class DocumentImportService implements OnModuleInit {
             level: dto.level,
             originalFileName: filename,
             originalStorageKey,
+            sections,
             questions: parsed,
             images,
           }),
@@ -222,7 +224,11 @@ export class DocumentImportService implements OnModuleInit {
   ): Promise<TeacherAssessmentDto & { recognizedCount: number; needsReviewCount: number; summary: string }> {
     const row = await this.prisma.assessment.findUnique({
       where: { id },
-      include: { questions: QUESTIONS_ORDERED, createdBy: { select: { fullName: true } } },
+      include: {
+        sections: { orderBy: { position: 'asc' }, include: { mediaAsset: { select: { kind: true } } } },
+        questions: QUESTIONS_ORDERED,
+        createdBy: { select: { fullName: true } },
+      },
     });
     assertCanViewAssessment(actor, row);
     const dto = toTeacherAssessmentDto(row);
@@ -244,6 +250,7 @@ export class DocumentImportService implements OnModuleInit {
       level: AcademicLevel;
       originalFileName: string;
       originalStorageKey: string;
+      sections: ParsedImportedSection[];
       questions: ParsedDraftQuestion[];
       images: Array<ExtractedImage & { storageKey: string }>;
     },
@@ -259,9 +266,24 @@ export class DocumentImportService implements OnModuleInit {
       },
     });
 
+    const sectionIds: string[] = [];
+    for (let i = 0; i < input.sections.length; i += 1) {
+      const s = input.sections[i]!;
+      const createdSection = await tx.assessmentSection.create({
+        data: {
+          assessmentId: assessment.id,
+          position: i + 1,
+          title: s.title.slice(0, 200),
+          instructions: s.instructions,
+        },
+      });
+      sectionIds.push(createdSection.id);
+    }
+
     await tx.question.createMany({
       data: input.questions.map((q, i) => ({
         assessmentId: assessment.id,
+        sectionId: q.sectionIndex !== undefined ? (sectionIds[q.sectionIndex] ?? null) : null,
         type: q.type,
         position: i + 1,
         prompt: q.prompt.slice(0, 5000),

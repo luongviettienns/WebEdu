@@ -46,7 +46,7 @@ test.describe('Phase 5 — Question bank & import review', () => {
     const levelSelect = page.getByLabel('Cấp độ');
     const levelValue = await levelSelect.locator('option').nth(1).getAttribute('value');
     if (levelValue) await levelSelect.selectOption(levelValue);
-    await expect(page.getByText(/Bước tiếp theo:/)).toBeVisible();
+    await expect(page.getByText(/Lưu nháp để bắt đầu/)).toBeVisible();
     await page.getByRole('button', { name: 'Lưu nháp' }).click();
 
     await page.getByLabel('Nội dung câu hỏi').fill('你好吗？');

@@ -112,7 +112,7 @@ export async function publishAssessment(id: string): Promise<TeacherAssessmentDt
 
 export async function addQuestion(
   assessmentId: string,
-  payload: { type: QuestionType; prompt: string; payload: Record<string, unknown>; points: number },
+  payload: { type: QuestionType; prompt: string; payload: Record<string, unknown>; points: number; sectionId?: string | null },
 ): Promise<TeacherQuestionDto> {
   return requestJson<TeacherQuestionDto>(`/assessments/${encodeURIComponent(assessmentId)}/questions`, {
     method: 'POST',

@@ -24,15 +24,9 @@ function ProfilePageContent({
   return (
     <div className="space-y-6">
       <div className="border-b border-[var(--line)] pb-4">
-        <div className="font-han text-xs tracking-widest text-[var(--red)] uppercase mb-1">
-          个人档案 · HỒ SƠ CÁ NHÂN
-        </div>
         <h1 className="text-2xl font-bold tracking-tight text-[var(--ink)]">
           Hồ Sơ Cá Nhân & Bảo Mật Tài Khoản
         </h1>
-        <p className="mt-1 text-sm text-[var(--ink-2)]">
-          Quản lý thông tin liên hệ cá nhân và thiết lập mật khẩu đăng nhập an toàn
-        </p>
       </div>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">

@@ -18,6 +18,12 @@ const SUPERADMIN_SETTINGS_ITEM: NavItem = {
   han: '系统',
 };
 
+const TEACHER_OVERVIEW_ITEM: NavItem = {
+  href: '/teacher/overview',
+  label: 'Tổng quan',
+  han: '概览',
+};
+
 const TEACHER_CLASS_ITEM: NavItem = {
   href: '/teacher/classes',
   label: 'Lớp học phụ trách',
@@ -73,7 +79,7 @@ function buildAdminSectionItems({
     { href: '/admin/schedule-logs', label: 'Nhật ký đổi lịch', han: '日志' },
     { href: '/admin/teachers', label: 'Giáo viên', han: '教师' },
     ...(includeAssessments ? [TEACHER_ASSESSMENT_ITEM] : []),
-    ...(includeTeacherPersonal ? [TEACHER_CLASS_ITEM, TEACHER_SCHEDULE_ITEM] : []),
+    ...(includeTeacherPersonal ? [TEACHER_OVERVIEW_ITEM, TEACHER_CLASS_ITEM, TEACHER_SCHEDULE_ITEM] : []),
   ];
 }
 
@@ -167,7 +173,7 @@ export function getGroupedNavLinks(
         [
           {
             title: 'GIẢNG DẠY',
-            items: [TEACHER_CLASS_ITEM, TEACHER_SCHEDULE_ITEM, TEACHER_ASSESSMENT_ITEM],
+            items: [TEACHER_OVERVIEW_ITEM, TEACHER_CLASS_ITEM, TEACHER_SCHEDULE_ITEM, TEACHER_ASSESSMENT_ITEM],
           },
         ],
         hasStudentRole,
@@ -191,7 +197,13 @@ export function resolveActiveRoleView(
   if (!hasAdminTeacherSwitch) {
     return effectiveRole;
   }
-  if (pathname.startsWith('/teacher/classes') || pathname.startsWith('/teacher/schedules')) {
+  if (
+    pathname.startsWith('/teacher/overview') ||
+    pathname.startsWith('/teacher/classes') ||
+    pathname.startsWith('/teacher/schedules') ||
+    pathname.startsWith('/teacher/assessments') ||
+    pathname.startsWith('/teacher/assignments')
+  ) {
     return 'TEACHER';
   }
   if (pathname.startsWith('/admin')) {

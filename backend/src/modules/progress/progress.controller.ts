@@ -8,6 +8,7 @@ import { AdminOverviewQueryDto, GetStudentProgressQueryDto } from './dto/progres
 import { AdminOverviewService } from './services/admin-overview.service.js';
 import { ClassProgressService } from './services/class-progress.service.js';
 import { StudentProgressService } from './services/student-progress.service.js';
+import { TeacherOverviewService } from './services/teacher-overview.service.js';
 
 @ApiTags('Progress')
 @Controller()
@@ -16,6 +17,7 @@ export class ProgressController {
     private readonly studentProgressService: StudentProgressService,
     private readonly classProgressService: ClassProgressService,
     private readonly adminOverviewService: AdminOverviewService,
+    private readonly teacherOverviewService: TeacherOverviewService,
   ) {}
 
   @Get('progress/me')
@@ -46,5 +48,12 @@ export class ProgressController {
     @Query() query: AdminOverviewQueryDto,
   ) {
     return this.adminOverviewService.getOverview(actor, query);
+  }
+
+  @Get('progress/teacher-overview')
+  @Roles(Role.TEACHER, Role.ADMIN)
+  @ApiOperation({ summary: 'Tổng quan giảng dạy, điểm danh, chấm bài và lịch dạy cho Giáo viên' })
+  getTeacherOverview(@CurrentUser() actor: AuthenticatedUser) {
+    return this.teacherOverviewService.getOverview(actor);
   }
 }

@@ -27,16 +27,9 @@ function SuperadminSettingsContent({
   return (
     <div className="space-y-8">
       <div className="border-b border-[var(--line)] pb-4">
-        <div className="font-han text-xs tracking-widest text-[var(--red)] uppercase mb-1">
-          系统运营 · VẬN HÀNH HỆ THỐNG
-        </div>
         <h1 className="text-2xl font-bold tracking-tight text-[var(--ink)]">
           Vận Hành Hệ Thống (Superadmin)
         </h1>
-        <p className="mt-1 text-sm text-[var(--ink-2)]">
-          Quản lý tài khoản quản trị, gán đa vai trò, cấu hình thương hiệu
-          trung tâm và giám sát nhật ký hệ thống
-        </p>
       </div>
 
       <SystemUsersSection

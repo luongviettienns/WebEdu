@@ -247,12 +247,13 @@ test.describe('Phase 2 Browser QA — Auth, Users & RBAC (Desktop & Mobile)', ()
     const { pageErrors } = attachErrorGuards(page);
 
     await loginThroughUi(page, 'teacher.lan@webedu.vn');
-    await expect(page).toHaveURL(/\/teacher\/classes/);
+    await expect(page).toHaveURL(/\/teacher\/overview/);
+    await expect(
+      page.getByRole('heading', { name: 'Tổng Quan Giảng Dạy' }),
+    ).toBeVisible();
+    await page.goto('/teacher/classes');
     await expect(
       page.getByRole('heading', { name: 'Lớp Học Phụ Trách' }),
-    ).toBeVisible();
-    await expect(
-      page.locator('main').getByText(/Trương Mỹ Lan.*张美兰/),
     ).toBeVisible();
 
     await page.goto('/profile');

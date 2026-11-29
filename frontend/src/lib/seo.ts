@@ -91,6 +91,7 @@ const EXACT_ROUTE_TITLES: Readonly<Record<string, string>> = {
   '/admin/teachers': 'Quản lý giáo viên',
   '/admin/schedules': 'Lịch học & Điểm danh',
   '/admin/schedule-logs': 'Lịch sử thay đổi lịch học',
+  '/teacher/overview': 'Tổng quan giảng dạy',
   '/teacher/classes': 'Lớp học phụ trách',
   '/teacher/assessments': 'Ngân hàng đề',
   '/teacher/schedules': 'Lịch dạy & Điểm danh',

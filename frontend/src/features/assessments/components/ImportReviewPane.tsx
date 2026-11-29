@@ -2,16 +2,15 @@
 
 import React, { useEffect, useState } from 'react';
 import { downloadOriginal } from '@/features/assessments/api/assessments.api';
-import { AssessmentQuestionCard } from '@/features/assessments/components/AssessmentQuestionCard';
-import { NewQuestionComposer } from '@/features/assessments/components/NewQuestionComposer';
 import { OriginalPaperPreview } from '@/features/assessments/components/OriginalPaperPreview';
+import { SectionedQuestionsEditor } from '@/features/assessments/components/SectionedQuestionsEditor';
 import { ConfirmDialog } from '@/features/common/components/ConfirmDialog';
 import { useConfirmAssessmentLeave } from '@/features/assessments/hooks/useConfirmAssessmentLeave';
 import { useAssessmentWorkspace } from '@/features/assessments/hooks/useAssessments';
+import { useAssessmentSections } from '@/features/assessments/hooks/useAssessmentSections';
 import {
   canAutoMatchMediaSlots,
   computeAutoMatchedMediaUpdates,
-  draftFromQuestion,
 } from '@/features/assessments/utils/question-payload';
 
 const FIELD =
@@ -27,6 +26,14 @@ export function ImportReviewPane({
   onPublished: () => void;
 }) {
   const ws = useAssessmentWorkspace(assessmentId, 'review');
+  const sec = useAssessmentSections({
+    detail: ws.detail,
+    setDetail: ws.setDetail,
+    setError: ws.setError,
+    setSaved: ws.setSaved,
+    setSaving: ws.setSaving,
+    replaceQuestion: ws.replaceQuestion,
+  });
   const [onlyReview, setOnlyReview] = useState(false);
   const [reviewCursor, setReviewCursor] = useState(0);
   const [autoMatchNotice, setAutoMatchNotice] = useState('');
@@ -235,39 +242,30 @@ export function ImportReviewPane({
           />
         </div>
         <div className="min-w-0 space-y-3 lg:col-span-7">
-          {visibleQuestions.map((q) => {
-            const index = ws.questions.findIndex((item) => item.id === q.id);
-            return (
-              <AssessmentQuestionCard
-                key={q.id}
-                question={q}
-                draft={ws.drafts[q.id] ?? draftFromQuestion(q)}
-                index={index}
-                total={ws.questions.length}
-                preview={ws.preview}
-                disabled={ws.isLocked || ws.preview}
-                saving={ws.saving}
-                assessmentId={assessmentId}
-                mediaLibrary={ws.library}
-                onUploadMedia={ws.handleUpload}
-                onDraftChange={ws.setQuestionDraft}
-                onSave={(row, patch) => void ws.handlePatchQuestion(row, patch, 'Đã lưu câu hỏi')}
-                onConfirm={(row, patch) => void ws.handlePatchQuestion(row, patch)}
-                onMove={(idx, delta) => void ws.handleMove(idx, delta)}
-                onDelete={(row) => void ws.handleDelete(row)}
-                onValidationError={ws.setError}
-              />
-            );
-          })}
-          {!ws.preview && ws.detail ? (
-            <NewQuestionComposer
+          {ws.detail ? (
+            <SectionedQuestionsEditor
               assessmentId={assessmentId}
+              sections={sec.sections}
+              allQuestions={ws.questions}
+              visibleQuestions={visibleQuestions}
+              drafts={ws.drafts}
+              preview={ws.preview}
+              disabled={ws.isLocked || ws.preview}
+              saving={ws.saving}
               mediaLibrary={ws.library}
               onUploadMedia={ws.handleUpload}
-              onAdd={ws.handleAddQuestion}
-              onDirtyChange={setComposerDirty}
-              disabled={ws.isLocked}
-              saving={ws.saving}
+              onAddSection={() => void sec.handleAddSection()}
+              onUpdateSection={sec.handleUpdateSection}
+              onDeleteSection={(sid) => void sec.handleDeleteSection(sid)}
+              onMoveSection={(idx, delta) => void sec.handleMoveSection(idx, delta)}
+              onAssignQuestionSection={(qid, sid) => void sec.handleAssignQuestionSection(qid, sid)}
+              onDraftChange={ws.setQuestionDraft}
+              onSaveQuestion={(row, patch) => void ws.handlePatchQuestion(row, patch, 'Đã lưu câu hỏi')}
+              onConfirmQuestion={(row, patch) => void ws.handlePatchQuestion(row, patch)}
+              onMoveQuestion={(idx, delta) => void ws.handleMove(idx, delta)}
+              onDeleteQuestion={(row) => void ws.handleDelete(row)}
+              onAddQuestion={ws.handleAddQuestion}
+              onComposerDirtyChange={setComposerDirty}
             />
           ) : null}
         </div>

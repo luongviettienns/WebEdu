@@ -517,7 +517,8 @@ model Assessment {
   createdAt          DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  createdBy        User              @relation("AssessmentAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+  createdBy        User                @relation("AssessmentAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+  sections         AssessmentSection[]
   questions        Question[]
   mediaAssets      MediaAsset[]
   classAssignments ClassAssignment[]
@@ -527,9 +528,30 @@ model Assessment {
   @@map("assessments")
 }
 
+model AssessmentSection {
+  id           String   @id @default(uuid())
+  assessmentId String   @map("assessment_id")
+  position     Int
+  title        String   @db.VarChar(200)
+  instructions String?  @db.VarChar(2000)
+  mediaAssetId String?  @map("media_asset_id")
+  maxListens   Int?     @map("max_listens")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  assessment Assessment  @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  mediaAsset MediaAsset? @relation(fields: [mediaAssetId], references: [id], onDelete: SetNull)
+  questions  Question[]
+
+  @@unique([assessmentId, position])
+  @@index([assessmentId])
+  @@map("assessment_sections")
+}
+
 model Question {
   id           String       @id @default(uuid())
   assessmentId String       @map("assessment_id")
+  sectionId    String?      @map("section_id")
   type         QuestionType
   position     Int
   prompt       String       @db.Text
@@ -540,11 +562,13 @@ model Question {
   updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   assessment        Assessment         @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+  section           AssessmentSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
   media             QuestionMedia[]
   submissionAnswers SubmissionAnswer[]
 
   @@unique([assessmentId, position])
   @@index([assessmentId])
+  @@index([sectionId])
   @@map("questions")
 }
 
@@ -557,8 +581,9 @@ model MediaAsset {
   assessmentId String?   @map("assessment_id")
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  assessment Assessment?    @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+  assessment Assessment?         @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
   questions  QuestionMedia[]
+  sections   AssessmentSection[]
 
   @@index([assessmentId])
   @@map("media_assets")

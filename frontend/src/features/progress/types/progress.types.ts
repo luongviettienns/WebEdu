@@ -187,3 +187,47 @@ export interface AdminOverviewResponseDto {
     teachers: Array<{ id: string; fullName: string }>;
   };
 }
+
+export interface TeacherOverviewKpiDto {
+  todaySessionsCount: number;
+  missedAttendanceCount: number;
+  pendingGradingCount: number;
+  completedSessionsThisMonth: number;
+}
+
+export interface TeacherOverviewClassRowDto {
+  classId: string;
+  classCode: string;
+  level: AcademicLevel;
+  levelLabel: string;
+  status: ClassStatus;
+  enrolledCount: number;
+  completedSessionsCount: number;
+  totalSessions: number;
+  remainingSessionsCount: number;
+  progressPercent: number;
+  missedAttendanceCount: number;
+  pendingGradingCount: number;
+  nextSession: ClassNextSessionDto | null;
+}
+
+export interface TeacherOverviewActionItemDto {
+  id: string;
+  kind: 'MISSED_ATTENDANCE' | 'PENDING_GRADING';
+  classId: string;
+  classCode: string;
+  title: string;
+  subtitle: string;
+  href: string;
+  dateIso: string;
+  count: number;
+}
+
+export interface TeacherOverviewResponseDto {
+  todayDate: string;
+  kpis: TeacherOverviewKpiDto;
+  classes: TeacherOverviewClassRowDto[];
+  actionItems: TeacherOverviewActionItemDto[];
+  todaySessions: AdminOverviewSessionDto[];
+  upcomingSessions: AdminOverviewSessionDto[];
+}

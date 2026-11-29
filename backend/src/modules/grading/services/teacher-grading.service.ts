@@ -20,6 +20,7 @@ import type {
 } from '../grading.types.js';
 import {
   toGradeAuditLogItemDto,
+  toGradingSectionDto,
   toGradingTrackerAssignmentDto,
   toTeacherGradingQuestionDetail,
 } from '../mappers/grading-result.mapper.js';
@@ -40,6 +41,7 @@ import {
 
 const QUESTION_SELECT_FOR_GRADING = {
   id: true,
+  sectionId: true,
   position: true,
   type: true,
   prompt: true,
@@ -69,6 +71,10 @@ export class TeacherGradingService {
               select: {
                 title: true,
                 type: true,
+                sections: {
+                  orderBy: { position: 'asc' },
+                  include: { mediaAsset: { select: { kind: true } } },
+                },
                 questions: { orderBy: { position: 'asc' }, select: QUESTION_SELECT_FOR_GRADING },
               },
             },
@@ -141,6 +147,7 @@ export class TeacherGradingService {
       assignment: toGradingTrackerAssignmentDto(submission.classAssignment,
         cls.status === 'ACTIVE' || cls.status === 'UPCOMING'),
       student: submission.student,
+      sections: (submission.classAssignment.assessment.sections ?? []).map(toGradingSectionDto),
       questions: questions.map((q) => toTeacherGradingQuestionDetail(q, answerByQuestion.get(q.id))),
       auditLogs: submission.gradeAuditLogs.map(toGradeAuditLogItemDto),
       navigation: resolveNavNeighbors(siblingSubs.map((s) => s.id), submission.id),

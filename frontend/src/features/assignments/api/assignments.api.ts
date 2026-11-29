@@ -205,7 +205,15 @@ export async function getMySubmittedAssignment(
   );
 }
 
-export function getAssignmentMediaUrl(assignmentId: string, mediaId: string, questionId?: string): string {
-  const questionQuery = questionId ? "?questionId=" + encodeURIComponent(questionId) : "";
-  return `${API_BASE_URL}/assignments/${encodeURIComponent(assignmentId)}/media/${encodeURIComponent(mediaId)}${questionQuery}`;
+export function getAssignmentMediaUrl(
+  assignmentId: string,
+  mediaId: string,
+  questionId?: string,
+  sectionId?: string,
+): string {
+  const params = new URLSearchParams();
+  if (questionId) params.set('questionId', questionId);
+  if (sectionId) params.set('sectionId', sectionId);
+  const qs = params.toString();
+  return `${API_BASE_URL}/assignments/${encodeURIComponent(assignmentId)}/media/${encodeURIComponent(mediaId)}${qs ? `?${qs}` : ''}`;
 }

@@ -1,4 +1,4 @@
-import type { AcademicLevel, AssessmentType, QuestionType, SubmissionStatus } from '@prisma/client';
+import type { AcademicLevel, AssessmentType, MediaKind, QuestionType, SubmissionStatus } from '@prisma/client';
 
 export type AssignmentDisplayStatus = 'NOT_STARTED' | SubmissionStatus;
 
@@ -101,8 +101,20 @@ export interface SanitizedOptionDto {
   imageMediaId?: string;
 }
 
+export interface StudentExamSectionDto {
+  id: string;
+  position: number;
+  title: string;
+  instructions: string | null;
+  mediaAssetId: string | null;
+  mediaKind: MediaKind | null;
+  maxListens: number | null;
+  audioPlayCount: number;
+}
+
 export interface SanitizedQuestionDto {
   id: string;
+  sectionId: string | null;
   position: number;
   type: QuestionType;
   prompt: string;
@@ -141,6 +153,7 @@ export interface StudentExamSessionDto {
     autoSubmitted: boolean;
     dueAtOverride: string | null;
   };
+  sections: StudentExamSectionDto[];
   questions: SanitizedQuestionDto[];
   answers: StudentSubmissionAnswerDto[];
 }

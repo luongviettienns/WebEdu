@@ -25,6 +25,7 @@ const EXPECTED_INTERFACES = [
   'StudentAssignmentListItemDto',
   'SanitizedOptionDto',
   'SanitizedQuestionDto',
+  'StudentExamSectionDto',
   'StudentSubmissionAnswerDto',
   'StudentExamSessionDto',
   'SupersededAttemptDto',

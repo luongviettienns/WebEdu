@@ -101,6 +101,7 @@ function createSampleQuestions(): SanitizedQuestionDto[] {
   return [
     {
       id: 'q-single',
+      sectionId: null,
       position: 1,
       type: 'SINGLE_CHOICE',
       prompt: 'Single choice',
@@ -112,6 +113,7 @@ function createSampleQuestions(): SanitizedQuestionDto[] {
     },
     {
       id: 'q-multi',
+      sectionId: null,
       position: 2,
       type: 'MULTIPLE_CHOICE',
       prompt: 'Multi choice',
@@ -124,6 +126,7 @@ function createSampleQuestions(): SanitizedQuestionDto[] {
     },
     {
       id: 'q-order',
+      sectionId: null,
       position: 3,
       type: 'ORDERING',
       prompt: 'Order tokens',
@@ -132,6 +135,7 @@ function createSampleQuestions(): SanitizedQuestionDto[] {
     },
     {
       id: 'q-fill',
+      sectionId: null,
       position: 4,
       type: 'FILL_BLANK',
       prompt: 'Fill blank',
@@ -140,6 +144,7 @@ function createSampleQuestions(): SanitizedQuestionDto[] {
     },
     {
       id: 'q-essay',
+      sectionId: null,
       position: 5,
       type: 'ESSAY',
       prompt: 'Essay',
@@ -148,6 +153,7 @@ function createSampleQuestions(): SanitizedQuestionDto[] {
     },
     {
       id: 'q-listen-opt',
+      sectionId: null,
       position: 6,
       type: 'LISTENING',
       prompt: 'Listening options',
@@ -162,6 +168,7 @@ function createSampleQuestions(): SanitizedQuestionDto[] {
     },
     {
       id: 'q-listen-text',
+      sectionId: null,
       position: 7,
       type: 'LISTENING',
       prompt: 'Listening text',
@@ -171,6 +178,7 @@ function createSampleQuestions(): SanitizedQuestionDto[] {
     },
     {
       id: 'q-img-opt',
+      sectionId: null,
       position: 8,
       type: 'IMAGE_BASED',
       prompt: 'Image multi',
@@ -184,6 +192,7 @@ function createSampleQuestions(): SanitizedQuestionDto[] {
     },
     {
       id: 'q-img-text',
+      sectionId: null,
       position: 9,
       type: 'IMAGE_BASED',
       prompt: 'Image text',
@@ -261,6 +270,7 @@ function createSessionDto(overrides?: {
       autoSubmitted: false,
       dueAtOverride: null,
     },
+    sections: [],
     questions,
     answers: overrides?.answers ?? [
       {
@@ -908,6 +918,7 @@ test.describe('Exam Draft Security, Bounded Merge & Transport Sync', () => {
   test('BUG-QA-01 & BUG-QA-07: persists LISTENING audioPlayCount across F5 reload and merges lightweight autosave responses', () => {
     const listeningQuestion: SanitizedQuestionDto = {
       id: 'q-listen',
+      sectionId: null,
       position: 1,
       type: 'LISTENING',
       prompt: 'Nghe đoạn hội thoại',

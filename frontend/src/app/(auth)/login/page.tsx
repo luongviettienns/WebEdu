@@ -95,9 +95,9 @@ export default function LoginPage() {
       {/* Cột Trái Nghệ Thuật Thư Họa Á Đông (Desktop >= 1024px) */}
       <AuthArtSide />
 
-      {/* Cột Phải Form Đăng Nhập */}
-      <main className="relative z-10 w-full lg:w-1/2 flex items-center justify-center p-4 sm:p-6 lg:p-8">
-        <div className="w-full max-w-[420px]">
+      {/* Cột Phải Form Đăng Nhập (~67%, căn giữa tuyệt đối trên mọi màn hình) */}
+      <main className="relative z-10 w-full lg:w-[65%] xl:w-[67%] flex items-center justify-center p-4 sm:p-6 lg:p-8">
+        <div className="w-full max-w-[440px]">
           {/* Mobile-only Branding Header */}
           <div data-bamboo-clear className="lg:hidden flex flex-col items-center text-center mb-3">
             <Link href="/login" aria-label={`Đăng nhập ${centerName}`} className="flex items-center gap-2 mb-2">
@@ -111,30 +111,29 @@ export default function LoginPage() {
                   className="h-12 w-12 rounded-lg border border-[var(--line)] bg-white object-contain p-1 shadow-xs"
                 />
               ) : (
-                <div className="seal" aria-hidden="true">
-                  汉
-                </div>
+                <Image
+                  src="/images/nihao-coc-bien.png"
+                  alt={centerName}
+                  width={44}
+                  height={56}
+                  unoptimized
+                  className="h-14 w-auto object-contain"
+                />
               )}
             </Link>
             <p className="text-base font-bold tracking-tight text-[var(--ink)]">
               {centerName}
             </p>
             <p className="text-xs text-[var(--ink-2)] mt-0.5 font-normal">
-              Hệ thống Quản trị & Học tập HSK
+              Nihao <span lang="zh-Hans" className="font-han font-semibold">汉语小站</span>
             </p>
           </div>
 
           {/* Single semantic Heading (Mobile + Desktop) */}
           <div data-bamboo-clear className="mb-4 text-center lg:text-left">
-            <div className="hidden lg:block font-sans text-xs tracking-widest text-[var(--red)] uppercase mb-1">
-              <span lang="zh-Hans" className="font-han">登录</span> · HỆ THỐNG HSK
-            </div>
             <h1 className="text-xl lg:text-2xl font-bold text-[var(--ink)] tracking-tight">
-              Đăng nhập hệ thống
+              Ghé Trạm Nihao
             </h1>
-            <p className="hidden lg:block text-sm text-[var(--ink-2)] mt-1">
-              Nhập email và mật khẩu của bạn để truy cập tài khoản.
-            </p>
           </div>
 
           <LoginFormCard

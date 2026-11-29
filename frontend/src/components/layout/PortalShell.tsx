@@ -134,7 +134,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
     (nextRole: 'ADMIN' | 'TEACHER') => {
       setPreferredRoleView(nextRole);
       setMobileMenuOpen(false);
-      router.push(nextRole === 'ADMIN' ? '/admin/classes' : '/teacher/classes');
+      router.push(nextRole === 'ADMIN' ? '/admin/classes' : '/teacher/overview');
     },
     [router],
   );

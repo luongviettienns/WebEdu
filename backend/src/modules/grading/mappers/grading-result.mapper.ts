@@ -1,4 +1,10 @@
-import { AcademicLevel, AssessmentType, GradingStatus, QuestionType, SubmissionStatus } from '@prisma/client';
+import {
+  AcademicLevel,
+  AssessmentType,
+  GradingStatus,
+  MediaKind,
+  SubmissionStatus,
+} from '@prisma/client';
 import { getAcademicLevelLabel } from '../../../common/academic/academic-level.util.js';
 import {
   getDisplayStatusLabel,
@@ -8,12 +14,14 @@ import type { AssignmentDisplayStatus } from '../../assignments/assignments.type
 import { isRecord } from '../../assignments/policies/submission-payload.util.js';
 import type {
   GradeAuditLogItemDto,
+  GradingSectionDto,
   GradingTrackerAssignmentDto,
   GradingTrackerStudentRowDto,
   QuestionForGrading,
   StudentPublishedQuestionResultDto,
   TeacherGradingQuestionDetailDto,
 } from '../grading.types.js';
+import { extractSafePublishedCorrectAnswer } from './published-answer.util.js';
 import { sumQuestionMaxScore } from '../policies/answer-normalizer.policy.js';
 import {
   computeSubmissionScoreSummary,
@@ -130,6 +138,26 @@ export function toGradingTrackerStudentRow(
   };
 }
 
+export function toGradingSectionDto(s: {
+  id: string;
+  position: number;
+  title: string;
+  instructions: string | null;
+  mediaAssetId: string | null;
+  maxListens: number | null;
+  mediaAsset?: { kind: MediaKind } | null;
+}): GradingSectionDto {
+  return {
+    id: s.id,
+    position: s.position,
+    title: s.title,
+    instructions: s.instructions ?? null,
+    mediaAssetId: s.mediaAssetId ?? null,
+    mediaKind: s.mediaAsset?.kind ?? null,
+    maxListens: s.maxListens ?? null,
+  };
+}
+
 export function toTeacherGradingQuestionDetail(
   question: QuestionForGrading,
   answer?: TrackerSubmissionAnswerInput,
@@ -137,6 +165,7 @@ export function toTeacherGradingQuestionDetail(
   const payload = isRecord(question.payload) ? question.payload : {};
   return {
     questionId: question.id,
+    sectionId: question.sectionId ?? null,
     position: question.position,
     type: question.type,
     prompt: question.prompt,
@@ -173,6 +202,7 @@ export function toPublishedStudentQuestionResult(
 
   return {
     questionId: question.id,
+    sectionId: question.sectionId ?? null,
     position: question.position,
     type: question.type,
     prompt: question.prompt,
@@ -189,35 +219,6 @@ export function toPublishedStudentQuestionResult(
     correctAnswer: objective ? extractSafePublishedCorrectAnswer(question.type, payload) : null,
     explanation,
   };
-}
-
-function extractSafePublishedCorrectAnswer(
-  type: QuestionType,
-  payload: Record<string, unknown>,
-): Record<string, unknown> {
-  const result: Record<string, unknown> = {};
-  if (Array.isArray(payload.options)) {
-    result.options = payload.options;
-  }
-  if (Array.isArray(payload.correctOptionIds)) {
-    result.correctOptionIds = payload.correctOptionIds;
-  }
-  if (Array.isArray(payload.acceptedAnswers)) {
-    result.acceptedAnswers = payload.acceptedAnswers;
-  }
-  if (typeof payload.correctSentence === 'string') {
-    result.correctSentence = payload.correctSentence;
-  }
-  if (typeof payload.mediaId === 'string') {
-    result.mediaId = payload.mediaId;
-  }
-  if (typeof payload.caption === 'string') {
-    result.caption = payload.caption;
-  }
-  if (type === QuestionType.MULTIPLE_CHOICE || typeof payload.multiple === 'boolean') {
-    result.multiple = payload.multiple === true || type === QuestionType.MULTIPLE_CHOICE;
-  }
-  return result;
 }
 
 export function toGradeAuditLogItemDto(row: {

@@ -10,9 +10,8 @@ import { ClassListFilters, ListBanners } from '@/features/classes/components/Cla
 import { ClassesTableSection } from '@/features/classes/components/ClassesTableSection';
 import { useClassList } from '@/features/classes/hooks/useClassList';
 import { resolveClassListPermissions } from '@/features/classes/permissions/class-permissions';
-import { StatusTag, getUserStatusTone } from '@/features/common/components/StatusTag';
 import { buildQueryString, clearPortalReadCache, peekPortalCache } from '@/lib/api-client';
-import { ROLE_LABELS, STATUS_LABELS, type Role } from '@/types/user';
+import type { Role } from '@/types/user';
 
 const ALLOWED_ROLES: readonly Role[] = ['TEACHER', 'ADMIN'];
 
@@ -83,55 +82,16 @@ function TeacherClassesContent({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--line)] pb-4">
-        <div>
-          <div className="font-han mb-1 text-xs uppercase tracking-widest text-[var(--red)]">教学工作 · LỚP PHỤ TRÁCH</div>
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--ink)]">Lớp Học Phụ Trách</h1>
-          <p className="mt-1 text-sm text-[var(--ink-2)]">
-            Tổng quan lịch giảng dạy và danh sách các lớp HSK được phân công cho giảng viên
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {profile.roles.map((role) => (
-            <StatusTag key={role} tone="jade" dot={false}>
-              {ROLE_LABELS[role] ?? role}
-            </StatusTag>
-          ))}
-          <StatusTag tone={getUserStatusTone(profile.status)}>
-            {STATUS_LABELS[profile.status] ?? profile.status}
-          </StatusTag>
-        </div>
-      </div>
-
-      <section aria-label="Tổng quan công tác giảng dạy" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-[var(--line)] bg-white p-5 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-2)]">Số lớp đang phụ trách</p>
-          <p className="num mt-2 text-3xl font-extrabold text-[var(--jade)]" data-testid="responsible-class-count">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--line)] pb-4">
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--ink)]">Lớp Học Phụ Trách</h1>
+        <span className="num text-xs font-medium text-[var(--ink-2)]">
+          Đang phụ trách:{' '}
+          <strong data-testid="responsible-class-count" className="text-[var(--ink)]">
             {countText}
-          </p>
-          <p className="mt-1 text-xs text-[var(--ink-2)]">
-            {responsible.failed
-              ? 'Không thể tải số lớp đang phụ trách'
-              : responsible.count && responsible.count > 0
-                ? 'Sắp mở + đang học, không phụ thuộc bộ lọc bên dưới'
-                : 'Chưa có lớp đang mở được phân công'}
-          </p>
-        </div>
-        <div className="rounded-2xl border border-[var(--line)] bg-white p-5 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-2)]">Lịch giảng dạy trong tuần</p>
-          <p className="mt-2 text-base font-bold text-[var(--ink)]">
-            {responsible.count ? 'Theo thời khóa biểu lớp phụ trách' : 'Chưa có ca dạy trong tuần'}
-          </p>
-          <p className="mt-1 text-xs text-[var(--ink-2)]">Múi giờ chuẩn Việt Nam (GMT+7)</p>
-        </div>
-        <div className="rounded-2xl border border-[var(--line)] bg-white p-5 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--ink-2)]">Giảng viên đăng nhập</p>
-          <p className="mt-2 truncate text-base font-bold text-[var(--ink)]">{profile.fullName}</p>
-          <p className="num mt-1 truncate text-xs text-[var(--ink-2)]">
-            {profile.email} • {profile.phone}
-          </p>
-        </div>
-      </section>
+          </strong>{' '}
+          lớp
+        </span>
+      </div>
 
       <ClassListFilters
         search={list.filters.search}

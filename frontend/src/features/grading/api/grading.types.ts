@@ -92,8 +92,19 @@ export interface GradeAuditLogItemDto {
   createdAt: string;
 }
 
+export interface GradingSectionDto {
+  id: string;
+  position: number;
+  title: string;
+  instructions: string | null;
+  mediaAssetId: string | null;
+  mediaKind: 'IMAGE' | 'AUDIO' | null;
+  maxListens: number | null;
+}
+
 export interface TeacherGradingQuestionDetailDto {
   questionId: string;
+  sectionId?: string | null;
   position: number;
   type: QuestionType;
   prompt: string;
@@ -137,6 +148,7 @@ export interface TeacherSubmissionGradingDetailDto {
   };
   assignment: GradingTrackerAssignmentDto;
   student: { id: string; fullName: string; email: string };
+  sections?: GradingSectionDto[];
   questions: TeacherGradingQuestionDetailDto[];
   auditLogs: GradeAuditLogItemDto[];
   navigation: { prevSubmissionId: string | null; nextSubmissionId: string | null };
@@ -144,6 +156,7 @@ export interface TeacherSubmissionGradingDetailDto {
 
 export interface StudentPublishedQuestionResultDto {
   questionId: string;
+  sectionId?: string | null;
   position: number;
   type: QuestionType;
   prompt: string;
@@ -182,6 +195,7 @@ export interface StudentPublishedResultResponseDto {
     totalScore: number | null;
     maxScore: number;
     teacherFeedback: string | null;
+    sections?: GradingSectionDto[];
     questions: StudentPublishedQuestionResultDto[];
   } | null;
 }

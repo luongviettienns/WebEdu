@@ -101,7 +101,6 @@ export function useDialogFocusTrap(
  * đóng bằng Escape, trả focus về phần tử đã mở hộp thoại và khóa cuộn nền.
  */
 export function BaseDialog({
-  eyebrow,
   title,
   onClose,
   busy = false,
@@ -130,10 +129,7 @@ export function BaseDialog({
       >
         <div className="flex items-start justify-between gap-3 border-b border-[var(--line)] pb-3">
           <div>
-            {eyebrow ? (
-              <div className="font-han text-xs uppercase tracking-widest text-[var(--red)]">{eyebrow}</div>
-            ) : null}
-            <h2 id={titleId} className="mt-0.5 text-lg font-bold text-[var(--ink)]">
+            <h2 id={titleId} className="text-lg font-bold text-[var(--ink)]">
               {title}
             </h2>
           </div>

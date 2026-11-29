@@ -53,7 +53,7 @@ export function getDefaultRedirectByRole(effectiveRole: Role): string {
     case Role.ADMIN:
       return '/admin/students';
     case Role.TEACHER:
-      return '/teacher/classes';
+      return '/teacher/overview';
     case Role.STUDENT:
     default:
       return '/student/overview';

@@ -4,6 +4,7 @@ import React from 'react';
 import type {
   SanitizedQuestionDto,
   StudentAnswerPayload,
+  StudentExamSectionDto,
 } from '@/features/assignments/api/assignments.api';
 import type { ExamSaveState } from '@/features/assignments/hooks/useStudentExamSession';
 import {
@@ -12,6 +13,7 @@ import {
 } from '@/features/assignments/utils/exam-draft';
 
 export interface StudentExamSidebarProps {
+  sections?: readonly StudentExamSectionDto[];
   questions: readonly SanitizedQuestionDto[];
   answers: Record<string, StudentAnswerPayload>;
   flaggedIds: Record<string, boolean>;
@@ -27,6 +29,7 @@ export interface StudentExamSidebarProps {
 }
 
 export function StudentExamSidebar({
+  sections = [],
   questions,
   answers,
   flaggedIds,
@@ -98,8 +101,8 @@ export function StudentExamSidebar({
           </span>
         </div>
 
-        <div className="grid grid-cols-5 gap-2">
-          {questions.map((q, idx) => {
+        {(() => {
+          const renderPill = (q: SanitizedQuestionDto, idx: number) => {
             const isCurrent = idx === currentIndex;
             const isAnswered = isQuestionAnswered(q, answers[q.id]);
             const isFlagged = Boolean(flaggedIds[q.id]);
@@ -129,8 +132,45 @@ export function StudentExamSidebar({
                 {idx + 1}
               </button>
             );
-          })}
-        </div>
+          };
+
+          if (sections.length === 0) {
+            return <div className="grid grid-cols-5 gap-2">{questions.map((q, idx) => renderPill(q, idx))}</div>;
+          }
+
+          const ungrouped = questions
+            .map((q, idx) => ({ q, idx }))
+            .filter(({ q }) => !q.sectionId || !sections.some((s) => s.id === q.sectionId));
+
+          return (
+            <div className="space-y-2.5">
+              {sections.map((section) => {
+                const items = questions
+                  .map((q, idx) => ({ q, idx }))
+                  .filter(({ q }) => q.sectionId === section.id);
+                if (items.length === 0) return null;
+                return (
+                  <div key={section.id} className="space-y-1.5">
+                    <div className="truncate text-[11px] font-semibold text-[var(--ink-2)]">
+                      {section.title}
+                    </div>
+                    <div className="grid grid-cols-5 gap-2">
+                      {items.map(({ q, idx }) => renderPill(q, idx))}
+                    </div>
+                  </div>
+                );
+              })}
+              {ungrouped.length > 0 ? (
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-semibold text-[var(--ink-3)]">Câu khác</div>
+                  <div className="grid grid-cols-5 gap-2">
+                    {ungrouped.map(({ q, idx }) => renderPill(q, idx))}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          );
+        })()}
 
         <div className="grid grid-cols-2 gap-1.5 pt-1 text-[11px] text-[var(--ink-2)]">
           <span className="flex items-center gap-1.5">

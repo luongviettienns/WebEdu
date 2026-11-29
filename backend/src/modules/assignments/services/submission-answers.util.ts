@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { BadRequestException } from '@nestjs/common';
-import { AssessmentType, Prisma, QuestionType } from '@prisma/client';
-import type { StudentAnswerPayload, StudentExamSessionDto } from '../assignments.types.js';
+import { AssessmentType, MediaKind, Prisma, QuestionType } from '@prisma/client';
+import type {
+  StudentAnswerPayload,
+  StudentExamSectionDto,
+  StudentExamSessionDto,
+} from '../assignments.types.js';
 import type { AutosaveAnswerItemDto } from '../dto/assignments.dto.js';
 import {
   countNonEmptyAnswers,
@@ -27,8 +31,19 @@ export function isExpired(
   );
 }
 
+export interface SectionRecord {
+  id: string;
+  position: number;
+  title: string;
+  instructions: string | null;
+  mediaAssetId: string | null;
+  maxListens: number | null;
+  mediaAsset?: { kind: MediaKind } | null;
+}
+
 export interface QuestionRecord {
   id: string;
+  sectionId?: string | null;
   position: number;
   type: QuestionType;
   prompt: string;
@@ -40,6 +55,7 @@ export interface AssignmentSessionRow extends Omit<StudentAssignmentRowInput, 'a
   assessment: {
     title: string;
     type: AssessmentType;
+    sections?: SectionRecord[];
     questions: QuestionRecord[];
   };
 }
@@ -165,6 +181,25 @@ export function buildStudentExamSessionDto(
   options?: { includeQuestions?: boolean },
 ): StudentExamSessionDto {
   const includeQuestions = options?.includeQuestions ?? true;
+  const sessionAssignment = assignment as AssignmentSessionRow;
+  const rawQuestions = includeQuestions ? sessionAssignment.assessment.questions : [];
+  const rawSections = includeQuestions ? (sessionAssignment.assessment.sections ?? []) : [];
+  const sections: StudentExamSectionDto[] = rawSections.map((s) => {
+    const anchorQuestion = rawQuestions.find((q) => q.sectionId === s.id);
+    const anchorAnswer = anchorQuestion
+      ? submission.answers.find((a) => a.questionId === anchorQuestion.id)
+      : undefined;
+    return {
+      id: s.id,
+      position: s.position,
+      title: s.title,
+      instructions: s.instructions ?? null,
+      mediaAssetId: s.mediaAssetId ?? null,
+      mediaKind: s.mediaAsset?.kind ?? null,
+      maxListens: s.maxListens ?? null,
+      audioPlayCount: anchorAnswer?.audioPlayCount ?? 0,
+    };
+  });
   return {
     assignment: toStudentAssignmentListItemDto(
       assignment,
@@ -188,8 +223,9 @@ export function buildStudentExamSessionDto(
       autoSubmitted: submission.autoSubmitted,
       dueAtOverride: submission.dueAtOverride ? submission.dueAtOverride.toISOString() : null,
     },
+    sections,
     questions: includeQuestions
-      ? (assignment as AssignmentSessionRow).assessment.questions.map((q) =>
+      ? rawQuestions.map((q) =>
           answerPolicy.sanitizeQuestionForStudent(q, submission.id),
         )
       : [],

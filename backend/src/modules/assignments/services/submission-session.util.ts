@@ -48,6 +48,10 @@ export async function loadAssignmentForSession(
         select: {
           title: true,
           type: true,
+          sections: {
+            orderBy: { position: 'asc' },
+            include: { mediaAsset: { select: { kind: true } } },
+          },
           questions: { orderBy: { position: 'asc' } },
         },
       },

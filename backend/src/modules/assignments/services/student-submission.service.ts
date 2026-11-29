@@ -308,29 +308,19 @@ export class StudentSubmissionService {
     mediaId: string,
     actor: AuthenticatedUser,
     questionId?: string,
+    sectionId?: string,
   ): Promise<StreamableFile> {
     const assignment = await loadAssignmentForMediaStream(this.prisma, assignmentId);
-    const viewer = await this.accessPolicy.resolveClassAssignmentViewer(
-      this.prisma,
-      actor,
-      assignment.classId,
-    );
+    const viewer = await this.accessPolicy.resolveClassAssignmentViewer(this.prisma, actor, assignment.classId);
     const asset = await this.mediaAccess.verifyAssetForAssessment(assignment.assessmentId, mediaId);
     if (viewer.role === 'STUDENT') {
       await recordListeningStreamQuota(
-        this.prisma,
-        assignmentId,
-        actor.id,
-        assignment.assessment?.questions ?? [],
-        mediaId,
-        questionId,
+        this.prisma, assignmentId, actor.id, assignment.assessment?.questions ?? [],
+        mediaId, questionId, assignment.assessment?.sections ?? [], sectionId,
       );
     }
     return this.mediaAccess.streamStoredFile(
-      asset.storageKey,
-      asset.storageKey.split('/').pop() ?? 'media',
-      false,
-      asset.mime,
+      asset.storageKey, asset.storageKey.split('/').pop() ?? 'media', false, asset.mime,
     );
   }
 }

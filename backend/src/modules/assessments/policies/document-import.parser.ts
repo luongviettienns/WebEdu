@@ -1,5 +1,15 @@
 import { QuestionType } from '@prisma/client';
 import { flushDraft, fold, splitTokens, type ImportDraft } from './document-import-flush.util.js';
+import {
+  appendSectionInstruction,
+  inferSectionTypeHint,
+  isExplicitSectionHeading,
+  isSectionInstructionCandidate,
+  parseImportedQuestionType,
+  type ParsedImportedSection,
+} from './document-import-section.util.js';
+
+export type { ParsedImportedSection };
 
 export type ParsedDraftQuestion = {
   type: QuestionType;
@@ -7,6 +17,12 @@ export type ParsedDraftQuestion = {
   payload: Record<string, unknown>;
   points: number;
   needsReview: boolean;
+  sectionIndex?: number;
+};
+
+export type ParsedImportedDocument = {
+  sections: ParsedImportedSection[];
+  questions: ParsedDraftQuestion[];
 };
 
 export type ExtractedImage = { mime: string; bytes: Buffer };
@@ -30,8 +46,15 @@ const SKIP_RE =
   /^(chúc các bạn\b|tiếng trung cho người|mini\s*test\b|mẫu đề\b|họ\s*tên\s*:|姓名|班级|\[chưa hỗ trợ\]|(?:i{1,3}|iv|vi{0,3}|ix|xi{0,3})\.\s*|-{2,}|={2,})/i;
 
 export function parseImportedQuestions(text: string): ParsedDraftQuestion[] {
-  const drafts: ImportDraft[] = [];
-  let current: ImportDraft | null = null;
+  return parseImportedDocument(text).questions;
+}
+
+export function parseImportedDocument(text: string): ParsedImportedDocument {
+  const drafts: Array<{ draft: ImportDraft; sectionIndex?: number }> = [];
+  const sections: ParsedImportedSection[] = [];
+  let current: { draft: ImportDraft; sectionIndex?: number } | null = null;
+  let activeSectionIndex: number | undefined;
+  let acceptingInstructions = false;
   let sectionHint: QuestionType | 'SKIP' | null = null;
   let keyMode = false;
 
@@ -42,45 +65,83 @@ export function parseImportedQuestions(text: string): ParsedDraftQuestion[] {
     if (ANSWER_KEY_HEADER_RE.test(line)) {
       if (current) drafts.push(current);
       current = null;
+      acceptingInstructions = false;
       keyMode = true;
+      continue;
+    }
+
+    if (!keyMode && isExplicitSectionHeading(line)) {
+      if (current) drafts.push(current);
+      current = null;
+      const inferredHint = inferSectionTypeHint(fold(line));
+      sectionHint = inferredHint;
+      sections.push({
+        title: line.slice(0, 200),
+        instructions: null,
+        typeHint: inferredHint === 'SKIP' ? null : inferredHint,
+      });
+      activeSectionIndex = sections.length - 1;
+      acceptingInstructions = true;
       continue;
     }
 
     const section = detectSection(line);
     if (section !== undefined) {
       sectionHint = section;
+      acceptingInstructions = false;
       continue;
     }
-    if (SKIP_RE.test(line)) continue;
+    if (SKIP_RE.test(line)) {
+      acceptingInstructions = false;
+      continue;
+    }
 
     if (keyMode) {
       const keyMatch = line.match(QUESTION_RE);
       if (!keyMatch) continue;
       const answer = (keyMatch[2] ?? '').trim();
       const n = Number(keyMatch[1]);
-      const target = drafts.find((d) => d.sourceNumber === n);
-      if (target && answer && !target.answerRaw) target.answerRaw = answer;
+      const target = drafts.find((d) => d.draft.sourceNumber === n);
+      if (target && answer && !target.draft.answerRaw) target.draft.answerRaw = answer;
       continue;
     }
 
     const questionMatch = line.match(QUESTION_RE);
     if (questionMatch && !OPTION_LINE_RE.test(line)) {
       if (current) drafts.push(current);
-      current = emptyDraft(Number(questionMatch[1]), sectionHint, questionMatch[2] ?? '');
+      current = {
+        draft: emptyDraft(Number(questionMatch[1]), sectionHint, questionMatch[2] ?? ''),
+        ...(activeSectionIndex !== undefined ? { sectionIndex: activeSectionIndex } : {}),
+      };
+      acceptingInstructions = false;
       continue;
     }
-    if (!current) continue;
-    if (applyMetaLine(current, line)) continue;
+
+    if (!current) {
+      if (acceptingInstructions && activeSectionIndex !== undefined && isSectionInstructionCandidate(line)) {
+        appendSectionInstruction(sections[activeSectionIndex]!, line);
+      }
+      continue;
+    }
+    if (applyMetaLine(current.draft, line)) continue;
 
     const asOptions = splitInlineOptions(line);
     if (asOptions.options.length > 0 && (!asOptions.lead || OPTION_LINE_RE.test(line))) {
-      current.options.push(...asOptions.options);
+      current.draft.options.push(...asOptions.options);
       continue;
     }
-    current.promptLines.push(line);
+    current.draft.promptLines.push(line);
   }
   if (current) drafts.push(current);
-  return drafts.map(flushDraft).filter((q): q is ParsedDraftQuestion => q !== null);
+
+  return {
+    sections,
+    questions: drafts.flatMap((item) => {
+      const flushed = flushDraft(item.draft);
+      if (!flushed) return [];
+      return [item.sectionIndex !== undefined ? { ...flushed, sectionIndex: item.sectionIndex } : flushed];
+    }),
+  };
 }
 
 function emptyDraft(sourceNumber: number, sectionHint: QuestionType | 'SKIP' | null, rest: string): ImportDraft {
@@ -182,17 +243,5 @@ function applyMetaLine(current: ImportDraft, line: string): boolean {
 }
 
 function parseType(raw: string): QuestionType | 'SKIP' | null {
-  const exact = raw.trim().toUpperCase().replace(/\s+/g, '_');
-  if (exact === 'SPEAKING') return 'SKIP';
-  if ((Object.values(QuestionType) as string[]).includes(exact)) return exact as QuestionType;
-  const n = fold(raw);
-  if (/(^noi$|speaking|khau ngu)/.test(n)) return 'SKIP';
-  if (/(multiple choice|nhieu dap an|nhieu lua chon)/.test(n)) return QuestionType.MULTIPLE_CHOICE;
-  if (/(fill blank|dien tu|dien cho trong)/.test(n)) return QuestionType.FILL_BLANK;
-  if (/(order|sap xep)/.test(n)) return QuestionType.ORDERING;
-  if (/(essay|tu luan|dich)/.test(n)) return QuestionType.ESSAY;
-  if (/(listen|^nghe$|nghe hieu)/.test(n)) return QuestionType.LISTENING;
-  if (/(image based|^hinh$|^anh$|hinh anh)/.test(n)) return QuestionType.IMAGE_BASED;
-  if (/(single choice|trac nghiem|1 dap an)/.test(n)) return QuestionType.SINGLE_CHOICE;
-  return null;
+  return parseImportedQuestionType(raw, fold);
 }

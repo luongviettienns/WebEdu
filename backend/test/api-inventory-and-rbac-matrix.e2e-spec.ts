@@ -16,7 +16,7 @@ import {
 import { obtainVerificationCodeViaHttp } from './helpers/auth-test-helpers.js';
 
 /**
- * Canonical 101-endpoint inventory through Phase 9 (`NotificationsController`, without CoursesController).
+ * Canonical 106-endpoint inventory through Phase 9 + Wave 2/3 (AssessmentSectionsController & teacher-overview).
  * Any route added to a NestJS controller that is not listed here will fail
  * the self-check test in Step 2B.API.2 / Step 3.A.
  */
@@ -107,6 +107,11 @@ export const DECLARED_PHASE2_API_INVENTORY: ReadonlyArray<{
   { method: 'PUT', path: '/api/v1/assessments/:id/questions/reorder', isPublic: false },
   { method: 'PATCH', path: '/api/v1/assessments/:id/questions/:qid', isPublic: false },
   { method: 'DELETE', path: '/api/v1/assessments/:id/questions/:qid', isPublic: false },
+  // AssessmentSectionsController (4 — Multi-section assessments)
+  { method: 'POST', path: '/api/v1/assessments/:assessmentId/sections', isPublic: false },
+  { method: 'PATCH', path: '/api/v1/assessments/:assessmentId/sections/:sectionId', isPublic: false },
+  { method: 'DELETE', path: '/api/v1/assessments/:assessmentId/sections/:sectionId', isPublic: false },
+  { method: 'PUT', path: '/api/v1/assessments/:assessmentId/sections/reorder', isPublic: false },
   // AssignmentsController (10 — Phase 6)
   { method: 'POST', path: '/api/v1/assessments/:assessmentId/assign', isPublic: false },
   { method: 'GET', path: '/api/v1/classes/:classId/assignments', isPublic: false },
@@ -131,10 +136,11 @@ export const DECLARED_PHASE2_API_INVENTORY: ReadonlyArray<{
   { method: 'PATCH', path: '/api/v1/submissions/:submissionId/manual-grade', isPublic: false },
   { method: 'POST', path: '/api/v1/submissions/:submissionId/confirm-grade', isPublic: false },
   { method: 'PATCH', path: '/api/v1/submissions/:submissionId/adjust-grade', isPublic: false },
-  // ProgressController (3 — Phase 8)
+  // ProgressController (4 — Phase 8 + Wave 3 teacher-overview)
   { method: 'GET', path: '/api/v1/progress/me', isPublic: false },
   { method: 'GET', path: '/api/v1/classes/:classId/progress', isPublic: false },
   { method: 'GET', path: '/api/v1/progress/admin-overview', isPublic: false },
+  { method: 'GET', path: '/api/v1/progress/teacher-overview', isPublic: false },
   // NotificationsController (4 — Phase 9)
   { method: 'GET', path: '/api/v1/notifications', isPublic: false },
   { method: 'GET', path: '/api/v1/notifications/unread-count', isPublic: false },
@@ -233,7 +239,7 @@ describe('API Inventory Self-Check, Full RBAC Matrix & Contract Hardening (Real 
     );
 
     expect(actualRoutes).toEqual(declaredRoutes);
-    expect(actualRoutes).toHaveLength(101);
+    expect(actualRoutes).toHaveLength(106);
   });
 
   it('Step 3.A: Enforces complete RBAC × Data-State matrix across all protected endpoints (Unauthenticated, Revoked, INACTIVE, STUDENT, TEACHER 4 states, ADMIN, pure SUPERADMIN, Multi-Role)', async () => {

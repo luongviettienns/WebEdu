@@ -212,17 +212,25 @@ export function useAssessmentWorkspace(assessmentId: string | null, mode: 'edit'
   };
 
   const handleAddQuestion = async (input: {
-    type: QuestionType; prompt: string; payload: Record<string, unknown>; points: number;
-  }): Promise<boolean> => {
-    if (!detail) return false;
-    if (!input.prompt) { setError('Nội dung câu hỏi không được để trống'); return false; }
+    type: QuestionType; prompt: string; payload: Record<string, unknown>; points: number; sectionId?: string | null;
+  }): Promise<string | null> => {
+    if (!detail) return 'Vui lòng tạo đề nháp trước khi thêm câu hỏi.';
+    if (!input.prompt.trim()) return 'Nội dung câu hỏi không được để trống';
     if (!Number.isFinite(input.points) || input.points <= 0 || input.points > 1000) {
-      setError('Điểm câu hỏi phải lớn hơn 0 và tối đa 1000'); return false;
+      return 'Điểm câu hỏi phải lớn hơn 0 và tối đa 1000';
     }
-    const q = await runAction('Không thể thêm câu hỏi', () => addQuestion(detail.id, input));
-    if (!q) return false;
-    setDetail((curr) => (curr ? withQuestionList(curr, [...(curr.questions ?? []), q]) : curr));
-    return true;
+    setError('');
+    setSaved('');
+    setSaving(true);
+    try {
+      const q = await addQuestion(detail.id, input);
+      setDetail((curr) => (curr ? withQuestionList(curr, [...(curr.questions ?? []), q]) : curr));
+      return null;
+    } catch (err) {
+      return extractErrorMessage(err, 'Không thể thêm câu hỏi');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handlePatchQuestion = async (q: TeacherQuestionDto, patch: QuestionUpdatePatch, msg?: string) => {
@@ -280,11 +288,11 @@ export function useAssessmentWorkspace(assessmentId: string | null, mode: 'edit'
   };
 
   return {
-    detail, title, setTitle, description, setDescription, type, setType: handleTypeChange,
+    detail, setDetail, title, setTitle, description, setDescription, type, setType: handleTypeChange,
     level, setLevel, durationMinutes, setDurationMinutes: handleDurationChange,
     drafts, setQuestionDraft: (id: string, next: QuestionDraft) => setDrafts((c) => ({ ...c, [id]: next })),
-    library, saving, error, setError, saved, preview, setPreview,
-    questions, isLocked, hasNeedsReview,
+    library, saving, setSaving, error, setError, saved, setSaved, preview, setPreview,
+    questions, isLocked, hasNeedsReview, replaceQuestion,
     saveDraft, publish, handleAddQuestion, handlePatchQuestion, handleMove, handleDelete, handleUpload,
   };
 }

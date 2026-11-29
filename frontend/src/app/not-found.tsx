@@ -13,7 +13,7 @@ export default function NotFound() {
         <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-lg border-2 border-[var(--red)] bg-[var(--red-soft)] font-han text-xl font-bold text-[var(--red)]">
           汉
         </div>
-        <p className="num text-xs font-semibold tracking-widest text-[var(--red)] uppercase">
+        <p className="num text-xs font-semibold text-[var(--ink-2)] uppercase">
           Lỗi 404
         </p>
         <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-[var(--ink)]">

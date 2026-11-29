@@ -7,7 +7,6 @@ import { formatDateDdMmYyyy } from '@/lib/utils/date';
 
 interface SessionCardProps {
   title: string;
-  eyebrow: string;
   sessions: AdminOverviewSessionDto[];
   emptyMessage: string;
   testId: string;
@@ -16,7 +15,6 @@ interface SessionCardProps {
 
 function ScheduleSessionCard({
   title,
-  eyebrow,
   sessions,
   emptyMessage,
   testId,
@@ -28,12 +26,7 @@ function ScheduleSessionCard({
       className="rounded-2xl border border-[var(--line)] bg-white p-5 shadow-xs"
     >
       <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] pb-3">
-        <div>
-          <div className="font-han text-[11px] uppercase tracking-wider text-[var(--red)]">
-            {eyebrow}
-          </div>
-          <h2 className="text-base font-bold text-[var(--ink)]">{title}</h2>
-        </div>
+        <h2 className="text-base font-bold text-[var(--ink)]">{title}</h2>
         <span className="num rounded-md bg-[var(--surface-2)] px-2 py-0.5 text-xs font-semibold text-[var(--ink-2)]">
           {sessions.length} buổi
         </span>
@@ -89,14 +82,12 @@ export function AdminOverviewScheduleColumn({
     <div className="min-w-0 space-y-6 xl:col-span-4">
       <ScheduleSessionCard
         title="Hôm nay"
-        eyebrow="今日 · LỊCH DẠY TRONG NGÀY"
         sessions={todaySessions}
         emptyMessage="Không có buổi học nào trong ngày hôm nay."
         testId="admin-overview-today-sessions"
       />
       <ScheduleSessionCard
         title="5 ngày tới"
-        eyebrow="近期 · LỊCH SẮP DIỄN RA"
         sessions={upcomingSessions}
         emptyMessage="Chưa có buổi học sắp diễn ra trong 5 ngày tới."
         testId="admin-overview-upcoming-sessions"

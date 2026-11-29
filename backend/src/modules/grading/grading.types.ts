@@ -1,6 +1,7 @@
 import type {
   AssessmentType,
   GradingStatus,
+  MediaKind,
   QuestionType,
   SubmissionStatus,
 } from '@prisma/client';
@@ -17,8 +18,19 @@ export type GradingTrackerStatusFilter =
   | 'NOT_STARTED'
   | 'IN_PROGRESS';
 
+export interface GradingSectionDto {
+  id: string;
+  position: number;
+  title: string;
+  instructions: string | null;
+  mediaAssetId: string | null;
+  mediaKind: MediaKind | null;
+  maxListens: number | null;
+}
+
 export interface QuestionForGrading {
   id: string;
+  sectionId?: string | null;
   position: number;
   type: QuestionType;
   prompt: string;
@@ -202,6 +214,7 @@ export interface GradeAuditLogItemDto {
 
 export interface TeacherGradingQuestionDetailDto {
   questionId: string;
+  sectionId: string | null;
   position: number;
   type: QuestionType;
   prompt: string;
@@ -249,6 +262,7 @@ export interface TeacherSubmissionGradingDetailDto {
     fullName: string;
     email: string;
   };
+  sections: GradingSectionDto[];
   questions: TeacherGradingQuestionDetailDto[];
   auditLogs: GradeAuditLogItemDto[];
   navigation: {
@@ -320,6 +334,7 @@ export interface AdjustGradeResultDto {
 
 export interface StudentPublishedQuestionResultDto {
   questionId: string;
+  sectionId: string | null;
   position: number;
   type: QuestionType;
   prompt: string;
@@ -358,6 +373,7 @@ export interface StudentPublishedResultResponseDto {
     totalScore: number | null;
     maxScore: number;
     teacherFeedback: string | null;
+    sections: GradingSectionDto[];
     questions: StudentPublishedQuestionResultDto[];
   } | null;
 }

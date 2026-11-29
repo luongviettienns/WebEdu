@@ -10,7 +10,7 @@ export function AuthArtSide() {
 
   return (
     <div
-      className="hidden lg:flex lg:w-1/2 relative overflow-hidden bg-[var(--surface)] border-r border-[var(--line)] flex-col justify-between p-10 select-none"
+      className="hidden lg:flex lg:w-[35%] xl:w-[33%] relative overflow-hidden bg-[var(--surface)] border-r border-[var(--line)] flex-col justify-between p-5 xl:p-7 select-none"
     >
       {/* Brand Header */}
       <Link href="/login" className="flex items-center gap-3 focus:outline-none z-10 group">
@@ -18,55 +18,56 @@ export function AuthArtSide() {
           <Image
             src={centerLogo}
             alt=""
-            width={40}
-            height={40}
+            width={48}
+            height={48}
             unoptimized
             aria-hidden="true"
-            className="h-10 w-10 flex-none rounded-lg border border-[var(--line)] bg-white object-contain p-0.5 shadow-xs"
+            className="h-12 w-12 flex-none rounded-lg border border-[var(--line)] bg-white object-contain p-0.5 shadow-xs"
           />
         ) : (
-          <div className="seal flex-none" aria-hidden="true">
-            汉
-          </div>
+          <Image
+            src="/images/nihao-coc-bien.png"
+            alt=""
+            width={40}
+            height={51}
+            unoptimized
+            aria-hidden="true"
+            className="h-12 w-auto flex-none object-contain"
+          />
         )}
-        <div data-bamboo-clear>
+        <div data-bamboo-clear className="min-w-0">
           <div className="font-bold text-base tracking-tight text-[var(--ink)] leading-tight group-hover:text-[var(--red)] transition-colors">
             {centerName}
           </div>
-          <div className="text-xs text-[var(--ink)] mt-0.5 flex items-center gap-1.5 font-medium">
-            <span>Trung tâm tiếng Trung</span>
-            <span className="text-[var(--ink-3)]">·</span>
+          <div className="text-xs text-[var(--ink-2)] mt-0.5 flex items-center gap-1 font-medium">
+            <span>Nihao</span>
             <span lang="zh-Hans" className="font-han text-[13px] font-semibold text-[var(--ink)] tracking-wider">
-              汉语学习中心
+              汉语小站
             </span>
           </div>
         </div>
       </Link>
 
-      <div className="relative z-10 my-auto flex items-center justify-center" aria-hidden="true">
-        <div lang="zh-Hans" className="font-han font-bold text-[240px] leading-none text-[var(--jade)] opacity-85 select-none pointer-events-none">
-          学
-        </div>
-
-        {/* Tilted Vermilion Seal Stamp: -7 deg */}
-        <div
-          lang="zh-Hans"
-          className="absolute right-8 top-1/2 -translate-y-1/2 w-20 h-20 border-[2.5px] border-[var(--red)] rounded-md text-[var(--red)] font-han font-bold text-[18px] leading-snug flex flex-col items-center justify-center text-center shadow-xs bg-white/60 backdrop-blur-xs pointer-events-none"
-          style={{ transform: 'rotate(-7deg)' }}
-        >
-          <span>天地</span>
-          <span>汉语</span>
-        </div>
+      <div data-bamboo-clear className="relative z-10 my-auto flex items-center justify-center px-2" aria-hidden="true">
+        <Image
+          src="/images/chu-nihao-xanh-dam.png"
+          alt=""
+          width={280}
+          height={142}
+          unoptimized
+          priority
+          className="w-full max-w-[220px] xl:max-w-[260px] h-auto select-none pointer-events-none"
+        />
       </div>
 
-      {/* Lunyu Quote */}
-      <div data-bamboo-clear className="border-l-[3px] border-[var(--red)] pl-4 max-w-[44ch] z-10">
-        <p lang="zh-Hans" className="font-han text-xl font-semibold tracking-wide text-[var(--ink)] mb-1.5 leading-snug">
-          学而时习之，不亦说乎？
+      {/* Quote */}
+      <div data-bamboo-clear className="border-l-[3px] border-[#52B48C] pl-3.5 xl:pl-4 z-10">
+        <p lang="zh-Hans" className="font-han text-lg xl:text-xl font-semibold tracking-wide text-[var(--ink)] mb-1.5 leading-snug">
+          千里之行，始于足下
         </p>
-        <p className="text-xs font-medium text-[var(--ink-2)] leading-relaxed">
-          &ldquo;Học mà thường ôn luyện, chẳng phải vui sao?&rdquo; —{' '}
-          <span className="font-semibold text-[var(--ink)]">Luận Ngữ (<span lang="zh-Hans" className="font-han">论语</span>)</span>
+        <p className="text-[11px] 2xl:text-xs font-medium text-[var(--ink-2)] leading-relaxed">
+          &ldquo;Hành trình vạn dặm bắt đầu từ bước chân đầu tiên&rdquo; —{' '}
+          <span className="font-semibold text-[var(--ink)]">Lão Tử</span>
         </p>
       </div>
     </div>

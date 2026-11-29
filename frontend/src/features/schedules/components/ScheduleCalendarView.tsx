@@ -193,9 +193,6 @@ export function ScheduleCalendarView({ isAdmin }: ScheduleCalendarViewProps) {
 
       <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--ink-2)]">
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-xs bg-[var(--blue)]" /> Dự kiến
-        </span>
-        <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-xs bg-[var(--amber)]" /> Hôm nay
         </span>
         <span className="inline-flex items-center gap-1.5">

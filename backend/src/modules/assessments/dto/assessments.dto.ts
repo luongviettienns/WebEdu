@@ -94,6 +94,11 @@ export class CreateQuestionDto {
   @IsObject()
   payload!: Record<string, unknown>;
 
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null && value !== undefined)
+  @IsUUID('4', { message: 'sectionId không hợp lệ' })
+  sectionId?: string | null;
+
   @IsNumber({ allowNaN: false, allowInfinity: false })
   @Min(0.25, { message: 'Điểm câu hỏi phải từ 0.25 trở lên' })
   @Max(MAX_QUESTION_POINTS)
@@ -102,6 +107,11 @@ export class CreateQuestionDto {
 }
 
 export class UpdateQuestionDto {
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null && value !== undefined)
+  @IsUUID('4', { message: 'sectionId không hợp lệ' })
+  sectionId?: string | null;
+
   @ValidateIf((_, value) => value !== undefined)
   @Transform(trimValue)
   @IsString()

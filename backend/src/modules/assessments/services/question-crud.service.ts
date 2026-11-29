@@ -33,6 +33,7 @@ export class QuestionCrudService {
     this.schemaPolicy.validatePayload(dto.type, dto.payload);
     return this.prisma.$transaction(async (tx) => {
       await this.lockEditable(tx, assessmentId, actor);
+      await this.assertSectionOwned(tx, assessmentId, dto.sectionId);
       await this.assertMediaOwned(tx, assessmentId, dto.type, dto.payload);
       const max = await tx.question.aggregate({ where: { assessmentId }, _max: { position: true } });
       const position = (max._max.position ?? 0) + 1;
@@ -42,6 +43,7 @@ export class QuestionCrudService {
       const created = await tx.question.create({
         data: {
           assessmentId,
+          sectionId: dto.sectionId ?? null,
           type: dto.type,
           position,
           prompt,
@@ -69,6 +71,9 @@ export class QuestionCrudService {
       if (!existing || existing.assessmentId !== assessmentId) {
         throw new NotFoundException('Không tìm thấy câu hỏi');
       }
+      if (dto.sectionId !== undefined) {
+        await this.assertSectionOwned(tx, assessmentId, dto.sectionId);
+      }
       const payload = (dto.payload ?? existing.payload) as Record<string, unknown>;
       this.schemaPolicy.validatePayload(existing.type, payload);
       await this.assertMediaOwned(tx, assessmentId, existing.type, payload);
@@ -81,6 +86,7 @@ export class QuestionCrudService {
       const updated = await tx.question.update({
         where: { id: questionId },
         data: {
+          ...(dto.sectionId !== undefined ? { sectionId: dto.sectionId } : {}),
           ...(prompt !== undefined ? { prompt } : {}),
           ...(dto.payload !== undefined ? { payload: dto.payload as Prisma.InputJsonValue } : {}),
           ...(dto.points !== undefined ? { points: dto.points } : {}),
@@ -147,6 +153,21 @@ export class QuestionCrudService {
     await tx.$queryRaw`SELECT id FROM "assessments" WHERE id = ${assessmentId} FOR UPDATE`;
     const assessment = await tx.assessment.findUnique({ where: { id: assessmentId } });
     assertEditableAssessment(actor, assessment);
+  }
+
+  private async assertSectionOwned(
+    tx: Prisma.TransactionClient,
+    assessmentId: string,
+    sectionId: string | null | undefined,
+  ): Promise<void> {
+    if (!sectionId) return;
+    const section = await tx.assessmentSection.findUnique({
+      where: { id: sectionId },
+      select: { id: true, assessmentId: true },
+    });
+    if (!section || section.assessmentId !== assessmentId) {
+      throw new BadRequestException('Bài / phần không thuộc đề này');
+    }
   }
 
   private async assertMediaOwned(

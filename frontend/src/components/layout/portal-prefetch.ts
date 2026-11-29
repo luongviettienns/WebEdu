@@ -23,6 +23,8 @@ export function resolvePrefetchEndpoints(
         '/system-settings/audit-logs?page=1&limit=20',
         '/system-settings/ai-grading',
       ];
+    case '/teacher/overview':
+      return ['/progress/teacher-overview'];
     case '/teacher/classes': {
       const teacherId = isAdmin && user ? user.id : undefined;
       return [

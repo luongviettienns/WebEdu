@@ -18,11 +18,19 @@ export class AssessmentMediaAccessService {
       throw new NotFoundException('Không tìm thấy file đính kèm');
     }
     if (!asset.assessmentId) {
-      const questions = await this.prisma.question.findMany({
-        where: { assessmentId },
-        select: { payload: true },
-      });
-      if (!questions.some((q) => collectPayloadMediaIds(q.payload).includes(mediaId))) {
+      const [questions, sectionMatch] = await Promise.all([
+        this.prisma.question.findMany({
+          where: { assessmentId },
+          select: { payload: true },
+        }),
+        this.prisma.assessmentSection?.findFirst
+          ? this.prisma.assessmentSection.findFirst({
+              where: { assessmentId, mediaAssetId: mediaId },
+              select: { id: true },
+            })
+          : Promise.resolve(null),
+      ]);
+      if (!sectionMatch && !questions.some((q) => collectPayloadMediaIds(q.payload).includes(mediaId))) {
         throw new NotFoundException('Không tìm thấy file đính kèm');
       }
     }

@@ -27,9 +27,6 @@ export function ClassHeader({
   return (
     <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--line)] pb-4">
       <div>
-        <div className="font-han mb-1 text-xs uppercase tracking-widest text-[var(--red)]">
-          班级详情 · CHI TIẾT LỚP HỌC
-        </div>
         <div className="flex flex-wrap items-center gap-2.5">
           <h1 className="num text-2xl font-bold tracking-tight text-[var(--ink)]">{detail.code}</h1>
           <ClassStatusBadge status={detail.status} />

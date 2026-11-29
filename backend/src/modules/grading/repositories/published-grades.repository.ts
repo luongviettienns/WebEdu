@@ -7,7 +7,10 @@ import { getDisplayStatusLabel } from '../../assignments/mappers/assignment.mapp
 import { AssignmentAccessPolicy } from '../../assignments/policies/assignment-access.policy.js';
 import { isAssignmentEligibleForAnyEnrollment } from '../../progress/policies/grade-calculation.policy.js';
 import type { StudentPublishedResultResponseDto } from '../grading.types.js';
-import { toPublishedStudentQuestionResult } from '../mappers/grading-result.mapper.js';
+import {
+  toGradingSectionDto,
+  toPublishedStudentQuestionResult,
+} from '../mappers/grading-result.mapper.js';
 import { sumQuestionMaxScore } from '../policies/answer-normalizer.policy.js';
 import { CONFIRMED_OR_PUBLISHED_STATUSES } from '../policies/grading-workflow.policy.js';
 
@@ -28,10 +31,15 @@ export class PublishedGradesRepository {
         assessment: {
           select: {
             title: true,
+            sections: {
+              orderBy: { position: 'asc' },
+              include: { mediaAsset: { select: { kind: true } } },
+            },
             questions: {
               orderBy: { position: 'asc' },
               select: {
                 id: true,
+                sectionId: true,
                 position: true,
                 type: true,
                 prompt: true,
@@ -145,6 +153,7 @@ export class PublishedGradesRepository {
         totalScore: submission.totalScore,
         maxScore,
         teacherFeedback: submission.teacherFeedback,
+        sections: (assignment.assessment.sections ?? []).map(toGradingSectionDto),
         questions: assignment.assessment.questions.map((q) =>
           toPublishedStudentQuestionResult(q, answerByQuestion.get(q.id)),
         ),

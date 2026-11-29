@@ -30,6 +30,7 @@ export class SubmissionAnswerPolicy {
   sanitizeQuestionForStudent(
     question: {
       id: string;
+      sectionId?: string | null;
       position: number;
       type: QuestionType;
       prompt: string;
@@ -41,6 +42,7 @@ export class SubmissionAnswerPolicy {
     const p = isRecord(question.payload) ? question.payload : {};
     const base: SanitizedQuestionDto = {
       id: question.id,
+      sectionId: question.sectionId ?? null,
       position: question.position,
       type: question.type,
       prompt: question.prompt,

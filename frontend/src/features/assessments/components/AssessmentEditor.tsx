@@ -7,14 +7,13 @@ import {
   ASSESSMENT_TYPE_LABELS,
   type AssessmentType,
 } from '@/features/assessments/api/assessments.api';
-import { AssessmentQuestionCard } from '@/features/assessments/components/AssessmentQuestionCard';
-import { NewQuestionComposer } from '@/features/assessments/components/NewQuestionComposer';
+import { SectionedQuestionsEditor } from '@/features/assessments/components/SectionedQuestionsEditor';
 import { DialogFieldError, dialogFieldProps, focusDialogField, type DialogFieldIssue } from '@/features/common/components/BaseDialog';
 import { ConfirmDialog } from '@/features/common/components/ConfirmDialog';
 import { useConfirmAssessmentLeave } from '@/features/assessments/hooks/useConfirmAssessmentLeave';
 import { useAssessmentWorkspace, type AssessmentMetaField } from '@/features/assessments/hooks/useAssessments';
+import { useAssessmentSections } from '@/features/assessments/hooks/useAssessmentSections';
 import { ASSESSMENT_TYPE_PRESETS } from '@/features/assessments/utils/assessment-presets';
-import { draftFromQuestion } from '@/features/assessments/utils/question-payload';
 
 const FIELD =
   'w-full min-w-0 max-w-full rounded-lg border border-[var(--line-2)] bg-white px-3 py-2 text-sm text-[var(--ink)] focus:border-[var(--blue)] focus:outline-none disabled:bg-[var(--surface-2)]';
@@ -27,6 +26,14 @@ export function AssessmentEditor({
   onBack: () => void;
 }) {
   const ws = useAssessmentWorkspace(assessmentId, 'edit');
+  const sec = useAssessmentSections({
+    detail: ws.detail,
+    setDetail: ws.setDetail,
+    setError: ws.setError,
+    setSaved: ws.setSaved,
+    setSaving: ws.setSaving,
+    replaceQuestion: ws.replaceQuestion,
+  });
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [composerDirty, setComposerDirty] = useState(false);
   const metaRef = useRef<HTMLDivElement>(null);
@@ -173,11 +180,8 @@ export function AssessmentEditor({
       </div>
 
       {!ws.detail ? (
-        <div className="rounded-xl border border-dashed border-[var(--line-2)] bg-[var(--surface)]/80 px-4 py-3 text-xs leading-relaxed text-[var(--ink-2)]">
-          <strong className="font-semibold text-[var(--ink)]">Bước tiếp theo:</strong> Chọn Cấp độ và bấm{' '}
-          <strong className="font-semibold text-[var(--ink)]">Lưu nháp</strong> để mở khu vực thêm câu hỏi (gồm câu{' '}
-          <strong>Nghe</strong> / <strong>Hình ảnh</strong> và khung tải file MP3, ảnh). Nếu đã có đề trên Word, quay
-          lại danh sách chọn <strong>Tải đề Word</strong> để import cả đề kèm file nghe/ảnh một lượt.
+        <div className="rounded-xl border border-dashed border-[var(--line-2)] bg-[var(--surface)]/80 px-4 py-2.5 text-xs text-[var(--ink-2)]">
+          Lưu nháp để bắt đầu thêm bài và câu hỏi.
         </div>
       ) : null}
 
@@ -189,38 +193,30 @@ export function AssessmentEditor({
               {ws.preview ? 'Đang xem trước như HV' : 'Xem trước như HV'}
             </button>
           </div>
-          {ws.questions.map((q, index) => (
-            <AssessmentQuestionCard
-              key={q.id}
-              question={q}
-              draft={ws.drafts[q.id] ?? draftFromQuestion(q)}
-              index={index}
-              total={ws.questions.length}
-              preview={ws.preview}
-              disabled={ws.isLocked || ws.preview}
-              saving={ws.saving}
-              assessmentId={ws.detail!.id}
-              mediaLibrary={ws.library}
-              onUploadMedia={ws.handleUpload}
-              onDraftChange={ws.setQuestionDraft}
-              onSave={(row, patch) => void ws.handlePatchQuestion(row, patch, 'Đã lưu câu hỏi')}
-              onConfirm={(row, patch) => void ws.handlePatchQuestion(row, patch)}
-              onMove={(idx, delta) => void ws.handleMove(idx, delta)}
-              onDelete={(row) => void ws.handleDelete(row)}
-              onValidationError={ws.setError}
-            />
-          ))}
-          {!ws.preview ? (
-            <NewQuestionComposer
-              assessmentId={ws.detail.id}
-              mediaLibrary={ws.library}
-              onUploadMedia={ws.handleUpload}
-              onAdd={ws.handleAddQuestion}
-              onDirtyChange={setComposerDirty}
-              disabled={ws.isLocked}
-              saving={ws.saving}
-            />
-          ) : null}
+          <SectionedQuestionsEditor
+            assessmentId={ws.detail.id}
+            sections={sec.sections}
+            allQuestions={ws.questions}
+            visibleQuestions={ws.questions}
+            drafts={ws.drafts}
+            preview={ws.preview}
+            disabled={ws.isLocked || ws.preview}
+            saving={ws.saving}
+            mediaLibrary={ws.library}
+            onUploadMedia={ws.handleUpload}
+            onAddSection={() => void sec.handleAddSection()}
+            onUpdateSection={sec.handleUpdateSection}
+            onDeleteSection={(sid) => void sec.handleDeleteSection(sid)}
+            onMoveSection={(idx, delta) => void sec.handleMoveSection(idx, delta)}
+            onAssignQuestionSection={(qid, sid) => void sec.handleAssignQuestionSection(qid, sid)}
+            onDraftChange={ws.setQuestionDraft}
+            onSaveQuestion={(row, patch) => void ws.handlePatchQuestion(row, patch, 'Đã lưu câu hỏi')}
+            onConfirmQuestion={(row, patch) => void ws.handlePatchQuestion(row, patch)}
+            onMoveQuestion={(idx, delta) => void ws.handleMove(idx, delta)}
+            onDeleteQuestion={(row) => void ws.handleDelete(row)}
+            onAddQuestion={ws.handleAddQuestion}
+            onComposerDirtyChange={setComposerDirty}
+          />
         </div>
       ) : null}
 

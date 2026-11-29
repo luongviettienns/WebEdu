@@ -25,15 +25,9 @@ export default function StudentResultsPage() {
   return (
     <div className="space-y-6">
       <div className="border-b border-[var(--line)] pb-4">
-        <div className="font-han mb-1 text-xs uppercase tracking-widest text-[var(--red)]">
-          成绩 · KẾT QUẢ HỌC TẬP
-        </div>
         <h1 className="text-2xl font-bold tracking-tight text-[var(--ink)]">
           Kết quả học tập &amp; Tiến độ
         </h1>
-        <p className="mt-1 text-sm text-[var(--ink-2)]">
-          Theo dõi tiến độ buổi học, điểm các bài kiểm tra đã công bố, chuyên cần và điểm tổng kết lớp học.
-        </p>
       </div>
 
       <StudentResultsView onAuthError={handleApiAuthError} />

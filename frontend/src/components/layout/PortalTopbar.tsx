@@ -26,6 +26,7 @@ const STATIC_ROUTE_LABELS: Record<string, string> = {
   '/student/schedule': 'Lịch học của tôi',
   '/student/assignments': 'Bài tập & Đề thi',
   '/student/results': 'Kết quả học tập',
+  '/teacher/overview': 'Tổng quan giảng dạy',
   '/teacher/classes': 'Lớp học phụ trách',
   '/teacher/schedules': 'Lịch dạy',
   '/teacher/assessments': 'Ngân hàng đề',

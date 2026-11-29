@@ -354,9 +354,10 @@ test.describe('Phase 3 Browser QA — Classes, Enrollments, Multi-Role RBAC & A1
   }) => {
     const { pageErrors, hydrationErrors } = attachStrictGuards(page);
 
-    // 1. TEACHER-only: responsible-class-count stays 2 even when filtered; read-only detail; /admin/classes denied
+    // 1. TEACHER-only: lands on /teacher/overview, responsible-class-count stays 2 on /teacher/classes
     await loginThroughUi(page, 'teacher.lan@webedu.vn');
-    await expect(page).toHaveURL(/\/teacher\/classes/);
+    await expect(page).toHaveURL(/\/teacher\/overview/);
+    await page.goto('/teacher/classes');
     await expect(page.getByTestId('responsible-class-count')).toHaveText('2');
     await expect(page.getByTestId('class-total')).toHaveText('Tổng: 2 lớp học');
 

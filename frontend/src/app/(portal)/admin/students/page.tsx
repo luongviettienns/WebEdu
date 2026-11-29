@@ -106,23 +106,15 @@ function AdminStudentsContent({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--line)] pb-4">
         <div>
-          <div className="font-han text-xs tracking-widest text-[var(--red)] uppercase mb-1">
-            学员管理 · HỒ SƠ HỌC VIÊN
-          </div>
           <h1 className="text-2xl font-bold text-[var(--ink)] tracking-tight">
             Quản Lý Hồ Sơ Học Viên
           </h1>
-          <p className="mt-1 text-sm text-[var(--ink-2)] font-normal">
-            Tra cứu thông tin học viên, đối soát xác nhận đồng ý của cha mẹ và
-            cập nhật trạng thái tài khoản
-          </p>
         </div>
         {currentUser.roles.includes('ADMIN') && (
           <Link
             href="/admin/students/pending"
             className="inline-flex items-center gap-2 rounded-lg border border-[var(--line-2)] bg-white px-3.5 py-2 text-xs font-semibold text-[var(--ink)] shadow-2xs hover:bg-[var(--hover)] hover:border-[var(--line)] transition-colors"
           >
-            <span className="font-han text-xs text-[var(--red)]">待分班</span>
             <span>Tài khoản chờ xếp lớp</span>
           </Link>
         )}
