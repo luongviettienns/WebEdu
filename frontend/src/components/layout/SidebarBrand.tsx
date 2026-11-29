@@ -30,9 +30,15 @@ export function SidebarBrand({ homeHref = '/login', onNavigate }: SidebarBrandPr
             className="h-9 w-9 rounded border border-[var(--line)] object-contain bg-white flex-none"
           />
         ) : (
-          <div className="seal flex-none" aria-hidden="true">
-            汉
-          </div>
+          <Image
+            src="/images/nihao-coc-bien.png"
+            alt=""
+            width={36}
+            height={46}
+            unoptimized
+            aria-hidden="true"
+            className="h-10 w-auto flex-none object-contain"
+          />
         )}
         <div className="min-w-0 flex-1">
           <div className="font-bold text-[15px] leading-tight text-[var(--ink)] truncate group-hover:text-[var(--red)] transition-colors">
