@@ -237,7 +237,7 @@ export function SystemUsersSection({
           onAuthError={onAuthError}
           onSuccess={() => {
             setCreateModalOpen(false);
-            setUserActionBanner('Tạo tài khoản quản trị mới thành công');
+            setUserActionBanner('Tạo tài khoản mới thành công');
             onMutated();
           }}
         />

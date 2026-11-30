@@ -31,7 +31,6 @@ export interface CreateSystemUserPayload {
   initialPassword: string;
   dateOfBirth?: string;
   roles: Role[];
-  status?: UserStatus;
 }
 
 export interface UpdateSystemUserRolesPayload {

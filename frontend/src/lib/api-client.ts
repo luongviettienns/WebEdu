@@ -356,21 +356,39 @@ export function buildQueryString(
   return qs ? `?${qs}` : '';
 }
 
+const TECHNICAL_ERROR_MAP: Readonly<Record<string, string>> = {
+  Unauthorized: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+  'Forbidden resource': 'Bạn không có quyền thực hiện thao tác này.',
+  'Internal server error': 'Lỗi hệ thống máy chủ. Vui lòng thử lại sau.',
+};
+
+const NETWORK_ERROR_REGEX = /^(?:Failed to fetch|Load failed|NetworkError|HTTP \d{3})/i;
+
 export function extractErrorMessage(
   error: unknown,
   fallback = 'Đã xảy ra lỗi không xác định. Vui lòng thử lại.',
 ): string {
   if (error instanceof ApiClientError) {
-    if (
-      error.problem.detail === 'Request validation failed' &&
-      error.problem.invalidParams?.length
-    ) {
-      return error.problem.invalidParams[0]!;
+    if (error.problem.detail === 'Request validation failed') {
+      const firstParam = error.problem.invalidParams?.[0]?.trim();
+      // Chỉ hiển thị chi tiết validate nếu backend đã trả thông báo tiếng Việt có dấu
+      if (firstParam && /[^\x00-\x7F]/.test(firstParam)) {
+        return firstParam;
+      }
+      return fallback;
     }
-    return error.problem.detail || error.message || fallback;
+    const detail = error.problem.detail?.trim();
+    if (detail) {
+      return TECHNICAL_ERROR_MAP[detail] ?? detail;
+    }
+    return fallback;
   }
   if (error instanceof Error && error.message) {
-    return error.message;
+    const msg = error.message.trim();
+    if (NETWORK_ERROR_REGEX.test(msg)) {
+      return 'Không thể kết nối tới máy chủ. Vui lòng kiểm tra mạng và thử lại.';
+    }
+    return msg;
   }
   return fallback;
 }

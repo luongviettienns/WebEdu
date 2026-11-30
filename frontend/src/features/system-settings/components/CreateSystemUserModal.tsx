@@ -84,7 +84,6 @@ export function CreateSystemUserModal({
         initialPassword: newPassword,
         roles: newRoles,
         ...(newRoles.includes('STUDENT') ? { dateOfBirth } : {}),
-        status: 'ACTIVE',
       });
       onSuccess();
     } catch (error) {
@@ -92,7 +91,7 @@ export function CreateSystemUserModal({
         return;
       }
       setCreateError(
-        extractErrorMessage(error, 'Không thể tạo tài khoản quản trị'),
+        extractErrorMessage(error, 'Không thể tạo tài khoản'),
       );
     } finally {
       setCreating(false);
@@ -101,7 +100,7 @@ export function CreateSystemUserModal({
 
   return (
     <BaseDialog
-      title="Tạo Tài Khoản Quản Trị Mới"
+      title="Tạo Tài Khoản Mới"
       onClose={onClose}
       busy={creating}
       maxWidthClass="max-w-md"

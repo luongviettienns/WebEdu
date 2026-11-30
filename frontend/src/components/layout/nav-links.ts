@@ -201,7 +201,6 @@ export function resolveActiveRoleView(
     pathname.startsWith('/teacher/overview') ||
     pathname.startsWith('/teacher/classes') ||
     pathname.startsWith('/teacher/schedules') ||
-    pathname.startsWith('/teacher/assessments') ||
     pathname.startsWith('/teacher/assignments')
   ) {
     return 'TEACHER';

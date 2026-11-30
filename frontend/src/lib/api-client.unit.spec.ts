@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test';
 import {
+  ApiClientError,
   PORTAL_FRESH_DEDUPE_MS,
   PORTAL_SWR_TTL_MS,
   awaitWithAbort,
   clearPortalReadCache,
+  extractErrorMessage,
   fetchApi,
   fetchPortalCached,
   peekPortalCache,
@@ -266,5 +268,44 @@ test.describe('API request dedupe & abort helper', () => {
         Object.defineProperty(globalThis, 'window', { value: origWindow, configurable: true, writable: true });
       }
     }
+  });
+
+  test('extractErrorMessage hides raw English validation and network errors', () => {
+    const rawValidation = new ApiClientError(400, {
+      type: 'about:blank',
+      title: 'Bad Request',
+      status: 400,
+      detail: 'Request validation failed',
+      instance: '/system-settings/users',
+      invalidParams: ['property status should not exist'],
+    });
+    expect(extractErrorMessage(rawValidation, 'Không thể tạo tài khoản')).toBe(
+      'Không thể tạo tài khoản',
+    );
+
+    const viValidation = new ApiClientError(400, {
+      type: 'about:blank',
+      title: 'Bad Request',
+      status: 400,
+      detail: 'Request validation failed',
+      instance: '/system-settings/users',
+      invalidParams: ['Số điện thoại không hợp lệ'],
+    });
+    expect(extractErrorMessage(viValidation, 'Không thể tạo tài khoản')).toBe(
+      'Số điện thoại không hợp lệ',
+    );
+
+    const forbidden = new ApiClientError(403, {
+      type: 'about:blank',
+      title: 'Forbidden',
+      status: 403,
+      detail: 'Forbidden resource',
+      instance: '/system-settings/users',
+    });
+    expect(extractErrorMessage(forbidden)).toBe('Bạn không có quyền thực hiện thao tác này.');
+
+    expect(extractErrorMessage(new TypeError('Failed to fetch'))).toBe(
+      'Không thể kết nối tới máy chủ. Vui lòng kiểm tra mạng và thử lại.',
+    );
   });
 });
