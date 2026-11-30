@@ -3,6 +3,7 @@ import type { ClassDetail } from '@/features/classes/api/classes.api';
 import { hasClassStarted } from '@/features/classes/utils/enrollment-status';
 import { StatusTag, type StatusTagTone } from '@/features/common/components/StatusTag';
 import { formatDateDdMmYyyy } from '@/lib/utils/date';
+import { formatTimeRangeVietnamese } from '@/lib/utils/time';
 
 const CARD = 'rounded-xl border border-[var(--line)] bg-white p-4 shadow-xs';
 const CARD_LABEL = 'text-xs font-semibold uppercase tracking-wider text-[var(--ink-2)]';
@@ -81,7 +82,7 @@ export function ClassSummary({ detail }: { detail: ClassDetail }) {
             <div className="num mt-0.5 font-medium text-[var(--ink)]">
               {nextSession.sessionNumber ? `Buổi #${nextSession.sessionNumber}` : 'Buổi bổ sung'} ·{' '}
               {nextSession.weekdayLabel} {formatDateDdMmYyyy(nextSession.sessionDate)} ·{' '}
-              {nextSession.startTime}–{nextSession.endTime}
+              {formatTimeRangeVietnamese(nextSession.startTime, nextSession.endTime)}
               {nextSession.isMakeup ? ' (Học bù)' : ''}
             </div>
           ) : (

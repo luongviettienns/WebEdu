@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { TimeInput } from '@/components/ui/TimeInput';
 import { BaseDialog } from '@/features/common/components/BaseDialog';
 import {
   addManualSession,
@@ -111,12 +112,11 @@ export function MakeupAndManualSessionModal({
             <label htmlFor="session-slot-start" className="mb-1 block text-xs font-semibold text-[var(--ink)]">
               Giờ bắt đầu <span className="text-[var(--red)]">*</span>
             </label>
-            <input
+            <TimeInput
               id="session-slot-start"
-              type="time"
               required
               value={startTime}
-              onChange={(e) => setStartTime(e.target.value)}
+              onValueChange={setStartTime}
               className="w-full rounded-lg border border-[var(--line-2)] bg-white px-3 py-2 text-sm text-[var(--ink)]"
             />
           </div>
@@ -124,12 +124,11 @@ export function MakeupAndManualSessionModal({
             <label htmlFor="session-slot-end" className="mb-1 block text-xs font-semibold text-[var(--ink)]">
               Giờ kết thúc <span className="text-[var(--red)]">*</span>
             </label>
-            <input
+            <TimeInput
               id="session-slot-end"
-              type="time"
               required
               value={endTime}
-              onChange={(e) => setEndTime(e.target.value)}
+              onValueChange={setEndTime}
               className="w-full rounded-lg border border-[var(--line-2)] bg-white px-3 py-2 text-sm text-[var(--ink)]"
             />
           </div>

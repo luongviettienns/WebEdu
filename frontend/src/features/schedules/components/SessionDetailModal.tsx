@@ -4,6 +4,7 @@ import React from 'react';
 import { BaseDialog } from '@/features/common/components/BaseDialog';
 import type { LessonSessionItem } from '@/features/schedules/api/schedules.api';
 import { formatShortDdMm, SessionStatusBadge } from '@/features/schedules/components/SessionStatusBadge';
+import { formatTimeRangeVietnamese } from '@/lib/utils/time';
 
 export interface SessionDetailModalProps {
   session: LessonSessionItem;
@@ -54,7 +55,7 @@ export function SessionDetailModal({
           <div className="flex items-center justify-between gap-3 py-2.5">
             <dt className="text-xs font-semibold text-[var(--ink-2)]">Ngày &amp; giờ học</dt>
             <dd className="num text-right font-semibold text-[var(--ink)]">
-              {session.weekdayLabel}, {formatViDate(session.sessionDate)} · {session.startTime}–{session.endTime}
+              {session.weekdayLabel}, {formatViDate(session.sessionDate)} · {formatTimeRangeVietnamese(session.startTime, session.endTime)}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-3 py-2.5">

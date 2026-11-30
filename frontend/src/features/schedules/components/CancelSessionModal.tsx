@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { TimeInput } from '@/components/ui/TimeInput';
 import { BaseDialog } from '@/features/common/components/BaseDialog';
 import {
   cancelSession,
@@ -139,12 +140,11 @@ export function CancelSessionModal({ session, onClose, onSuccess }: CancelSessio
                 <label htmlFor="cancel-mk-start" className="mb-1 block text-xs font-semibold text-[var(--ink)]">
                   Bắt đầu
                 </label>
-                <input
+                <TimeInput
                   id="cancel-mk-start"
-                  type="time"
                   required
                   value={makeupStart}
-                  onChange={(e) => setMakeupStart(e.target.value)}
+                  onValueChange={setMakeupStart}
                   className="w-full rounded-lg border border-[var(--line-2)] bg-white px-3 py-1.5 text-sm"
                 />
               </div>
@@ -152,12 +152,11 @@ export function CancelSessionModal({ session, onClose, onSuccess }: CancelSessio
                 <label htmlFor="cancel-mk-end" className="mb-1 block text-xs font-semibold text-[var(--ink)]">
                   Kết thúc
                 </label>
-                <input
+                <TimeInput
                   id="cancel-mk-end"
-                  type="time"
                   required
                   value={makeupEnd}
-                  onChange={(e) => setMakeupEnd(e.target.value)}
+                  onValueChange={setMakeupEnd}
                   className="w-full rounded-lg border border-[var(--line-2)] bg-white px-3 py-1.5 text-sm"
                 />
               </div>

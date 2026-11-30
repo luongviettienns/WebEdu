@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { TimeInput } from '@/components/ui/TimeInput';
 import {
   QUICK_SCHEDULE_PRESETS,
   WEEKDAY_OPTIONS,
@@ -82,11 +83,10 @@ export function ClassScheduleFields({
           <label htmlFor="class-start-time" className={LABEL_CLS}>
             Giờ bắt đầu
           </label>
-          <input
+          <TimeInput
             {...dialogFieldProps("class-start-time", fieldIssue)}
-            type="time"
             value={scheduleStartTime}
-            onChange={(e) => onChangeStartTime(e.target.value)}
+            onValueChange={onChangeStartTime}
             className={`${INPUT_CLS} num`}
           />
           <DialogFieldError field="class-start-time" issue={fieldIssue} />
@@ -95,11 +95,10 @@ export function ClassScheduleFields({
           <label htmlFor="class-end-time" className={LABEL_CLS}>
             Giờ kết thúc
           </label>
-          <input
+          <TimeInput
             {...dialogFieldProps("class-end-time", fieldIssue)}
-            type="time"
             value={scheduleEndTime}
-            onChange={(e) => onChangeEndTime(e.target.value)}
+            onValueChange={onChangeEndTime}
             className={`${INPUT_CLS} num`}
           />
           <DialogFieldError field="class-end-time" issue={fieldIssue} />

@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
+import { TimeInput } from '@/components/ui/TimeInput';
 import { BaseDialog } from '@/features/common/components/BaseDialog';
+import { formatTimeRangeVietnamese } from '@/lib/utils/time';
 import {
   rescheduleSession,
   type LessonSessionItem,
@@ -69,7 +71,7 @@ export function RescheduleSessionModal({ session, onClose, onSuccess }: Reschedu
         <div className="rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3.5 py-2.5 text-xs text-[var(--ink-2)]">
           Lịch hiện tại:{' '}
           <strong className="num text-[var(--ink)]">
-            {session.weekdayLabel}, {session.sessionDate} · {session.startTime}–{session.endTime}
+            {session.weekdayLabel}, {session.sessionDate} · {formatTimeRangeVietnamese(session.startTime, session.endTime)}
           </strong>
         </div>
 
@@ -92,12 +94,11 @@ export function RescheduleSessionModal({ session, onClose, onSuccess }: Reschedu
             <label htmlFor="reschedule-start" className="mb-1 block text-xs font-semibold text-[var(--ink)]">
               Giờ bắt đầu <span className="text-[var(--red)]">*</span>
             </label>
-            <input
+            <TimeInput
               id="reschedule-start"
-              type="time"
               required
               value={startTime}
-              onChange={(e) => setStartTime(e.target.value)}
+              onValueChange={setStartTime}
               className="w-full rounded-lg border border-[var(--line-2)] bg-white px-3 py-2 text-sm text-[var(--ink)]"
             />
           </div>
@@ -105,12 +106,11 @@ export function RescheduleSessionModal({ session, onClose, onSuccess }: Reschedu
             <label htmlFor="reschedule-end" className="mb-1 block text-xs font-semibold text-[var(--ink)]">
               Giờ kết thúc <span className="text-[var(--red)]">*</span>
             </label>
-            <input
+            <TimeInput
               id="reschedule-end"
-              type="time"
               required
               value={endTime}
-              onChange={(e) => setEndTime(e.target.value)}
+              onValueChange={setEndTime}
               className="w-full rounded-lg border border-[var(--line-2)] bg-white px-3 py-2 text-sm text-[var(--ink)]"
             />
           </div>

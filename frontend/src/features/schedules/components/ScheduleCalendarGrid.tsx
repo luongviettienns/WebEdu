@@ -8,6 +8,7 @@ import {
   SessionStatusBadge,
 } from '@/features/schedules/components/SessionStatusBadge';
 import type { CalendarViewMode } from '@/features/schedules/hooks/useCalendarSchedule';
+import { formatTime24hToVietnamese, formatTimeRangeVietnamese } from '@/lib/utils/time';
 
 export interface ScheduleCalendarGridProps {
   mode: CalendarViewMode;
@@ -31,7 +32,7 @@ function renderSessionButton(s: LessonSessionItem, onSelect: (s: LessonSessionIt
       onClick={() => onSelect(s)}
       className={`${getCalendarEventClassName(s.displayStatus)} w-full text-left`}
     >
-      <span className="num">{s.startTime}</span> · {s.classCode}
+      <span className="num">{formatTime24hToVietnamese(s.startTime)}</span> · {s.classCode}
       {s.sessionNumber ? ` B${s.sessionNumber}` : ''}
       {s.isMakeup ? ' (Bù)' : s.isRescheduled ? ' (Đổi)' : ''}
     </button>
@@ -172,7 +173,7 @@ export function ScheduleCalendarGrid({
               <tr key={s.id} onClick={() => onSelectSession(s)} className="cursor-pointer hover:bg-[var(--hover)]">
                 <td className="num px-4 py-3 font-semibold">{s.sessionNumber ? `Buổi ${s.sessionNumber}` : 'Đã hủy'}</td>
                 <td className="num px-4 py-3">
-                  {s.weekdayLabel}, {formatShortDdMm(s.sessionDate)} · {s.startTime}–{s.endTime}
+                  {s.weekdayLabel}, {formatShortDdMm(s.sessionDate)} · {formatTimeRangeVietnamese(s.startTime, s.endTime)}
                 </td>
                 <td className="px-4 py-3 font-semibold text-[var(--red)]">{s.classCode}</td>
                 <td className="px-4 py-3">{s.teacherName}</td>

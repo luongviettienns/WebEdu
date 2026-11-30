@@ -13,6 +13,7 @@ import {
 import { ClassSessionFilterBar } from '@/features/schedules/components/ClassSessionFilterBar';
 import { ClassSessionModals, type SessionTabModal } from '@/features/schedules/components/ClassSessionModals';
 import { formatShortDdMm, SessionStatusBadge } from '@/features/schedules/components/SessionStatusBadge';
+import { formatTimeRangeVietnamese } from '@/lib/utils/time';
 import { extractErrorMessage } from '@/lib/api-client';
 
 export interface ClassSessionsTabProps {
@@ -182,7 +183,7 @@ export function ClassSessionsTab({
                   <td className="num px-4 py-3 font-semibold">{s.sessionNumber ? `Buổi ${s.sessionNumber}` : '—'}</td>
                   <td className="num px-4 py-3">
                     <div>
-                      {s.weekdayLabel}, {formatShortDdMm(s.sessionDate)} · {s.startTime}–{s.endTime}
+                      {s.weekdayLabel}, {formatShortDdMm(s.sessionDate)} · {formatTimeRangeVietnamese(s.startTime, s.endTime)}
                     </div>
                     {s.previousScheduleText ? <div className="text-[11px] text-[var(--amber)]">Cũ: {s.previousScheduleText}</div> : null}
                   </td>
