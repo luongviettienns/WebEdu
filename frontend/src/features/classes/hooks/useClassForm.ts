@@ -6,7 +6,6 @@ import {
   previewClassSchedule,
   updateClass,
   type ClassItem,
-  type ClassStatus,
   type TeacherOptionItem,
 } from '@/features/classes/api/classes.api';
 import {
@@ -17,6 +16,7 @@ import {
 import {
   MAX_CLASS_TOTAL_SESSIONS,
   getTodayVnIsoDate,
+  resolveOpenClassStatusByStartDate,
   validateClassFormInput,
 } from '@/features/classes/utils/schedule.util';
 import { focusDialogField, type DialogFieldIssue } from '@/features/common/components/BaseDialog';
@@ -62,7 +62,6 @@ export function useClassForm({ mode, initialData, onSuccess }: UseClassFormArgs)
   const [scheduleEndTime, setScheduleEndTime] = useState(initialData?.scheduleEndTime ?? '19:30');
   const [startDate, setStartDate] = useState(initialData?.startDate ?? todayIso);
   const [totalSessions, setTotalSessions] = useState(String(initialData?.totalSessions ?? 24));
-  const [status, setStatus] = useState<ClassStatus>(initialData?.status === 'ACTIVE' ? 'ACTIVE' : 'UPCOMING');
   const [notes, setNotes] = useState(initialData?.notes ?? '');
   const [formError, setFormError] = useState('');
   const [fieldIssue, setFieldIssue] = useState<DialogFieldIssue | null>(null);
@@ -218,7 +217,6 @@ export function useClassForm({ mode, initialData, onSuccess }: UseClassFormArgs)
               scheduleEndTime,
               startDate: trimmedStartDate,
               totalSessions: parsedTotal,
-              status,
               notes: notes.trim() || undefined,
             })
           : await updateClass(initialData!.id, {
@@ -233,7 +231,6 @@ export function useClassForm({ mode, initialData, onSuccess }: UseClassFormArgs)
               scheduleEndTime,
               startDate: isStartDateLocked ? undefined : trimmedStartDate,
               totalSessions: parsedTotal,
-              status,
               notes: notes.trim() || null,
             });
       onSuccess(saved);
@@ -263,7 +260,6 @@ export function useClassForm({ mode, initialData, onSuccess }: UseClassFormArgs)
       scheduleEndTime,
       startDate,
       totalSessions,
-      status,
       notes,
     },
     set: {
@@ -278,11 +274,11 @@ export function useClassForm({ mode, initialData, onSuccess }: UseClassFormArgs)
       scheduleEndTime: setScheduleEndTime,
       startDate: setStartDate,
       totalSessions: setTotalSessions,
-      status: setStatus,
       notes: setNotes,
     },
     toggleDay,
     derived: {
+      autoStatus: resolveOpenClassStatusByStartDate(startDate, todayIso),
       isLevelLocked,
       isStartDateLocked,
       isTeacherChanged,

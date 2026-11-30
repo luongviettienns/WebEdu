@@ -19,11 +19,11 @@ import type { CreateClassDto, UpdateClassDto } from '../dto/classes.dto.js';
 import type { ClassItemDto } from '../classes.types.js';
 import {
   assertClassIsEditable,
-  assertOpenClassStatus,
   assertValidTimeRange,
   calculateExpectedEndDate,
   normalizeScheduleDays,
   parseRequiredCalendarDate,
+  resolveOpenClassStatus,
 } from '../policies/class-schedule.util.js';
 import {
   assertStartDateMutableInTx,
@@ -67,8 +67,7 @@ export class ClassCrudService {
     const { startTime: scheduleStartTime, endTime: scheduleEndTime } =
       assertValidTimeRange(dto.scheduleStartTime ?? '', dto.scheduleEndTime ?? '');
     const startDate = parseRequiredCalendarDate(dto.startDate, 'Ngày khai giảng không hợp lệ');
-    const status = dto.status ?? ClassStatus.UPCOMING;
-    assertOpenClassStatus(status);
+    const status = resolveOpenClassStatus(startDate);
 
     const notes = dto.notes?.trim() || null;
 
@@ -132,7 +131,7 @@ export class ClassCrudService {
           action: 'CLASS_CREATED',
           targetType: 'Class',
           targetId: cls.id,
-          metadata: { code: cls.code, level: cls.level, ...gradingConfig, teacherId: dto.teacherId, totalSessions, startDate: formatIsoDateUtc(startDate), expectedEndDate: formatIsoDateUtc(expectedEndDate) },
+          metadata: { code: cls.code, level: cls.level, ...gradingConfig, teacherId: dto.teacherId, status: cls.status, totalSessions, startDate: formatIsoDateUtc(startDate), expectedEndDate: formatIsoDateUtc(expectedEndDate) },
         });
         await this.academicNotifications?.onTeacherAssignedClassTx(tx, {
           teacherId: dto.teacherId, classId: cls.id, classCode: cls.code, levelLabel: getAcademicLevelLabel(cls.level), isReassignment: false, actorId: actor.id,
@@ -150,8 +149,6 @@ export class ClassCrudService {
   }
 
   async updateClass(actor: AuthenticatedUser, classId: string, dto: UpdateClassDto): Promise<ClassItemDto> {
-    if (dto.status !== undefined) assertOpenClassStatus(dto.status);
-
     try {
       const { updated, warning, completedSessionsCount, isStartDateLocked, nextSession } =
         await this.prisma.$transaction(async (tx) => {

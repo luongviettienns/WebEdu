@@ -865,7 +865,6 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
         teacherId: 'teacher-02',
         teacherAssignedFrom: '2026-11-16',
         teacherChangeReason: 'Cô Trương nghỉ thai sản, bàn giao cho thầy Lý',
-        status: ClassStatus.ACTIVE,
       });
 
       expect(updated.teacherId).toBe('teacher-02');
@@ -1442,9 +1441,10 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:00',
         scheduleEndTime: '19:30',
-        startDate: '2026-12-01',
+        startDate: '2027-01-15',
         totalSessions: 24,
       });
+      expect(cls.status).toBe(ClassStatus.UPCOMING);
 
       const updated = await service.updateClass(adminActor, cls.id, {
         level: AcademicLevel.HSK2,
@@ -1457,6 +1457,58 @@ describe('ClassCrudService & class-schedule.util — Class Creation, Schedule Ca
           level: AcademicLevel.HSK3,
         }),
       ).rejects.toThrowError(BadRequestException);
+    });
+
+    it('auto-computes UPCOMING/ACTIVE from startDate on create/postpone and syncs due UPCOMING classes', async () => {
+      const futureCls = await service.createClass(adminActor, {
+        code: 'HSK1-AUTO-FUT',
+        level: AcademicLevel.HSK1,
+        teacherId: 'teacher-01',
+        scheduleDays: [1, 3, 5],
+        scheduleStartTime: '18:00',
+        scheduleEndTime: '19:30',
+        startDate: '2027-01-15',
+      });
+      expect(futureCls.status).toBe(ClassStatus.UPCOMING);
+
+      const activeCls = await service.createClass(adminActor, {
+        code: 'HSK1-AUTO-NOW',
+        level: AcademicLevel.HSK1,
+        teacherId: 'teacher-02',
+        scheduleDays: [2, 4, 6],
+        scheduleStartTime: '18:00',
+        scheduleEndTime: '19:30',
+        startDate: '2026-12-31',
+      });
+      expect(activeCls.status).toBe(ClassStatus.ACTIVE);
+
+      const postponed = await service.updateClass(adminActor, activeCls.id, {
+        startDate: '2027-02-01',
+      });
+      expect(postponed.status).toBe(ClassStatus.UPCOMING);
+
+      const { syncDueUpcomingClassesToActive } = await import('./policies/class-schedule.util.js');
+      const updatedCount = await syncDueUpcomingClassesToActive(
+        {
+          class: {
+            updateMany: vi.fn(async ({ where, data }) => {
+              let count = 0;
+              for (const row of classesStore.values()) {
+                if (row.status === where.status && row.startDate <= where.startDate.lte) {
+                  row.status = data.status;
+                  count += 1;
+                }
+              }
+              return { count };
+            }),
+          },
+        },
+        new Date('2027-01-20T05:00:00.000Z'),
+        true,
+      );
+      expect(updatedCount).toBe(1);
+      expect(classesStore.get(futureCls.id)?.status).toBe(ClassStatus.ACTIVE);
+      expect(classesStore.get(postponed.id)?.status).toBe(ClassStatus.UPCOMING);
     });
   });
 });

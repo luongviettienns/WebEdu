@@ -152,7 +152,6 @@ export interface CreateClassPayload {
   scheduleEndTime: string;
   startDate: string;
   totalSessions?: number;
-  status?: ClassStatus;
   notes?: string;
 }
 
@@ -171,7 +170,6 @@ export interface UpdateClassPayload {
   scheduleEndTime?: string;
   startDate?: string;
   totalSessions?: number;
-  status?: ClassStatus;
   notes?: string | null;
 }
 

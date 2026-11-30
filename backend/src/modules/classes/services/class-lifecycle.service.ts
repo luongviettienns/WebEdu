@@ -10,7 +10,7 @@ import { writeAuditLog } from '../../../common/audit/audit-log.util.js';
 import { resolveVnCalendarDateForDb } from '../../../common/utils/timezone.util.js';
 import { syncTeacherActiveClassesCount } from '../../../common/policies/teacher-invariants.policy.js';
 import type { AuthenticatedUser } from '../../../common/auth/auth.types.js';
-import { assertEffectiveDateNotInFuture } from '../policies/class-schedule.util.js';
+import { assertEffectiveDateNotInFuture, resolveOpenClassStatus } from '../policies/class-schedule.util.js';
 import {
   cancelScheduledSessionsOnCompleteInTx,
   restoreAutoCancelledSessionsOnReopenInTx,
@@ -301,7 +301,7 @@ export class ClassLifecycleService {
       await tx.class.update({
         where: { id: classId },
         data: {
-          status: ClassStatus.ACTIVE,
+          status: resolveOpenClassStatus(targetClass.startDate, now),
           actualEndDate: null,
           closedReason: null,
           closedAt: null,

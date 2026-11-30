@@ -1,13 +1,15 @@
 'use client';
 
 import React, { useState } from 'react';
-import type { ClassItem, ClassStatus } from '@/features/classes/api/classes.api';
+import type { ClassItem } from '@/features/classes/api/classes.api';
 import { ClassGradingWeightsFields } from '@/features/classes/components/ClassGradingWeightsFields';
 import { ClassScheduleFields } from '@/features/classes/components/ClassScheduleFields';
 import { TeacherPicker } from '@/features/classes/components/TeacherPicker';
 import { useClassForm } from '@/features/classes/hooks/useClassForm';
+import { formatClassStatusLabel } from '@/features/classes/utils/schedule.util';
 import { ACADEMIC_LEVEL_OPTIONS, type AcademicLevel } from '@/lib/academic-level';
 import { ConfirmDialog } from '@/features/common/components/ConfirmDialog';
+import { StatusTag } from '@/features/common/components/StatusTag';
 import {
   BaseDialog,
   DIALOG_INPUT_CLS as INPUT_CLS,
@@ -193,18 +195,16 @@ function ClassFormModalContent({ mode, initialData, onClose, onSuccess }: ClassF
                 />
               </div>
               <div className="space-y-1.5">
-                <label htmlFor="class-status" className={LABEL_CLS}>
-                  Trạng thái lớp
-                </label>
-                <select
-                  id="class-status"
-                  value={values.status}
-                  onChange={(e) => set.status(e.target.value as ClassStatus)}
-                  className={INPUT_CLS}
+                <span className={LABEL_CLS}>Trạng thái lớp</span>
+                <div
+                  data-testid="class-auto-status"
+                  className="flex min-h-[38px] items-center justify-between gap-2 rounded-lg border border-[var(--line)] bg-[var(--surface-2)]/70 px-3 py-1.5"
                 >
-                  <option value="UPCOMING">Sắp mở</option>
-                  <option value="ACTIVE">Đang học</option>
-                </select>
+                  <StatusTag tone={derived.autoStatus === 'UPCOMING' ? 'amber' : 'jade'}>
+                    {formatClassStatusLabel(derived.autoStatus)}
+                  </StatusTag>
+                  <span className="text-[11px] text-[var(--ink-2)]">Theo ngày khai giảng</span>
+                </div>
               </div>
             </div>
 

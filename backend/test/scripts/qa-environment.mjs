@@ -294,13 +294,22 @@ async function seedQaFixtures(databaseUrl) {
       },
     });
 
+    const vnTodayYmd = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+    const upcomingStartDate = new Date(`${vnTodayYmd}T00:00:00.000Z`);
+    upcomingStartDate.setUTCDate(upcomingStartDate.getUTCDate() + 9);
+
     const classHsk1 = await prisma.class.create({
       data: {
         code: 'HSK1-K26-01',
         level: AcademicLevel.HSK1,
         teacherId: teacherLan.id,
         status: ClassStatus.UPCOMING,
-        startDate: new Date('2026-11-20T00:00:00.000Z'),
+        startDate: upcomingStartDate,
       },
     });
 

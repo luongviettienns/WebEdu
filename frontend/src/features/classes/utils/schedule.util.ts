@@ -40,6 +40,17 @@ export function formatClassStatusLabel(status: ClassStatus): string {
   return CLASS_STATUS_LABELS[status] ?? status;
 }
 
+export function resolveOpenClassStatusByStartDate(
+  startDate: string,
+  todayIso: string = getTodayVnIsoDate(),
+): 'UPCOMING' | 'ACTIVE' {
+  const trimmed = startDate.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed) && trimmed > todayIso) {
+    return 'UPCOMING';
+  }
+  return 'ACTIVE';
+}
+
 export function validateClassFormInput(input: {
   code: string;
   level: string;

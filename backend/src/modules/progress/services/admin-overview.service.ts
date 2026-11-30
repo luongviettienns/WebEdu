@@ -12,6 +12,7 @@ import type { AuthenticatedUser } from '../../../common/auth/auth.types.js';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
 import { formatIsoDateUtc, resolveVnToday } from '../../../common/utils/timezone.util.js';
 import { AttendancePolicy } from '../../attendance/policies/attendance.policy.js';
+import { syncDueUpcomingClassesToActive } from '../../classes/policies/class-schedule.util.js';
 import { getCompletedSessionsCountMap } from '../../classes/policies/class-session-lifecycle.util.js';
 import type { AdminOverviewQueryDto } from '../dto/progress.dto.js';
 import {
@@ -47,6 +48,8 @@ export class AdminOverviewService {
     if (!actor.roles.includes(Role.ADMIN)) {
       throw new ForbiddenException('Chỉ Quản trị viên mới có quyền xem tổng quan hệ thống');
     }
+
+    await syncDueUpcomingClassesToActive(this.prisma);
 
     const classWhere: Prisma.ClassWhereInput = {};
     if (query.level) {

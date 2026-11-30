@@ -2,7 +2,9 @@ import { BadRequestException } from '@nestjs/common';
 import { ClassStatus } from '@prisma/client';
 import {
   assertVnDateNotInFuture,
+  formatIsoDateUtc,
   resolveVnCalendarDateForDb,
+  resolveVnToday,
 } from '../../../common/utils/timezone.util.js';
 
 const TIME_24H_REGEX = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
@@ -223,10 +225,53 @@ export function assertEffectiveDateNotInFuture(
   assertVnDateNotInFuture(date, actionLabel);
 }
 
-export function assertOpenClassStatus(status: ClassStatus): void {
-  if (status !== ClassStatus.UPCOMING && status !== ClassStatus.ACTIVE) {
-    throw new BadRequestException(
-      'Không thể đóng lớp trực tiếp qua cập nhật thông tin; vui lòng dùng chức năng Kết thúc lớp',
-    );
+/**
+ * Suy ra trạng thái mở lớp (UPCOMING / ACTIVE) từ Ngày khai giảng theo ngày VN (GMT+7).
+ */
+export function resolveOpenClassStatus(
+  startDateUtc: Date,
+  nowInstant: Date = new Date(),
+): ClassStatus {
+  return startDateUtc.getTime() > resolveVnToday(nowInstant).getTime()
+    ? ClassStatus.UPCOMING
+    : ClassStatus.ACTIVE;
+}
+
+const DUE_CLASS_SYNC_COOLDOWN_MS = 60_000;
+let lastDueSyncAtMs = 0;
+let lastDueSyncDayIso = '';
+
+export function resetDueUpcomingClassesSyncCache(): void {
+  lastDueSyncAtMs = 0;
+  lastDueSyncDayIso = '';
+}
+
+/**
+ * Tự động chuyển các lớp UPCOMING đã đến hoặc quá ngày khai giảng (GMT+7) sang ACTIVE.
+ * Throttle 60s ở runtime (luôn chạy ngay trong môi trường test hoặc khi `force = true`).
+ */
+export async function syncDueUpcomingClassesToActive(
+  db: { class?: { updateMany?: (args: { where: { status: ClassStatus; startDate: { lte: Date } }; data: { status: ClassStatus } }) => Promise<{ count: number }> } },
+  nowInstant: Date = new Date(),
+  force = false,
+): Promise<number> {
+  if (typeof db.class?.updateMany !== 'function') return 0;
+  const todayVn = resolveVnToday(nowInstant);
+  const todayIso = formatIsoDateUtc(todayVn);
+  const nowMs = nowInstant.getTime();
+  const skipThrottle = force || process.env.NODE_ENV === 'test';
+  if (
+    !skipThrottle &&
+    lastDueSyncDayIso === todayIso &&
+    nowMs - lastDueSyncAtMs < DUE_CLASS_SYNC_COOLDOWN_MS
+  ) {
+    return 0;
   }
+  const result = await db.class.updateMany({
+    where: { status: ClassStatus.UPCOMING, startDate: { lte: todayVn } },
+    data: { status: ClassStatus.ACTIVE },
+  });
+  lastDueSyncDayIso = todayIso;
+  lastDueSyncAtMs = nowMs;
+  return result.count;
 }

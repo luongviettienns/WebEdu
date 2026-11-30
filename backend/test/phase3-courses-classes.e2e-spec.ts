@@ -213,6 +213,7 @@ describe('Phase 3 E2E — Academic Levels, Class Lifecycle, Enrollments, BOLA & 
       .expect(400);
 
     // Create UPCOMING HSK1 class with defaults (20/30/50, passing 5, totalSessions 24) and HSK2 with custom weights
+    const upcomingStartDate = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
     const clsHsk1 = await request(server)
       .post('/api/v1/classes')
       .set('Authorization', `Bearer ${adminToken}`)
@@ -223,7 +224,7 @@ describe('Phase 3 E2E — Academic Levels, Class Lifecycle, Enrollments, BOLA & 
         scheduleDays: [1, 3, 5],
         scheduleStartTime: '18:00',
         scheduleEndTime: '19:30',
-        startDate: '2026-11-02',
+        startDate: upcomingStartDate,
       })
       .expect(201);
     expect(clsHsk1.body).toMatchObject({
@@ -300,7 +301,6 @@ describe('Phase 3 E2E — Academic Levels, Class Lifecycle, Enrollments, BOLA & 
         scheduleStartTime: '18:00',
         scheduleEndTime: '19:30',
         startDate: '2026-11-02',
-        status: ClassStatus.ACTIVE,
       })
       .expect(201);
 
@@ -333,7 +333,6 @@ describe('Phase 3 E2E — Academic Levels, Class Lifecycle, Enrollments, BOLA & 
         scheduleStartTime: '18:30',
         scheduleEndTime: '20:00',
         startDate: '2026-11-02',
-        status: ClassStatus.ACTIVE,
       })
       .expect(201);
 
@@ -460,7 +459,6 @@ describe('Phase 3 E2E — Academic Levels, Class Lifecycle, Enrollments, BOLA & 
         scheduleStartTime: '18:00',
         scheduleEndTime: '19:30',
         startDate: '2026-11-02',
-        status: ClassStatus.ACTIVE,
       })
       .expect(201);
 
@@ -476,7 +474,6 @@ describe('Phase 3 E2E — Academic Levels, Class Lifecycle, Enrollments, BOLA & 
         scheduleStartTime: '19:30',
         scheduleEndTime: '21:00',
         startDate: '2026-11-03',
-        status: ClassStatus.ACTIVE,
       })
       .expect(201);
 
@@ -696,7 +693,6 @@ describe('Phase 3 E2E — Academic Levels, Class Lifecycle, Enrollments, BOLA & 
         scheduleStartTime: '18:00',
         scheduleEndTime: '19:30',
         startDate: '2026-10-05',
-        status: ClassStatus.ACTIVE,
       })
       .expect(201);
 
@@ -712,7 +708,6 @@ describe('Phase 3 E2E — Academic Levels, Class Lifecycle, Enrollments, BOLA & 
         scheduleStartTime: '19:30',
         scheduleEndTime: '21:00',
         startDate: '2026-10-06',
-        status: ClassStatus.ACTIVE,
       })
       .expect(201);
 
@@ -861,7 +856,6 @@ describe('Phase 3 E2E — Academic Levels, Class Lifecycle, Enrollments, BOLA & 
         scheduleStartTime: '18:00',
         scheduleEndTime: '19:30',
         startDate: '2026-11-11',
-        status: ClassStatus.ACTIVE,
       })
       .expect(201);
 
@@ -976,7 +970,6 @@ describe('Phase 3 E2E — Academic Levels, Class Lifecycle, Enrollments, BOLA & 
         scheduleStartTime: '18:00',
         scheduleEndTime: '19:30',
         startDate: '2026-11-02',
-        status: ClassStatus.ACTIVE,
       })
       .expect(201);
 
@@ -1045,7 +1038,6 @@ describe('Phase 3 E2E — Academic Levels, Class Lifecycle, Enrollments, BOLA & 
         scheduleStartTime: '18:00',
         scheduleEndTime: '19:30',
         startDate: '2026-10-05',
-        status: ClassStatus.ACTIVE,
       })
       .expect(201);
 
@@ -1060,7 +1052,6 @@ describe('Phase 3 E2E — Academic Levels, Class Lifecycle, Enrollments, BOLA & 
         scheduleStartTime: '18:30',
         scheduleEndTime: '20:00',
         startDate: '2026-10-12',
-        status: ClassStatus.ACTIVE,
       })
       .expect(201);
     expect(class2.body.scheduleConflictWarning).toContain('HSK1-H1');
@@ -1076,7 +1067,6 @@ describe('Phase 3 E2E — Academic Levels, Class Lifecycle, Enrollments, BOLA & 
         scheduleStartTime: '09:00',
         scheduleEndTime: '10:30',
         startDate: '2026-10-06',
-        status: ClassStatus.ACTIVE,
       })
       .expect(201);
 
@@ -1171,7 +1161,6 @@ describe('Phase 3 E2E — Academic Levels, Class Lifecycle, Enrollments, BOLA & 
         scheduleEndTime: '19:30',
         startDate: onSchedule(0),
         totalSessions: 6,
-        status: ClassStatus.ACTIVE,
       })
       .expect(201);
 
@@ -1188,7 +1177,6 @@ describe('Phase 3 E2E — Academic Levels, Class Lifecycle, Enrollments, BOLA & 
         scheduleEndTime: '20:00',
         startDate: onSchedule(14),
         totalSessions: 6,
-        status: ClassStatus.ACTIVE,
       })
       .expect(201);
 
@@ -1223,7 +1211,6 @@ describe('Phase 3 E2E — Academic Levels, Class Lifecycle, Enrollments, BOLA & 
         scheduleEndTime: '15:30',
         startDate: onSchedule(5),
         totalSessions: 4,
-        status: ClassStatus.ACTIVE,
       })
       .expect(201);
 
@@ -1239,7 +1226,6 @@ describe('Phase 3 E2E — Academic Levels, Class Lifecycle, Enrollments, BOLA & 
         scheduleEndTime: '09:30',
         startDate: onSchedule(1),
         totalSessions: 4,
-        status: ClassStatus.ACTIVE,
       })
       .expect(201);
 

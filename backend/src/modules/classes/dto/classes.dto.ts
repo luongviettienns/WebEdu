@@ -154,11 +154,6 @@ export class CreateClassDto {
   @Max(200, { message: 'Tổng số buổi học tối đa là 200 buổi' })
   totalSessions?: number;
 
-  @ApiPropertyOptional({ enum: ClassStatus, default: ClassStatus.UPCOMING })
-  @IsOptional()
-  @IsEnum(ClassStatus)
-  status?: ClassStatus;
-
   @ApiPropertyOptional({ nullable: true })
   @IsOptional()
   @IsString()
@@ -267,11 +262,6 @@ export class UpdateClassDto {
   @Min(1)
   @Max(200)
   totalSessions?: number;
-
-  @ApiPropertyOptional({ enum: ClassStatus })
-  @IsOptional()
-  @IsEnum(ClassStatus)
-  status?: ClassStatus;
 
   @ApiPropertyOptional({ nullable: true })
   @IsOptional()

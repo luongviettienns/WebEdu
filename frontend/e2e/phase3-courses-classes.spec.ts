@@ -146,7 +146,7 @@ test.describe('Phase 3 Browser QA — Classes, Enrollments, Multi-Role RBAC & A1
     await dialog.locator('#class-start-date').fill(firstClassDate);
     await dialog.locator('#class-total-sessions').fill('24');
     await expect(dialog.getByTestId('expected-end-date')).not.toHaveText('Chưa đủ dữ liệu');
-    await dialog.locator('#class-status').selectOption('ACTIVE');
+    await expect(dialog.getByTestId('class-auto-status')).toContainText('Sắp mở');
 
     await teacherPicker.locator('#class-teacher').click();
     await teacherPicker.getByRole('searchbox').fill('Quốc Tuấn');
@@ -173,7 +173,7 @@ test.describe('Phase 3 Browser QA — Classes, Enrollments, Multi-Role RBAC & A1
     await overlapDialog.locator('#class-end-time').fill('20:30');
     await overlapDialog.locator('#class-start-date').fill(scheduleDate(77));
     await overlapDialog.locator('#class-total-sessions').fill('24');
-    await overlapDialog.locator('#class-status').selectOption('ACTIVE');
+    await expect(overlapDialog.getByTestId('class-auto-status')).toContainText('Sắp mở');
     await selectTeacher(overlapDialog, 'Vương Quốc Tuấn');
     await overlapDialog.getByRole('button', { name: 'Tạo lớp học' }).click();
     await expect(overlapDialog).toHaveCount(0);
@@ -189,7 +189,7 @@ test.describe('Phase 3 Browser QA — Classes, Enrollments, Multi-Role RBAC & A1
     await futureDialog.locator('#class-end-time').fill('20:30');
     await futureDialog.locator('#class-start-date').fill(scheduleDate(182));
     await futureDialog.locator('#class-total-sessions').fill('24');
-    await futureDialog.locator('#class-status').selectOption('UPCOMING');
+    await expect(futureDialog.getByTestId('class-auto-status')).toContainText('Sắp mở');
     await selectTeacher(futureDialog, 'Vương Quốc Tuấn');
     await futureDialog.getByRole('button', { name: 'Tạo lớp học' }).click();
     await expect(futureDialog).toHaveCount(0);

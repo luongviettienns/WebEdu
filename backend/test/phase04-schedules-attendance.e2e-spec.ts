@@ -4,7 +4,6 @@ import bcrypt from 'bcryptjs';
 import {
   AcademicLevel,
   AttendanceStatus,
-  ClassStatus,
   EnrollmentStatus,
   Role,
   SessionStatus,
@@ -139,7 +138,6 @@ describe('Phase 4 HTTP E2E — Schedules, Attendance, 2-Day Window & 30% Warning
         scheduleEndTime: '19:30',
         startDate: '2026-12-02',
         totalSessions: 6,
-        status: ClassStatus.ACTIVE,
       })
       .expect(201);
 

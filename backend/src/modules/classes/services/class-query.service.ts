@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import {
   AttendanceStatus,
   ClassStatus,
@@ -33,6 +33,7 @@ import {
   formatScheduleText,
   normalizeScheduleDays,
   parseRequiredCalendarDate,
+  syncDueUpcomingClassesToActive,
 } from '../policies/class-schedule.util.js';
 import {
   computeStudentAbsencesMap,
@@ -89,17 +90,36 @@ const CLASS_DETAIL_INCLUDE = {
 } satisfies Prisma.ClassInclude;
 
 @Injectable()
-export class ClassQueryService {
+export class ClassQueryService implements OnModuleInit, OnModuleDestroy {
+  private dueSyncTimer: ReturnType<typeof setInterval> | null = null;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: ClassAccessService,
   ) {}
+
+  onModuleInit(): void {
+    if (process.env.NODE_ENV === 'test') return;
+    void syncDueUpcomingClassesToActive(this.prisma).catch(() => undefined);
+    this.dueSyncTimer = setInterval(() => {
+      void syncDueUpcomingClassesToActive(this.prisma).catch(() => undefined);
+    }, 15 * 60 * 1000);
+    this.dueSyncTimer.unref?.();
+  }
+
+  onModuleDestroy(): void {
+    if (this.dueSyncTimer) {
+      clearInterval(this.dueSyncTimer);
+      this.dueSyncTimer = null;
+    }
+  }
 
   async listClasses(
     actor: AuthenticatedUser,
     query: ListClassesQueryDto = {},
   ): Promise<ClassListResponseDto> {
     const scope = this.access.assertCanListClasses(actor);
+    await syncDueUpcomingClassesToActive(this.prisma);
     const { page, limit, skip } = resolvePagination(query);
 
     const where: Prisma.ClassWhereInput = {};
@@ -173,6 +193,7 @@ export class ClassQueryService {
     classId: string,
     query?: GetClassDetailQueryDto,
   ): Promise<ClassDetailDto> {
+    await syncDueUpcomingClassesToActive(this.prisma);
     const cls = (await this.prisma.class.findUnique({
       where: { id: classId },
       include: CLASS_DETAIL_INCLUDE,

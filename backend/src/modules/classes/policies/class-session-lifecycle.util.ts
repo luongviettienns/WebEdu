@@ -25,6 +25,7 @@ import {
   calculateExpectedEndDate,
   normalizeScheduleDays,
   parseRequiredCalendarDate,
+  resolveOpenClassStatus,
   type ClassScheduleSlice,
 } from './class-schedule.util.js';
 
@@ -223,7 +224,6 @@ export function resolveUpdatedClassSchedule(
     scheduleEndTime?: string;
     startDate?: string;
     totalSessions?: number;
-    status?: ClassStatus;
     notes?: string | null;
   },
   validateSessions: (value: number) => number,
@@ -256,7 +256,7 @@ export function resolveUpdatedClassSchedule(
     nextStartDate,
     nextTotalSessions,
     nextExpectedEndDate,
-    nextStatus: dto.status ?? existing.status,
+    nextStatus: resolveOpenClassStatus(nextStartDate),
     nextNotes: dto.notes !== undefined ? dto.notes?.trim() || null : existing.notes,
   };
 }

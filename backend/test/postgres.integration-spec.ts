@@ -1186,7 +1186,6 @@ describe('Real PostgreSQL Integration Suite (Phase 2 — 13 Mandatory Scenarios)
       scheduleStartTime: '08:00',
       scheduleEndTime: '09:30',
       startDate: '2026-10-05',
-      status: ClassStatus.ACTIVE,
     });
     const c2 = await classCrudService.createClass(adminActor, {
       code: 'PG-CLS-02',
@@ -1197,7 +1196,6 @@ describe('Real PostgreSQL Integration Suite (Phase 2 — 13 Mandatory Scenarios)
       scheduleStartTime: '18:00',
       scheduleEndTime: '19:30',
       startDate: '2026-10-06',
-      status: ClassStatus.ACTIVE,
     });
 
     const beforeProfile = await prisma.teacherProfile.findUniqueOrThrow({

@@ -248,7 +248,6 @@ describe('Phase 8 Dynamic Class Weights, Zero-Leak Progress & Admin Overview E2E
         scheduleEndTime: '19:30',
         startDate: '2026-10-01',
         totalSessions: 10,
-        status: ClassStatus.ACTIVE,
         miniTestWeight: 30,
         midtermWeight: 0,
         finalWeight: 70,

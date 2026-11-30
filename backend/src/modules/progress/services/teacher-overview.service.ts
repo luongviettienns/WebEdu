@@ -9,6 +9,7 @@ import { getAcademicLevelLabel } from '../../../common/academic/academic-level.u
 import type { AuthenticatedUser } from '../../../common/auth/auth.types.js';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
 import { formatIsoDateUtc, resolveVnToday } from '../../../common/utils/timezone.util.js';
+import { syncDueUpcomingClassesToActive } from '../../classes/policies/class-schedule.util.js';
 import { getCompletedSessionsCountMap } from '../../classes/policies/class-session-lifecycle.util.js';
 import {
   findNextScheduledFromList,
@@ -33,6 +34,7 @@ export class TeacherOverviewService {
   constructor(private readonly prisma: PrismaService) {}
 
   async getOverview(actor: AuthenticatedUser): Promise<TeacherOverviewResponseDto> {
+    await syncDueUpcomingClassesToActive(this.prisma);
     const todayVn = resolveVnToday();
     const todayIso = formatIsoDateUtc(todayVn);
     const plus5DaysVn = new Date(todayVn.getTime() + 5 * 86_400_000);
