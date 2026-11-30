@@ -62,10 +62,12 @@ export function SessionDetailModal({
             <dt className="text-xs font-semibold text-[var(--ink-2)]">Giáo viên phụ trách</dt>
             <dd className="text-right font-medium text-[var(--ink)]">{session.teacherName}</dd>
           </div>
-          <div className="flex items-center justify-between gap-3 py-2.5">
-            <dt className="text-xs font-semibold text-[var(--ink-2)]">Phân loại</dt>
-            <dd className="text-right font-medium text-[var(--ink)]">{renderSessionTypeLabel(session)}</dd>
-          </div>
+          {session.isMakeup ? (
+            <div className="flex items-center justify-between gap-3 py-2.5">
+              <dt className="text-xs font-semibold text-[var(--ink-2)]">Phân loại</dt>
+              <dd className="text-right font-medium text-[var(--ink)]">{renderSessionTypeLabel(session)}</dd>
+            </div>
+          ) : null}
           {session.topic ? (
             <div className="flex items-center justify-between gap-3 py-2.5">
               <dt className="text-xs font-semibold text-[var(--ink-2)]">Nội dung / Chủ đề</dt>

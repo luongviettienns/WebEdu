@@ -171,7 +171,6 @@ export function ClassSessionsTab({
               <tr>
                 <th className="px-4 py-3">Buổi</th>
                 <th className="px-4 py-3">Ngày &amp; giờ học</th>
-                <th className="px-4 py-3">Loại</th>
                 <th className="px-4 py-3">Trạng thái</th>
                 <th className="px-4 py-3">Điểm danh</th>
                 <th className="px-4 py-3 text-right">Thao tác</th>
@@ -180,15 +179,15 @@ export function ClassSessionsTab({
             <tbody className="divide-y divide-[var(--line)]">
               {(data?.sessions ?? []).map((s) => (
                 <tr key={s.id} className="hover:bg-[var(--hover)]">
-                  <td className="num px-4 py-3 font-semibold">{s.sessionNumber ? `Buổi ${s.sessionNumber}` : '—'}</td>
+                  <td className="num px-4 py-3 font-semibold">
+                    {s.sessionNumber ? `Buổi ${s.sessionNumber}` : '—'}
+                    {s.isMakeup ? <span className="ml-1.5 text-[11px] font-medium text-[var(--blue)]">(Học bù)</span> : null}
+                  </td>
                   <td className="num px-4 py-3">
                     <div>
                       {s.weekdayLabel}, {formatShortDdMm(s.sessionDate)} · {formatTimeRangeVietnamese(s.startTime, s.endTime)}
                     </div>
                     {s.previousScheduleText ? <div className="text-[11px] text-[var(--amber)]">Cũ: {s.previousScheduleText}</div> : null}
-                  </td>
-                  <td className="px-4 py-3">
-                    {s.isMakeup ? 'Học bù' : s.type === 'MANUAL' ? 'Thủ công' : 'Thường'}
                   </td>
                   <td className="px-4 py-3">
                     <SessionStatusBadge displayStatus={s.displayStatus} />

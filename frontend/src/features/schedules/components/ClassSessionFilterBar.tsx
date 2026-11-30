@@ -38,10 +38,7 @@ export function ClassSessionFilterBar({
           className="w-full rounded-lg border border-[var(--line-2)] bg-white px-3 py-1.5 text-xs font-medium text-[var(--ink)] focus:border-[var(--blue)] focus:outline-none"
         >
           <option value="">Tất cả trạng thái</option>
-          <option value="">Tất cả trạng thái</option>
           <option value="SCHEDULED">Sắp tới</option>
-          <option value="COMPLETED">Đã hoàn thành</option>
-          <option value="CANCELLED">Đã hủy</option>
           <option value="COMPLETED">Đã hoàn thành</option>
           <option value="CANCELLED">Đã hủy</option>
         </select>
