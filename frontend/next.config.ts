@@ -11,7 +11,10 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   cacheComponents: true,
   partialPrefetching: true,
-  experimental: { proxyClientMaxBodySize: '64mb' },
+  experimental: {
+    proxyClientMaxBodySize: '64mb',
+    inlineCss: true,
+  },
   async headers() {
     const baseSecurityHeaders = [
       { key: 'X-Content-Type-Options', value: 'nosniff' },

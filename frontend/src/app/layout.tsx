@@ -14,6 +14,7 @@ const beVietnamPro = Be_Vietnam_Pro({
   weight: ['400', '500', '600', '700'],
   variable: '--font-be-vietnam-pro',
   display: 'swap',
+  preload: false,
 });
 
 export const metadata: Metadata = {
