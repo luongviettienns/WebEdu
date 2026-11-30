@@ -75,7 +75,7 @@ export function SystemUsersSection({
             onClick={() => setCreateModalOpen(true)}
             className="rounded-lg bg-[var(--red)] px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-[var(--red-ink)] transition-colors"
           >
-            + Thêm tài khoản quản trị
+            + Thêm tài khoản mới
           </button>
         </div>
 
@@ -167,7 +167,7 @@ export function SystemUsersSection({
                   >
                     {hasActiveFilter
                       ? 'Không tìm thấy tài khoản phù hợp với bộ lọc.'
-                      : 'Chưa có dữ liệu tài khoản quản trị.'}
+                      : 'Chưa có dữ liệu tài khoản.'}
                   </td>
                 </tr>
               ) : (
