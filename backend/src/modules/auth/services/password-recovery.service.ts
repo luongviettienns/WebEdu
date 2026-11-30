@@ -13,6 +13,7 @@ import {
 } from '../../../common/auth/auth-rate-limit.util.js';
 import {
   assertPasswordWithinLimit,
+  comparePassword,
   hashPassword,
 } from '../../../common/auth/password-hash.util.js';
 import { MailService } from '../../../common/mail/mail.service.js';
@@ -176,7 +177,7 @@ export class PasswordRecoveryService {
     // Verify token validity BEFORE spending CPU on bcrypt hashing to prevent public CPU DoS
     const existingToken = await this.prisma.passwordResetToken.findUnique({
       where: { tokenHash },
-      include: { user: { select: { tokenVersion: true, status: true } } },
+      include: { user: { select: { tokenVersion: true, status: true, passwordHash: true } } },
     });
     if (
       !existingToken ||
@@ -186,6 +187,13 @@ export class PasswordRecoveryService {
       existingToken.expiresAt.getTime() <= now.getTime()
     ) {
       throw new BadRequestException('Link đã hết hạn, vui lòng gửi lại');
+    }
+
+    if (
+      existingToken.user.passwordHash &&
+      (await comparePassword(newPassword, existingToken.user.passwordHash))
+    ) {
+      throw new BadRequestException('Mật khẩu mới không được trùng với mật khẩu hiện tại');
     }
 
     const passwordHash = await hashPassword(newPassword);

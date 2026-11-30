@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import React, { Suspense, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { PasswordInput } from '@/components/ui/PasswordInput';
 import { resetPassword } from '@/features/auth/api/auth.api';
 import { AuthArtSide } from '@/features/auth/components/AuthArtSide';
@@ -14,6 +14,12 @@ function ResetPasswordFormContent() {
   const tokenFromUrl = searchParams.get('token') ?? '';
 
   const [token, setToken] = useState<string>(tokenFromUrl);
+
+  useEffect(() => {
+    if (tokenFromUrl && typeof window !== 'undefined') {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+  }, [tokenFromUrl]);
   const [newPassword, setNewPassword] = useState<string>('');
   const [confirmPassword, setConfirmPassword] = useState<string>('');
 

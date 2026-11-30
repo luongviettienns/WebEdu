@@ -1145,6 +1145,29 @@ describe('Auth Services (FUNC-001..005 — Hardened Lockout & Mail Abstraction)'
         }),
       ).rejects.toThrowError(new BadRequestException('Xác nhận mật khẩu không khớp'));
     });
+
+    it('rejects resetPassword when newPassword matches the current password', async () => {
+      const reg = await registerWithRealOtp({
+        fullName: 'Học Viên Trùng Pass',
+        dateOfBirth: '2001-06-15',
+        phone: '0905556667',
+        email: 'same-pass@example.com',
+        password: 'OldPassword123',
+      });
+
+      await service.forgotPassword({ email: reg.user.email });
+      const rawToken = sentResetEmails.at(-1)!.rawToken;
+
+      await expect(
+        service.resetPassword({
+          token: rawToken,
+          newPassword: 'OldPassword123',
+          confirmPassword: 'OldPassword123',
+        }),
+      ).rejects.toThrowError(
+        new BadRequestException('Mật khẩu mới không được trùng với mật khẩu hiện tại'),
+      );
+    });
   });
 
   describe('FUNC-004: AuthSessionService getMe, logout & Registration Contact Validation', () => {
