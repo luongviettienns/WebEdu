@@ -149,17 +149,6 @@ export function AssessmentEditor({
           placeholder="Mô tả đề (tuỳ chọn)"
           aria-label="Mô tả đề"
         />
-        {!ws.isLocked ? (
-          <div
-            data-testid="assessment-type-preset-hint"
-            className="rounded-lg border border-[var(--blue)]/20 bg-[var(--blue-soft)] px-3.5 py-2 text-xs text-[var(--blue)] md:col-span-2"
-          >
-            <span className="font-semibold">
-              {ASSESSMENT_TYPE_LABELS[ws.type]} ({ASSESSMENT_TYPE_PRESETS[ws.type].durationLabel}):{' '}
-            </span>
-            <span>{ASSESSMENT_TYPE_PRESETS[ws.type].sectionHint}</span>
-          </div>
-        ) : null}
         <div className="flex flex-wrap items-center gap-2 md:col-span-2">
           <button
             type="button"

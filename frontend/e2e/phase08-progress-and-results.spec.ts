@@ -375,7 +375,7 @@ test.describe('Phase 8 — Grading Formula, Progress Tracking, Zero-Leak & Admin
     const durationInput = page.getByLabel('Thời gian làm bài');
     await typeSelect.selectOption('MINI_TEST');
     await expect(durationInput).toHaveValue('15');
-    await expect(page.getByTestId('assessment-type-preset-hint')).toContainText('15 phút');
+    await expect(page.getByTestId('assessment-type-preset-hint')).toHaveCount(0);
 
     await page.getByLabel('Tên đề').fill('Mini-test HSK2 Số 1');
     await page.getByLabel('Cấp độ').selectOption('HSK2');
