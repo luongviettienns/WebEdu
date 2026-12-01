@@ -99,7 +99,7 @@ export function AssessmentQuestionCard({
       id={`question-card-${question.id}`}
       data-needs-review={question.needsReview ? 'true' : 'false'}
       aria-label={`Câu ${index + 1}`}
-      className={`min-w-0 space-y-2.5 rounded-xl border p-3.5 ${
+      className={`min-w-0 scroll-mt-32 space-y-2.5 rounded-xl border p-3.5 ${
         question.needsReview ? 'border-[var(--amber)] bg-[var(--amber-soft)]' : 'border-[var(--line)] bg-[var(--surface)]'
       }`}
     >

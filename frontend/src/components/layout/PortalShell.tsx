@@ -140,7 +140,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-[var(--paper)]">
+    <div className="fixed inset-0 flex w-full overflow-hidden bg-[var(--paper)]">
       <div className={checkingIdle || remainingSeconds === 0 ? 'hidden' : 'contents'} inert={remainingSeconds !== null}>
         <Suspense fallback={null}>
           <PortalSidebar
@@ -162,7 +162,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
             loggingOut={loggingOut}
           />
         </Suspense>
-        <div className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
+        <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
           <Suspense fallback={null}>
             <PortalRouteTransition mainRef={mainRef} scrollRef={scrollRef} />
             <PortalTopbar
@@ -175,7 +175,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
           <div
             ref={scrollRef}
             tabIndex={0}
-            className="portal-scroll flex-1 overflow-y-auto [scrollbar-gutter:stable] focus:outline-none"
+            className="portal-scroll flex-1 overflow-y-auto overscroll-none [scrollbar-gutter:stable] focus:outline-none"
           >
             <main ref={mainRef} className="p-4 sm:p-6 lg:p-7 max-w-[1240px] w-full mx-auto">
               <PortalSessionContext.Provider value={contextSession}>

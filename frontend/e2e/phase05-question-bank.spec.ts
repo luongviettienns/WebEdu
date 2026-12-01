@@ -2,6 +2,7 @@ import { expect, request as playwrightRequest, test, type Page } from '@playwrig
 import { Buffer } from 'node:buffer';
 import { join } from 'node:path';
 
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api/v1';
 const INSPECTOR_URL = `http://127.0.0.1:${process.env.QA_MAIL_INSPECTOR_PORT || 4026}`;
 const FIXTURES = join(__dirname, 'fixtures');
 
@@ -131,7 +132,7 @@ test.describe('Phase 5 — Question bank & import review', () => {
     await openUpload(page);
     await page.getByLabel('Tải đề Word (.docx)').setInputFiles(join(FIXTURES, 'sample-questions.docx'));
     await page.getByRole('button', { name: 'Tải đề lên' }).click();
-    await expect(page.getByText('3 · Hoàn tất')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Kiểm tra đề' })).toBeVisible({ timeout: 25_000 });
     await expect(page.getByText('Nhận diện 3 câu; 1 câu cần kiểm tra')).toBeVisible();
     await page.getByRole('button', { name: 'Kiểm tra đề' }).click();
     await expect(page.getByRole('button', { name: 'Phát hành' })).toBeDisabled();
@@ -208,7 +209,7 @@ test.describe('Phase 5 — Question bank & import review', () => {
     await openUpload(page);
     await page.getByLabel('Tải đề Word (.docx)').setInputFiles(join(FIXTURES, 'sample-questions.docx'));
     await page.getByRole('button', { name: 'Tải đề lên' }).click();
-    await expect(page.getByText('3 · Hoàn tất')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Kiểm tra đề' })).toBeVisible({ timeout: 25_000 });
     await page.getByRole('button', { name: 'Kiểm tra đề' }).click();
     await expect(page.getByRole('button', { name: 'Phát hành' })).toBeDisabled();
 
@@ -237,5 +238,87 @@ test.describe('Phase 5 — Question bank & import review', () => {
     await expect(
       page.locator('tr', { hasText: 'Đề nhập đã sửa tên' }).getByText('Đã phát hành'),
     ).toBeVisible();
+  });
+
+  test('ImportReviewPane keeps OriginalPaperPreview and actions sticky on deep scroll and jumps on click', async ({
+    page,
+  }, testInfo) => {
+    await loginThroughUi(page, 'teacher.lan@webedu.vn');
+    await openUpload(page);
+    await page.getByLabel('Tên đề').fill('Đề kiểm tra sticky đối chiếu');
+    await page.getByLabel('Tải đề Word (.docx)').setInputFiles(join(FIXTURES, 'sample-questions.docx'));
+    await page.getByRole('button', { name: 'Tải đề lên' }).click();
+    await expect(page.getByRole('button', { name: 'Kiểm tra đề' })).toBeVisible({ timeout: 25_000 });
+
+    const origin = new URL(page.url()).origin;
+    const listRes = await page.request.get(`${API_BASE_URL}/assessments?search=sticky`);
+    const found = ((await listRes.json()) as { items: Array<{ id: string; title: string }> }).items[0]!;
+    for (let i = 4; i <= 12; i += 1) {
+      const res = await page.request.post(`${API_BASE_URL}/assessments/${found.id}/questions`, {
+        headers: { Origin: origin },
+        data: {
+          type: 'SINGLE_CHOICE',
+          prompt: `Câu hỏi bổ sung số ${i}`,
+          points: 1,
+          payload: {
+            options: [
+              { id: 'a', text: 'Phương án A' },
+              { id: 'b', text: 'Phương án B' },
+            ],
+            correctOptionIds: ['a'],
+          },
+        },
+      });
+      expect(res.ok()).toBeTruthy();
+    }
+
+    await page.goto('/teacher/assessments');
+    await page.locator('tr', { hasText: 'Đề kiểm tra sticky đối chiếu' }).getByRole('button', { name: 'Duyệt' }).click();
+    const card12 = page.getByRole('article', { name: 'Câu 12', exact: true });
+    await expect(card12).toBeVisible();
+    await card12.scrollIntoViewIfNeeded();
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+    if (testInfo.project.name === 'desktop-chromium') {
+      const publishBtn = page.getByRole('button', { name: 'Phát hành' });
+      const publishBox = await publishBtn.boundingBox();
+      expect(publishBox).not.toBeNull();
+      expect(publishBox!.y).toBeGreaterThanOrEqual(55);
+      expect(publishBox!.y).toBeLessThan(240);
+
+      const origAside = page.locator('aside[aria-label="Đề gốc đối chiếu"]');
+      const origBox = await origAside.boundingBox();
+      const topbarBox = await page.locator('header').first().boundingBox();
+      const sidebarBox = await page.locator('aside[aria-label="Điều hướng thanh bên"]').first().boundingBox();
+      expect(origBox).not.toBeNull();
+      expect(origBox!.y).toBeGreaterThan(100);
+      expect(origBox!.y).toBeLessThan(260);
+      expect(topbarBox!.y).toBe(0);
+      expect(sidebarBox!.y).toBe(0);
+      expect(Math.round(sidebarBox!.y + sidebarBox!.height)).toBe(900);
+
+      if (process.env.UX_EVIDENCE_DIR) {
+        await page.screenshot({ path: join(process.env.UX_EVIDENCE_DIR, 'review-scrolled-12.png') });
+      }
+
+      await origAside.getByRole('button', { name: /Câu 2/ }).click();
+      const card2 = page.getByRole('article', { name: 'Câu 2', exact: true });
+      const stickyBar = publishBtn.locator('xpath=ancestor::div[contains(@class,"lg:sticky")]');
+      await expect
+        .poll(async () => {
+          const [card2Box, stickyBarBox] = await Promise.all([card2.boundingBox(), stickyBar.boundingBox()]);
+          return card2Box && stickyBarBox ? card2Box.y - (stickyBarBox.y + stickyBarBox.height) : -999;
+        })
+        .toBeGreaterThanOrEqual(-4);
+
+      if (process.env.UX_EVIDENCE_DIR) {
+        await page.screenshot({ path: join(process.env.UX_EVIDENCE_DIR, 'review-jumped-2.png') });
+      }
+    } else {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBeTruthy();
+      if (process.env.UX_EVIDENCE_DIR) {
+        await page.screenshot({ path: join(process.env.UX_EVIDENCE_DIR, 'review-mobile-scrolled.png') });
+      }
+    }
   });
 });

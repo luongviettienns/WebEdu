@@ -37,7 +37,7 @@ export function PortalSidebar({
 
   return (
     <aside
-      className="hidden lg:flex w-[252px] h-screen sticky top-0 flex-col bg-[var(--surface)] border-r border-[var(--line)] z-30"
+      className="hidden lg:flex w-[252px] h-full shrink-0 flex-col bg-[var(--surface)] border-r border-[var(--line)] z-30"
       aria-label="Điều hướng thanh bên"
     >
       <SidebarBrand homeHref={activeRoleView ? getDefaultRouteForRole(activeRoleView) : '/login'} />

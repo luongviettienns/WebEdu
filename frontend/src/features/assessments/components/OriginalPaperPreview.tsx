@@ -9,6 +9,7 @@ export interface OriginalPaperPreviewProps {
   originalFileName?: string | null;
   original: { url: string; name: string } | null;
   questions: TeacherQuestionDto[];
+  onSelectQuestion?: (questionId: string) => void;
 }
 
 /**
@@ -19,13 +20,14 @@ export function OriginalPaperPreview({
   originalFileName,
   original,
   questions,
+  onSelectQuestion,
 }: OriginalPaperPreviewProps) {
   const displayFileName = original?.name || originalFileName || 'Bản xem đối chiếu';
 
   return (
     <aside
       aria-label="Đề gốc đối chiếu"
-      className="overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)] shadow-xs lg:sticky lg:top-20"
+      className="overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)] shadow-xs lg:sticky lg:top-[108px]"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] px-4 py-3">
         <div className="min-w-0">
@@ -46,7 +48,7 @@ export function OriginalPaperPreview({
       </div>
 
       <div className="bg-[var(--surface-2)]/60 p-3.5 text-sm text-[var(--ink-2)]">
-        <div className="max-h-[540px] space-y-3 overflow-y-auto rounded-lg border border-[var(--line)] bg-[#FBFBF8] p-4 text-[13px] leading-relaxed text-[var(--ink)] shadow-inner">
+        <div className="max-h-[420px] space-y-3 overflow-y-auto rounded-lg border border-[var(--line)] bg-[#FBFBF8] p-4 text-[13px] leading-relaxed text-[var(--ink)] shadow-inner lg:max-h-[calc(100vh-15.5rem)]">
           <div className="border-b border-[var(--line)] pb-2.5 text-center">
             <div className="text-sm font-bold text-[var(--ink)]">{title || 'Bản xem đề đã tách'}</div>
             <div className="num text-xs text-[var(--ink-3)]">
@@ -59,19 +61,12 @@ export function OriginalPaperPreview({
               File gốc được giữ để đối chiếu khi tải lên. Kiểm tra từng câu bên phải trước khi phát hành.
             </p>
           ) : (
-            <ol className="space-y-2.5">
+            <ol className="space-y-2">
               {questions.map((q, idx) => {
                 const options = asOptions(q.payload);
                 const tokens = asStrings(q.payload, 'tokens');
-                return (
-                  <li
-                    key={q.id}
-                    className={
-                      q.needsReview
-                        ? 'rounded-r-md border-l-[3px] border-[var(--amber)] bg-[var(--amber-soft)] px-2.5 py-2'
-                        : 'px-1 py-0.5'
-                    }
-                  >
+                const body = (
+                  <>
                     <div className="font-medium text-[var(--ink)]">
                       <span className="num font-bold">Câu {idx + 1}</span>{' '}
                       <span className="num text-xs text-[var(--ink-3)]">({q.points}đ)</span>:{' '}
@@ -99,6 +94,27 @@ export function OriginalPaperPreview({
                         Không tìm thấy đáp án hoặc cần rà soát lại ở cột bên phải.
                       </div>
                     ) : null}
+                  </>
+                );
+                const itemCls = q.needsReview
+                  ? 'rounded-r-md border-l-[3px] border-[var(--amber)] bg-[var(--amber-soft)] px-2.5 py-2'
+                  : 'rounded-md px-1.5 py-1';
+                return (
+                  <li key={q.id}>
+                    {onSelectQuestion ? (
+                      <button
+                        type="button"
+                        onClick={() => onSelectQuestion(q.id)}
+                        title={`Chuyển tới Câu ${idx + 1}`}
+                        className={`block w-full text-left transition-colors focus-visible:outline-2 focus-visible:outline-[var(--blue)] ${itemCls} ${
+                          q.needsReview ? 'hover:brightness-97' : 'hover:bg-[var(--hover)]'
+                        }`}
+                      >
+                        {body}
+                      </button>
+                    ) : (
+                      <div className={itemCls}>{body}</div>
+                    )}
                   </li>
                 );
               })}
