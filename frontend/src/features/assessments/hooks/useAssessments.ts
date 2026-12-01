@@ -290,7 +290,7 @@ export function useAssessmentWorkspace(assessmentId: string | null, mode: 'edit'
   return {
     detail, setDetail, title, setTitle, description, setDescription, type, setType: handleTypeChange,
     level, setLevel, durationMinutes, setDurationMinutes: handleDurationChange,
-    drafts, setQuestionDraft: (id: string, next: QuestionDraft) => setDrafts((c) => ({ ...c, [id]: next })),
+    drafts, setDrafts, setQuestionDraft: (id: string, next: QuestionDraft) => setDrafts((c) => ({ ...c, [id]: next })),
     library, saving, setSaving, error, setError, saved, setSaved, preview, setPreview,
     questions, isLocked, hasNeedsReview, replaceQuestion,
     saveDraft, publish, handleAddQuestion, handlePatchQuestion, handleMove, handleDelete, handleUpload,

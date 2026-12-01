@@ -38,6 +38,7 @@ export function NewQuestionComposer({
   assessmentId,
   sectionId,
   mediaLibrary,
+  hasSectionAudio = false,
   onUploadMedia,
   onAdd,
   onDirtyChange,
@@ -47,6 +48,7 @@ export function NewQuestionComposer({
   assessmentId: string;
   sectionId?: string | null;
   mediaLibrary: MediaItem[];
+  hasSectionAudio?: boolean;
   onUploadMedia?: (file: File) => Promise<string>;
   onAdd: (input: {
     type: QuestionType;
@@ -203,6 +205,7 @@ export function NewQuestionComposer({
         onUploadMedia={onUploadMedia}
         assessmentId={assessmentId}
         mediaLibrary={mediaLibrary}
+        hasSectionAudio={hasSectionAudio}
       />
       {submitError ? (
         <div

@@ -45,6 +45,9 @@ describe('AssessmentCrudService & QuestionCrudService (Task 5.2 TDD)', () => {
         findMany: vi.fn(async () => (state.media as unknown[]) ?? []),
         deleteMany: vi.fn(async () => ({})),
       },
+      assessmentSection: {
+        findUnique: vi.fn(async () => state.section ?? null),
+      },
       questionMedia: { deleteMany: vi.fn(async () => ({})) },
       $queryRaw: vi.fn(async () => []),
     };
@@ -332,5 +335,114 @@ describe('AssessmentCrudService & QuestionCrudService (Task 5.2 TDD)', () => {
         }),
       }),
     );
+  });
+
+  it('publishes LISTENING question without own mediaId when its section has AUDIO', async () => {
+    const now = new Date();
+    const prisma = makePrisma({
+      assessment: {
+        ...draft,
+        title: 'Đề nghe',
+        academicLevel: AcademicLevel.HSK1,
+        type: AssessmentType.HOMEWORK,
+        durationMinutes: null,
+        sourceType: 'MANUAL',
+        description: null,
+        originalFilename: null,
+        createdAt: now,
+        updatedAt: now,
+        createdBy: { fullName: 'GV' },
+        sections: [
+          {
+            id: 'sec-1',
+            assessmentId: 'asm-1',
+            position: 1,
+            title: 'Bài 1: Nghe',
+            instructions: null,
+            mediaAssetId: 'audio-1',
+            maxListens: null,
+            mediaAsset: { kind: 'AUDIO' },
+            createdAt: now,
+            updatedAt: now,
+          },
+        ],
+        questions: [
+          {
+            id: 'q-1',
+            assessmentId: 'asm-1',
+            sectionId: 'sec-1',
+            type: QuestionType.LISTENING,
+            position: 1,
+            prompt: 'Nghe câu 1',
+            payload: validChoice,
+            points: 1,
+            needsReview: false,
+            createdAt: now,
+            updatedAt: now,
+          },
+        ],
+      },
+    });
+    const service = new AssessmentCrudService(prisma as never, schemaPolicy);
+    await expect(service.publish('asm-1', owner)).resolves.toMatchObject({ status: 'PUBLISHED' });
+  });
+
+  it('distributes totalPoints evenly across whole assessment or single section in 0.25 steps', async () => {
+    const questions = [
+      { id: 'q-1', sectionId: 'sec-1', type: QuestionType.SINGLE_CHOICE, position: 1, prompt: 'Q1', payload: validChoice, points: 1, needsReview: false },
+      { id: 'q-2', sectionId: 'sec-1', type: QuestionType.SINGLE_CHOICE, position: 2, prompt: 'Q2', payload: validChoice, points: 1, needsReview: false },
+      { id: 'q-3', sectionId: 'sec-2', type: QuestionType.SINGLE_CHOICE, position: 3, prompt: 'Q3', payload: validChoice, points: 1, needsReview: false },
+    ];
+    const prisma = makePrisma({
+      assessment: draft,
+      section: { id: 'sec-1', assessmentId: 'asm-1', mediaAssetId: null, mediaAsset: null },
+    });
+    prisma.tx.question.findMany.mockImplementation(async (args?: { where?: { sectionId?: string } }) => {
+      const sid = args?.where?.sectionId;
+      return (sid ? questions.filter((q) => q.sectionId === sid) : questions) as never;
+    });
+    const service = new QuestionCrudService(prisma as never, schemaPolicy);
+
+    await service.distributePoints('asm-1', { totalPoints: 10 }, owner);
+    expect(prisma.tx.question.update).toHaveBeenCalledWith({ where: { id: 'q-1' }, data: { points: 3.25 } });
+    expect(prisma.tx.question.update).toHaveBeenCalledWith({ where: { id: 'q-2' }, data: { points: 3.25 } });
+    expect(prisma.tx.question.update).toHaveBeenCalledWith({ where: { id: 'q-3' }, data: { points: 3.5 } });
+
+    prisma.tx.question.update.mockClear();
+    await service.distributePoints('asm-1', { totalPoints: 4, sectionId: 'sec-1' }, owner);
+    expect(prisma.tx.question.update).toHaveBeenCalledTimes(2);
+    expect(prisma.tx.question.update).toHaveBeenCalledWith({ where: { id: 'q-1' }, data: { points: 2 } });
+    expect(prisma.tx.question.update).toHaveBeenCalledWith({ where: { id: 'q-2' }, data: { points: 2 } });
+  });
+
+  it('auto-clears needsReview when moving valid LISTENING question into an AUDIO section', async () => {
+    const prisma = makePrisma({
+      assessment: draft,
+      section: { id: 'sec-audio', assessmentId: 'asm-1', mediaAssetId: 'audio-1', mediaAsset: { kind: 'AUDIO' } },
+      question: {
+        id: 'q-1',
+        assessmentId: 'asm-1',
+        sectionId: null,
+        type: QuestionType.LISTENING,
+        payload: validChoice,
+        prompt: 'Nghe câu 1',
+        points: 1,
+        needsReview: true,
+      },
+    });
+    prisma.tx.question.update.mockImplementation((async (args: { data: Record<string, unknown> }) => ({
+      id: 'q-1',
+      sectionId: 'sec-audio',
+      type: QuestionType.LISTENING,
+      position: 1,
+      prompt: 'Nghe câu 1',
+      payload: validChoice,
+      points: 1,
+      ...args.data,
+    })) as never);
+    const service = new QuestionCrudService(prisma as never, schemaPolicy);
+
+    const moved = await service.update('asm-1', 'q-1', { sectionId: 'sec-audio' }, owner);
+    expect(moved.needsReview).toBe(false);
   });
 });

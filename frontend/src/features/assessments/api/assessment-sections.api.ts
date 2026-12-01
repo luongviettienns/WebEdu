@@ -1,5 +1,5 @@
 import { requestJson } from '@/lib/api-client';
-import type { TeacherAssessmentSectionDto } from './assessments.types';
+import type { TeacherAssessmentSectionDto, TeacherQuestionDto } from './assessments.types';
 
 export async function createSection(
   assessmentId: string,
@@ -46,5 +46,15 @@ export async function reorderSections(
   return requestJson<TeacherAssessmentSectionDto[]>(
     `/assessments/${encodeURIComponent(assessmentId)}/sections/reorder`,
     { method: 'PUT', body: JSON.stringify({ sectionIds }) },
+  );
+}
+
+export async function distributeQuestionPoints(
+  assessmentId: string,
+  payload: { totalPoints: number; sectionId?: string | null },
+): Promise<TeacherQuestionDto[]> {
+  return requestJson<TeacherQuestionDto[]>(
+    `/assessments/${encodeURIComponent(assessmentId)}/questions/distribute-points`,
+    { method: 'POST', body: JSON.stringify(payload) },
   );
 }

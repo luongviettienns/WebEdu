@@ -604,4 +604,93 @@ describe('Phase 5 assessments hardening (real PostgreSQL, HTTP)', () => {
       })
       .expect(400);
   });
+
+  it('distributes totalPoints evenly (whole & per-section) and inherits shared section AUDIO for LISTENING questions', async () => {
+    const owner = await user('owner@webedu.vn', [Role.TEACHER], '0901000001');
+    const id = await createDraft(owner, 'Đề nghe chia điểm');
+    const sec = (
+      await owner
+        .post(`/api/v1/assessments/${id}/sections`)
+        .send({ title: 'Bài 1: Nghe hiểu' })
+        .expect(201)
+    ).body as { id: string };
+
+    const q1 = await harness.prisma.question.create({
+      data: {
+        assessmentId: id,
+        sectionId: sec.id,
+        type: 'LISTENING',
+        position: 1,
+        prompt: 'Nghe câu 1',
+        payload: {
+          options: [
+            { id: 'a', text: 'A' },
+            { id: 'b', text: 'B' },
+          ],
+          correctOptionIds: ['a'],
+        },
+        points: 1,
+        needsReview: true,
+      },
+    });
+    const q2 = await harness.prisma.question.create({
+      data: {
+        assessmentId: id,
+        sectionId: sec.id,
+        type: 'LISTENING',
+        position: 2,
+        prompt: 'Nghe câu 2',
+        payload: {
+          options: [
+            { id: 'a', text: 'C' },
+            { id: 'b', text: 'D' },
+          ],
+          correctOptionIds: ['b'],
+        },
+        points: 1,
+        needsReview: true,
+      },
+    });
+    const q3Id = await addChoice(owner, id);
+
+    await owner.post(`/api/v1/assessments/${id}/publish`).expect(400);
+    await owner
+      .post(`/api/v1/assessments/${id}/questions/distribute-points`)
+      .send({ totalPoints: 0.5 })
+      .expect(400);
+
+    const secDist = (
+      await owner
+        .post(`/api/v1/assessments/${id}/questions/distribute-points`)
+        .send({ totalPoints: 5, sectionId: sec.id })
+        .expect(201)
+    ).body as Array<{ id: string; points: number }>;
+    expect(secDist.find((q) => q.id === q1.id)?.points).toBe(2.5);
+    expect(secDist.find((q) => q.id === q2.id)?.points).toBe(2.5);
+    expect(secDist.find((q) => q.id === q3Id)?.points).toBe(1);
+
+    const allDist = (
+      await owner
+        .post(`/api/v1/assessments/${id}/questions/distribute-points`)
+        .send({ totalPoints: 10 })
+        .expect(201)
+    ).body as Array<{ id: string; points: number }>;
+    expect(allDist.map((q) => q.points)).toEqual([3.25, 3.25, 3.5]);
+
+    const audioId = await upload(owner, id, 'audio');
+    await owner
+      .patch(`/api/v1/assessments/${id}/sections/${sec.id}`)
+      .send({ mediaAssetId: audioId })
+      .expect(200);
+
+    const detail = (await owner.get(`/api/v1/assessments/${id}`).expect(200)).body as {
+      questions: Array<{ id: string; needsReview: boolean }>;
+    };
+    expect(detail.questions.every((q) => q.needsReview === false)).toBe(true);
+
+    const published = (await owner.post(`/api/v1/assessments/${id}/publish`).expect(201)).body as {
+      status: string;
+    };
+    expect(published.status).toBe('PUBLISHED');
+  });
 });

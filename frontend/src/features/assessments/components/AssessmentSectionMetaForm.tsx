@@ -42,16 +42,21 @@ export function AssessmentSectionMetaForm({
     (mediaKind === 'NONE' ? '' : mediaAssetId) !== (section.mediaAssetId ?? '') ||
     (mediaKind === 'AUDIO' ? maxListens : '') !== (section.maxListens ? String(section.maxListens) : '');
 
-  const handleSaveSection = async () => {
+  const handleSaveSection = async (
+    overrideMediaId?: string | null,
+    overrideKind?: 'NONE' | 'AUDIO' | 'IMAGE',
+  ) => {
     setSectionError(null);
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
       setSectionError('Tên bài / phần không được để trống');
       return;
     }
-    const resolvedMediaId = mediaKind === 'NONE' ? null : mediaAssetId.trim() || null;
+    const kindToSave = overrideKind ?? mediaKind;
+    const rawMediaId = overrideMediaId !== undefined ? (overrideMediaId ?? '') : mediaAssetId;
+    const resolvedMediaId = kindToSave === 'NONE' ? null : rawMediaId.trim() || null;
     let resolvedMaxListens: number | null = null;
-    if (mediaKind === 'AUDIO' && resolvedMediaId && maxListens.trim()) {
+    if (kindToSave === 'AUDIO' && resolvedMediaId && maxListens.trim()) {
       const parsed = Number(maxListens);
       if (!Number.isInteger(parsed) || parsed < 1 || parsed > 20) {
         setSectionError('Số lượt nghe tối đa phải là số nguyên từ 1 đến 20');
@@ -87,8 +92,15 @@ export function AssessmentSectionMetaForm({
             const nextKind = e.target.value as 'NONE' | 'AUDIO' | 'IMAGE';
             setSectionError(null);
             setMediaKind(nextKind);
-            if (nextKind === 'NONE') { setMediaAssetId(''); setMaxListens(''); }
-            else if (nextKind !== mediaKind) { setMediaAssetId(''); }
+            if (nextKind === 'NONE') {
+              setMediaAssetId('');
+              setMaxListens('');
+              if (section.mediaAssetId && title.trim()) {
+                void handleSaveSection(null, 'NONE');
+              }
+            } else if (nextKind !== mediaKind) {
+              setMediaAssetId('');
+            }
           }}
           className={FIELD_CLS}
         >
@@ -113,7 +125,13 @@ export function AssessmentSectionMetaForm({
             value={mediaAssetId}
             library={mediaLibrary}
             assessmentId={assessmentId}
-            onChange={(id) => { setSectionError(null); setMediaAssetId(id); }}
+            onChange={(id) => {
+              setSectionError(null);
+              setMediaAssetId(id);
+              if (title.trim() && (id || section.mediaAssetId)) {
+                void handleSaveSection(id || null, mediaKind);
+              }
+            }}
             onUpload={onUploadMedia}
           />
           {mediaKind === 'AUDIO' ? (

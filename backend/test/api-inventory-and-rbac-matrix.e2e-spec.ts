@@ -16,7 +16,7 @@ import {
 import { obtainVerificationCodeViaHttp } from './helpers/auth-test-helpers.js';
 
 /**
- * Canonical 106-endpoint inventory through Phase 9 + Wave 2/3 (AssessmentSectionsController & teacher-overview).
+ * Canonical 107-endpoint inventory through Phase 9 + Wave 2/3 + score distribution.
  * Any route added to a NestJS controller that is not listed here will fail
  * the self-check test in Step 2B.API.2 / Step 3.A.
  */
@@ -89,7 +89,7 @@ export const DECLARED_PHASE2_API_INVENTORY: ReadonlyArray<{
   { method: 'PUT', path: '/api/v1/sessions/:sessionId/attendance', isPublic: false },
   { method: 'GET', path: '/api/v1/classes/:classId/attendance/matrix', isPublic: false },
   { method: 'GET', path: '/api/v1/attendance/me', isPublic: false },
-  // AssessmentsController (17 — Phase 5)
+  // AssessmentsController (18 — Phase 5 + score distribution)
   { method: 'POST', path: '/api/v1/assessments/import', isPublic: false },
   { method: 'GET', path: '/api/v1/assessments/:id/review', isPublic: false },
   { method: 'GET', path: '/api/v1/assessments/:id/original', isPublic: false },
@@ -104,6 +104,7 @@ export const DECLARED_PHASE2_API_INVENTORY: ReadonlyArray<{
   { method: 'POST', path: '/api/v1/assessments/:id/duplicate', isPublic: false },
   { method: 'POST', path: '/api/v1/assessments/:id/publish', isPublic: false },
   { method: 'POST', path: '/api/v1/assessments/:id/questions', isPublic: false },
+  { method: 'POST', path: '/api/v1/assessments/:id/questions/distribute-points', isPublic: false },
   { method: 'PUT', path: '/api/v1/assessments/:id/questions/reorder', isPublic: false },
   { method: 'PATCH', path: '/api/v1/assessments/:id/questions/:qid', isPublic: false },
   { method: 'DELETE', path: '/api/v1/assessments/:id/questions/:qid', isPublic: false },
@@ -239,7 +240,7 @@ describe('API Inventory Self-Check, Full RBAC Matrix & Contract Hardening (Real 
     );
 
     expect(actualRoutes).toEqual(declaredRoutes);
-    expect(actualRoutes).toHaveLength(106);
+    expect(actualRoutes).toHaveLength(107);
   });
 
   it('Step 3.A: Enforces complete RBAC × Data-State matrix across all protected endpoints (Unauthenticated, Revoked, INACTIVE, STUDENT, TEACHER 4 states, ADMIN, pure SUPERADMIN, Multi-Role)', async () => {
@@ -516,6 +517,7 @@ describe('API Inventory Self-Check, Full RBAC Matrix & Contract Hardening (Real 
       { method: 'post', url: `/api/v1/assessments/${nilId}/duplicate` },
       { method: 'post', url: `/api/v1/assessments/${nilId}/publish` },
       { method: 'post', url: `/api/v1/assessments/${nilId}/questions` },
+      { method: 'post', url: `/api/v1/assessments/${nilId}/questions/distribute-points` },
       { method: 'put', url: `/api/v1/assessments/${nilId}/questions/reorder` },
       { method: 'patch', url: `/api/v1/assessments/${nilId}/questions/${nilId}` },
       { method: 'delete', url: `/api/v1/assessments/${nilId}/questions/${nilId}` },

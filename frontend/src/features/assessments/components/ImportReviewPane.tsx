@@ -29,6 +29,7 @@ export function ImportReviewPane({
   const sec = useAssessmentSections({
     detail: ws.detail,
     setDetail: ws.setDetail,
+    setDrafts: ws.setDrafts,
     setError: ws.setError,
     setSaved: ws.setSaved,
     setSaving: ws.setSaving,
@@ -264,6 +265,7 @@ export function ImportReviewPane({
               onDeleteQuestion={(row) => void ws.handleDelete(row)}
               onAddQuestion={ws.handleAddQuestion}
               onComposerDirtyChange={setComposerDirty}
+              onDistributePoints={sec.handleDistributePoints}
             />
           ) : null}
         </div>

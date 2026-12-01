@@ -321,4 +321,169 @@ test.describe('Phase 5 — Question bank & import review', () => {
       }
     }
   });
+
+  test('distributes total points evenly for flat and sectioned assessments while allowing custom points', async ({
+    page,
+  }, testInfo) => {
+    await loginThroughUi(page, 'teacher.lan@webedu.vn');
+    await page.goto('/teacher/assessments');
+    await page.getByRole('button', { name: '+ Tạo đề' }).click();
+    await page.getByLabel('Tên đề').fill('Đề kiểm tra chia điểm tự động');
+    await page.getByLabel('Loại đề').selectOption('HOMEWORK');
+    await page.getByLabel('Cấp độ').selectOption('HSK2');
+    await page.getByRole('button', { name: 'Lưu nháp' }).click();
+    await expect(page.getByText('Đã lưu nháp')).toBeVisible();
+
+    const origin = new URL(page.url()).origin;
+    const listRes = await page.request.get(`${API_BASE_URL}/assessments?search=chia`);
+    const created = ((await listRes.json()) as { items: Array<{ id: string }> }).items[0]!;
+    for (let i = 1; i <= 3; i += 1) {
+      const addRes = await page.request.post(`${API_BASE_URL}/assessments/${created.id}/questions`, {
+        headers: { Origin: origin },
+        data: {
+          type: 'SINGLE_CHOICE',
+          prompt: `Câu trắc nghiệm ${i}`,
+          points: 1,
+          payload: {
+            options: [
+              { id: 'a', text: 'Đúng' },
+              { id: 'b', text: 'Sai' },
+            ],
+            correctOptionIds: ['a'],
+          },
+        },
+      });
+      expect(addRes.ok()).toBeTruthy();
+    }
+
+    await page.goto('/teacher/assessments');
+    await page.locator('tr', { hasText: 'Đề kiểm tra chia điểm tự động' }).getByRole('button', { name: 'Sửa' }).click();
+
+    const totalInput = page.getByLabel('Tổng điểm toàn đề');
+    await expect(totalInput).toBeVisible();
+    await totalInput.fill('10');
+    const wholeDistBar = totalInput.locator('xpath=ancestor::div[contains(@class,"rounded-lg")]').first();
+    await wholeDistBar.getByRole('button', { name: 'Chia đều' }).click();
+    await expect(wholeDistBar.getByText('Hiện tại: 10đ / 3 câu')).toBeVisible();
+    await expect(page.getByLabel('Điểm câu 1')).toHaveValue('3.25');
+    await expect(page.getByLabel('Điểm câu 2')).toHaveValue('3.25');
+    await expect(page.getByLabel('Điểm câu 3')).toHaveValue('3.5');
+
+    // Cho phép giáo viên tùy chỉnh điểm từng câu riêng
+    await page.getByLabel('Điểm câu 1').fill('4');
+    await page.getByRole('article', { name: 'Câu 1', exact: true }).getByRole('button', { name: 'Lưu câu' }).click();
+    await expect(wholeDistBar.getByText('Hiện tại: 10.75đ / 3 câu')).toBeVisible();
+
+    // Khi có cấp bài: chia riêng từng bài vẫn giữ nguyên khả năng chia toàn đề và sửa từng câu
+    await page.getByRole('button', { name: '+ Thêm bài / phần mới' }).click();
+    const secBlock = page.locator('section[data-section-block]').first();
+    await expect(secBlock).toBeVisible();
+    await page.getByLabel('Chuyển bài cho câu 1').selectOption({ index: 1 });
+    await page.getByLabel('Chuyển bài cho câu 2').selectOption({ index: 1 });
+
+    const secTotalInput = secBlock.getByLabel('Tổng điểm bài 1');
+    await expect(secTotalInput).toBeVisible();
+    await secTotalInput.fill('5');
+    const secDistBar = secTotalInput.locator('xpath=ancestor::div[contains(@class,"rounded-lg")]').first();
+    await secDistBar.getByRole('button', { name: 'Chia đều' }).click();
+    await expect(secDistBar.getByText('Hiện tại: 5đ / 2 câu')).toBeVisible();
+    await expect(page.getByLabel('Điểm câu 1')).toHaveValue('2.5');
+    await expect(page.getByLabel('Điểm câu 2')).toHaveValue('2.5');
+    await expect(page.getByLabel('Điểm câu 3')).toHaveValue('3.5');
+    await expect(wholeDistBar.getByText('Hiện tại: 8.5đ / 3 câu')).toBeVisible();
+
+    if (testInfo.project.name === 'desktop-chromium' && process.env.UX_EVIDENCE_DIR) {
+      await page.screenshot({ path: join(process.env.UX_EVIDENCE_DIR, 'distribute-points-sectioned.png') });
+    }
+  });
+
+  test('attaching one section audio resolves child LISTENING questions, publishes, and avoids missing-audio noise for students', async ({
+    page,
+  }, testInfo) => {
+    await loginThroughUi(page, 'teacher.lan@webedu.vn');
+    await page.goto('/teacher/assessments');
+    await page.getByRole('button', { name: '+ Tạo đề' }).click();
+    await page.getByLabel('Tên đề').fill('Đề nghe audio chung bài');
+    await page.getByLabel('Loại đề').selectOption('HOMEWORK');
+    await page.getByLabel('Cấp độ').selectOption('HSK2');
+    await page.getByRole('button', { name: 'Lưu nháp' }).click();
+    await expect(page.getByText('Đã lưu nháp')).toBeVisible();
+
+    await page.getByRole('button', { name: '+ Thêm bài / phần mới' }).click();
+    const secBlock = page.locator('section[data-section-block]').first();
+    await secBlock.getByLabel('Media chung bài 1').selectOption('AUDIO');
+    await secBlock.getByLabel('Tải audio').setInputFiles({
+      name: 'shared-part1.mp3',
+      mimeType: 'audio/mpeg',
+      buffer: Buffer.concat([Buffer.from('ID3'), Buffer.from([0x04, 0x00, 0x00]), Buffer.alloc(128, 2)]),
+    });
+    await expect(secBlock.getByText('Đã lưu thông tin bài').or(page.getByText('Đã lưu thông tin bài'))).toBeVisible();
+
+    const composer = secBlock.getByRole('region', { name: 'Thêm câu hỏi mới' });
+    await composer.getByRole('radio', { name: 'Nghe' }).click();
+    await expect(composer.getByText(/dùng file nghe chung của bài/i)).toBeVisible();
+    await composer.getByRole('button', { name: /\+ Thêm phương án trắc nghiệm/ }).click();
+
+    await composer.getByLabel('Nội dung câu hỏi').fill('Nghe câu 1 chọn đúng');
+    await composer.getByPlaceholder('Phương án A').fill('Đáp án 1A');
+    await composer.getByPlaceholder('Phương án B').fill('Đáp án 1B');
+    await composer.getByLabel('Đáp án A').check();
+    await composer.getByRole('button', { name: 'Thêm câu' }).click();
+    await expect(secBlock.getByText('1. Nghe câu 1 chọn đúng')).toBeVisible();
+
+    await composer.getByRole('button', { name: /\+ Thêm phương án trắc nghiệm/ }).click();
+    await composer.getByLabel('Nội dung câu hỏi').fill('Nghe câu 2 chọn đúng');
+    await composer.getByPlaceholder('Phương án A').fill('Đáp án 2A');
+    await composer.getByPlaceholder('Phương án B').fill('Đáp án 2B');
+    await composer.getByLabel('Đáp án B').check();
+    await composer.getByRole('button', { name: 'Thêm câu' }).click();
+    await expect(secBlock.getByText('2. Nghe câu 2 chọn đúng')).toBeVisible();
+
+    // Bỏ audio chung -> 2 câu nghe không có audio riêng tự bật Cần kiểm tra & chặn Phát hành
+    await secBlock.getByLabel('Media chung bài 1').selectOption('NONE');
+    await expect(secBlock.locator('[data-needs-review="true"]')).toHaveCount(2);
+    await expect(page.getByRole('button', { name: 'Phát hành' })).toBeDisabled();
+
+    // Gắn lại 1 file audio chung -> tự động xóa Cần kiểm tra ở cả 2 câu & mở nút Phát hành
+    await secBlock.getByLabel('Media chung bài 1').selectOption('AUDIO');
+    await secBlock.getByLabel('Chọn audio có sẵn').first().selectOption({ index: 1 });
+    await expect(secBlock.locator('[data-needs-review="true"]')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Phát hành' })).toBeEnabled();
+
+    if (testInfo.project.name === 'desktop-chromium' && process.env.UX_EVIDENCE_DIR) {
+      await page.screenshot({ path: join(process.env.UX_EVIDENCE_DIR, 'shared-section-audio-editor.png') });
+    }
+
+    await page.getByRole('button', { name: 'Phát hành' }).click();
+    await expect(page.getByText('Đã phát hành đề')).toBeVisible();
+    await page.getByRole('button', { name: '← Danh sách đề' }).click();
+    await expect(
+      page.locator('tr', { hasText: 'Đề nghe audio chung bài' }).getByText('Đã phát hành'),
+    ).toBeVisible();
+
+    const origin = new URL(page.url()).origin;
+    const assessmentsRes = await page.request.get(`${API_BASE_URL}/assessments?search=audio`);
+    const published = ((await assessmentsRes.json()) as { items: Array<{ id: string }> }).items[0]!;
+    const classesRes = await page.request.get(`${API_BASE_URL}/classes`);
+    const classId = ((await classesRes.json()) as { items: Array<{ id: string; code: string }> }).items.find(
+      ({ code }) => code === 'HSK2-K26-01',
+    )!.id;
+    const assignRes = await page.request.post(`${API_BASE_URL}/assessments/${published.id}/assign`, {
+      headers: { Origin: origin },
+      data: { classIds: [classId], dueAt: new Date(Date.now() + 3_600_000).toISOString() },
+    });
+    expect(assignRes.ok()).toBeTruthy();
+    const assignmentId = ((await assignRes.json()) as { items: Array<{ id: string }> }).items[0]!.id;
+
+    await page.request.post(`${API_BASE_URL}/auth/logout`, { headers: { Origin: origin } });
+    await loginThroughUi(page, 'active.student@webedu.vn');
+    await page.goto(`/student/assignments/${assignmentId}`);
+    await expect(page.getByText('Nghe câu 1 chọn đúng')).toBeVisible();
+    await expect(page.locator('audio')).toHaveCount(1);
+    await expect(page.getByText('Không có file âm thanh đính kèm.')).toHaveCount(0);
+
+    if (testInfo.project.name === 'desktop-chromium' && process.env.UX_EVIDENCE_DIR) {
+      await page.screenshot({ path: join(process.env.UX_EVIDENCE_DIR, 'student-shared-section-audio.png') });
+    }
+  });
 });

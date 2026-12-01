@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { QuestionType } from '@prisma/client';
 import { isMultipleChoiceOptionPayload } from '../../assignments/policies/submission-payload.util.js';
 import { canBuildNormalizedOrdering } from '../../grading/policies/answer-normalizer.policy.js';
+import { isValidQuestionPoints } from './question-points.policy.js';
 
 type Option = { id: string; text: string; imageMediaId?: string };
 
@@ -15,7 +16,37 @@ function optionsOf(payload: Record<string, unknown>): Option[] {
 
 @Injectable()
 export class QuestionSchemaPolicy {
-  validatePayload(type: QuestionType, payload: unknown): void {
+  hasOwnMediaId(payload: unknown): boolean {
+    return (
+      typeof payload === 'object' &&
+      payload !== null &&
+      !Array.isArray(payload) &&
+      trimmed((payload as Record<string, unknown>).mediaId).length > 0
+    );
+  }
+
+  canClearListeningReviewWithSectionAudio(q: {
+    type: QuestionType;
+    prompt: string;
+    points: number;
+    payload: unknown;
+  }): boolean {
+    if (q.type !== QuestionType.LISTENING || !q.prompt.trim() || !isValidQuestionPoints(q.points)) {
+      return false;
+    }
+    try {
+      this.validatePayload(q.type, q.payload, { hasSectionAudio: true });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  validatePayload(
+    type: QuestionType,
+    payload: unknown,
+    ctx?: { hasSectionAudio?: boolean },
+  ): void {
     if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) {
       throw new BadRequestException('payload phải là object hợp lệ');
     }
@@ -60,7 +91,10 @@ export class QuestionSchemaPolicy {
         return;
       }
       case QuestionType.LISTENING: {
-        if (typeof p.mediaId !== 'string' || !p.mediaId.trim()) {
+        if (p.mediaId !== undefined && p.mediaId !== null && typeof p.mediaId !== 'string') {
+          throw new BadRequestException('Dạng câu này yêu cầu mediaId');
+        }
+        if (!trimmed(p.mediaId) && !ctx?.hasSectionAudio) {
           throw new BadRequestException('Dạng câu này yêu cầu mediaId');
         }
         this.assertOptionalIntRange(p.maxListens, 1, 20, 'Số lần nghe tối đa phải là số nguyên từ 1 đến 20');

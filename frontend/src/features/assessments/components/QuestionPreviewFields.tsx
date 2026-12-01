@@ -34,11 +34,13 @@ export function QuestionPreviewFields({
   payload,
   groupId,
   assessmentId,
+  hasSectionAudio = false,
 }: {
   type: QuestionType;
   payload: Record<string, unknown>;
   groupId: string;
   assessmentId?: string;
+  hasSectionAudio?: boolean;
 }) {
   const options = asOptions(payload);
   const multiple = Boolean(payload.multiple) || type === 'MULTIPLE_CHOICE';
@@ -104,6 +106,8 @@ export function QuestionPreviewFields({
               </p>
             ) : null}
           </div>
+        ) : hasSectionAudio ? (
+          <p className="text-xs text-[var(--blue)]">Dùng file nghe chung của bài phía trên.</p>
         ) : (
           <p className="text-xs italic text-[var(--ink-3)]">Chưa gắn file âm thanh.</p>
         )

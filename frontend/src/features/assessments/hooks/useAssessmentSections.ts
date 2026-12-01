@@ -2,26 +2,30 @@ import type React from 'react';
 import {
   createSection,
   deleteSection,
+  distributeQuestionPoints,
   reorderSections,
   updateSection,
 } from '@/features/assessments/api/assessment-sections.api';
 import {
+  getAssessment,
   updateQuestion,
   type TeacherAssessmentDto,
   type TeacherAssessmentSectionDto,
   type TeacherQuestionDto,
 } from '@/features/assessments/api/assessments.api';
+import { withQuestionList, type QuestionDraft } from '@/features/assessments/utils/question-payload';
 import { extractErrorMessage } from '@/lib/api-client';
 
 export function useAssessmentSections(params: {
   detail: TeacherAssessmentDto | null;
   setDetail: React.Dispatch<React.SetStateAction<TeacherAssessmentDto | null>>;
+  setDrafts?: React.Dispatch<React.SetStateAction<Record<string, QuestionDraft>>>;
   setError: (msg: string) => void;
   setSaved: (msg: string) => void;
   setSaving: (busy: boolean) => void;
   replaceQuestion: (q: TeacherQuestionDto) => void;
 }) {
-  const { detail, setDetail, setError, setSaved, setSaving, replaceQuestion } = params;
+  const { detail, setDetail, setDrafts, setError, setSaved, setSaving, replaceQuestion } = params;
 
   const runSectionAction = async <T,>(fallback: string, fn: () => Promise<T>): Promise<T | null> => {
     setError('');
@@ -65,14 +69,18 @@ export function useAssessmentSections(params: {
     setSaving(true);
     try {
       const updated = await updateSection(detail.id, sectionId, patch);
-      setDetail((curr) =>
-        curr
-          ? {
-              ...curr,
-              sections: (curr.sections ?? []).map((s) => (s.id === updated.id ? updated : s)),
-            }
-          : curr,
-      );
+      if (patch.mediaAssetId !== undefined) {
+        setDetail(await getAssessment(detail.id));
+      } else {
+        setDetail((curr) =>
+          curr
+            ? {
+                ...curr,
+                sections: (curr.sections ?? []).map((s) => (s.id === updated.id ? updated : s)),
+              }
+            : curr,
+        );
+      }
       setSaved('Đã lưu thông tin bài');
       return null;
     } catch (err) {
@@ -86,16 +94,7 @@ export function useAssessmentSections(params: {
     if (!detail) return;
     await runSectionAction('Không thể xóa bài', async () => {
       await deleteSection(detail.id, sectionId);
-      setDetail((curr) => {
-        if (!curr) return curr;
-        const nextSections = (curr.sections ?? [])
-          .filter((s) => s.id !== sectionId)
-          .map((s, idx) => ({ ...s, position: idx + 1 }));
-        const nextQuestions = (curr.questions ?? []).map((q) =>
-          q.sectionId === sectionId ? { ...q, sectionId: null } : q,
-        );
-        return { ...curr, sections: nextSections, questions: nextQuestions };
-      });
+      setDetail(await getAssessment(detail.id));
       setSaved('Đã xóa bài');
     });
   };
@@ -128,6 +127,40 @@ export function useAssessmentSections(params: {
     });
   };
 
+  const handleDistributePoints = async (
+    totalPoints: number,
+    sectionId?: string | null,
+  ): Promise<string | null> => {
+    if (!detail) return 'Vui lòng lưu nháp đề trước';
+    setError('');
+    setSaved('');
+    setSaving(true);
+    try {
+      const updatedQuestions = await distributeQuestionPoints(detail.id, {
+        totalPoints,
+        ...(sectionId ? { sectionId } : {}),
+      });
+      setDetail((curr) => (curr ? withQuestionList(curr, updatedQuestions) : curr));
+      if (setDrafts) {
+        const byId = new Map(updatedQuestions.map((q) => [q.id, q]));
+        setDrafts((curr) => {
+          const next = { ...curr };
+          for (const [id, draft] of Object.entries(next)) {
+            const updated = byId.get(id);
+            if (updated) next[id] = { ...draft, points: String(updated.points) };
+          }
+          return next;
+        });
+      }
+      setSaved(sectionId ? 'Đã chia đều điểm cho bài' : 'Đã chia đều điểm toàn đề');
+      return null;
+    } catch (err) {
+      return extractErrorMessage(err, 'Không thể chia điểm');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const sections: TeacherAssessmentSectionDto[] = detail?.sections ?? [];
 
   return {
@@ -137,5 +170,6 @@ export function useAssessmentSections(params: {
     handleDeleteSection,
     handleMoveSection,
     handleAssignQuestionSection,
+    handleDistributePoints,
   };
 }

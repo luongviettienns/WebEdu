@@ -195,4 +195,25 @@ describe('QuestionSchemaPolicy (Task 5.2 TDD)', () => {
   ])('rejects invalid %s payload', (type, payload) => {
     expect(() => policy.validatePayload(type, payload)).toThrow(BadRequestException);
   });
+
+  it('allows LISTENING without own mediaId when hasSectionAudio is true while still validating options', () => {
+    const listeningWithOptions = {
+      options: [
+        { id: 'a', text: '猫' },
+        { id: 'b', text: '狗' },
+      ],
+      correctOptionIds: ['a'],
+    };
+    expect(() => policy.validatePayload(QuestionType.LISTENING, listeningWithOptions)).toThrow(BadRequestException);
+    expect(() =>
+      policy.validatePayload(QuestionType.LISTENING, listeningWithOptions, { hasSectionAudio: true }),
+    ).not.toThrow();
+    expect(() =>
+      policy.validatePayload(
+        QuestionType.LISTENING,
+        { options: [{ id: 'a', text: '猫' }, { id: 'b', text: '狗' }], correctOptionIds: [] },
+        { hasSectionAudio: true },
+      ),
+    ).toThrow(BadRequestException);
+  });
 });

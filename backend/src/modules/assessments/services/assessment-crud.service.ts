@@ -238,8 +238,14 @@ export class AssessmentCrudService {
       if (existing.questions.some((q) => q.needsReview)) {
         throw new BadRequestException('Còn câu hỏi cần kiểm tra, chưa thể phát hành');
       }
+      const audioSectionIds = new Set(
+        (existing.sections ?? [])
+          .filter((s) => s.mediaAssetId && s.mediaAsset?.kind === MediaKind.AUDIO)
+          .map((s) => s.id),
+      );
       for (const q of existing.questions) {
-        this.schemaPolicy.validatePayload(q.type, q.payload);
+        const hasSectionAudio = Boolean(q.sectionId && audioSectionIds.has(q.sectionId));
+        this.schemaPolicy.validatePayload(q.type, q.payload, { hasSectionAudio });
         this.assertPublishableEssay(q.type, q.payload);
       }
 

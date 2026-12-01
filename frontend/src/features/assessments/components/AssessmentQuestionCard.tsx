@@ -30,6 +30,7 @@ export function AssessmentQuestionCard({
   saving = false,
   assessmentId,
   mediaLibrary,
+  hasSectionAudio = false,
   onUploadMedia,
   onDraftChange,
   onSave,
@@ -47,6 +48,7 @@ export function AssessmentQuestionCard({
   saving?: boolean;
   assessmentId: string;
   mediaLibrary: MediaItem[];
+  hasSectionAudio?: boolean;
   onUploadMedia?: (file: File) => Promise<string>;
   onDraftChange: (questionId: string, next: QuestionDraft) => void;
   onSave: (question: TeacherQuestionDto, patch: QuestionUpdatePatch) => void;
@@ -166,7 +168,7 @@ export function AssessmentQuestionCard({
       {!preview && question.needsReview ? (
         <div className="rounded-lg border border-[var(--amber)]/40 bg-white/85 px-3 py-1.5 text-xs text-[var(--ink-2)]">
           <strong className="font-semibold text-[var(--amber)]">Hướng dẫn: </strong>
-          {getNeedsReviewHint(question, draft)}
+          {getNeedsReviewHint(question, draft, hasSectionAudio)}
         </div>
       ) : null}
 
@@ -192,6 +194,7 @@ export function AssessmentQuestionCard({
         disabled={disabled || saving}
         assessmentId={assessmentId}
         mediaLibrary={mediaLibrary}
+        hasSectionAudio={hasSectionAudio}
         onUploadMedia={onUploadMedia}
         onChange={(next) => {
           setCardError(null);

@@ -27,6 +27,7 @@ export function QuestionTypeFields({
   onUploadMedia,
   assessmentId,
   mediaLibrary = [],
+  hasSectionAudio = false,
 }: {
   type: QuestionType;
   payload: Record<string, unknown>;
@@ -37,6 +38,7 @@ export function QuestionTypeFields({
   onUploadMedia?: (file: File) => Promise<string>;
   assessmentId?: string;
   mediaLibrary?: MediaItem[];
+  hasSectionAudio?: boolean;
 }) {
   if (hideAnswer) {
     return (
@@ -45,6 +47,7 @@ export function QuestionTypeFields({
         payload={payload}
         groupId={groupId}
         assessmentId={assessmentId}
+        hasSectionAudio={hasSectionAudio}
       />
     );
   }
@@ -175,9 +178,16 @@ export function QuestionTypeFields({
   if (type === 'LISTENING') {
     const options = asOptions(payload);
     const multiple = Boolean(payload.multiple);
+    const ownMediaId = String(payload.mediaId ?? '').trim();
     return (
       <div className="min-w-0 space-y-2.5">
-        <p className="text-xs text-[var(--ink-2)]">Gắn file nghe tại đây. Không ghi tên file trong Word.</p>
+        {hasSectionAudio && !ownMediaId ? (
+          <p className="rounded-lg border border-[var(--blue)]/25 bg-[var(--blue-soft)] px-2.5 py-1.5 text-xs font-medium text-[var(--blue)]">
+            Câu này đang dùng file nghe chung của bài (có thể gắn file riêng nếu muốn ghi đè).
+          </p>
+        ) : (
+          <p className="text-xs text-[var(--ink-2)]">Gắn file nghe tại đây. Không ghi tên file trong Word.</p>
+        )}
         <MediaAttach
           kind="AUDIO"
           value={String(payload.mediaId ?? '')}

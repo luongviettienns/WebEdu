@@ -21,6 +21,7 @@ import {
 } from 'class-validator';
 import { AcademicLevel, AssessmentStatus, AssessmentType, QuestionType } from '@prisma/client';
 import { isValidQuestionPoints, MAX_QUESTION_POINTS } from '../policies/question-points.policy.js';
+import { MAX_ASSESSMENT_QUESTIONS } from '../assessments.types.js';
 
 const trimValue = ({ value }: { value: unknown }): unknown =>
   typeof value === 'string' ? value.trim() : value;
@@ -141,6 +142,20 @@ export class ReorderQuestionsDto {
   @IsUUID(undefined, { each: true })
   @Type(() => String)
   questionIds!: string[];
+}
+
+export class DistributePointsDto {
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 }, { message: 'Tổng điểm tối đa 2 chữ số thập phân' })
+  @Min(0.25, { message: 'Tổng điểm tối thiểu 0.25' })
+  @Max(MAX_ASSESSMENT_QUESTIONS * MAX_QUESTION_POINTS, {
+    message: `Tổng điểm tối đa ${MAX_ASSESSMENT_QUESTIONS * MAX_QUESTION_POINTS}`,
+  })
+  totalPoints!: number;
+
+  @IsOptional()
+  @IsUUID('4')
+  sectionId?: string | null;
 }
 
 export class ListAssessmentsQueryDto {

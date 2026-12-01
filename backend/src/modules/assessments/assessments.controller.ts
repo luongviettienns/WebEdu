@@ -22,6 +22,7 @@ import type { AuthenticatedUser } from '../../common/auth/auth.types.js';
 import {
   CreateAssessmentDto,
   CreateQuestionDto,
+  DistributePointsDto,
   ListAssessmentsQueryDto,
   ReorderQuestionsDto,
   UpdateAssessmentDto,
@@ -139,6 +140,15 @@ export class AssessmentsController {
     @Body() dto: CreateQuestionDto,
   ) {
     return this.questions.add(id, dto, actor);
+  }
+
+  @Post(':id/questions/distribute-points')
+  distributeQuestionPoints(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: DistributePointsDto,
+  ) {
+    return this.questions.distributePoints(id, dto, actor);
   }
 
   @Put(':id/questions/reorder')

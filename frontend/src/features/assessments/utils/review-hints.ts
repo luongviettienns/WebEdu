@@ -1,7 +1,11 @@
 import type { TeacherQuestionDto } from '@/features/assessments/api/assessments.types';
 import { asOptions, asStrings, type QuestionDraft } from './question-payload';
 
-export function getNeedsReviewHint(question: TeacherQuestionDto, draft: QuestionDraft): string {
+export function getNeedsReviewHint(
+  question: TeacherQuestionDto,
+  draft: QuestionDraft,
+  hasSectionAudio = false,
+): string {
   if (!draft.prompt.trim()) {
     return 'Chưa có nội dung câu hỏi — hãy nhập đề bài vào ô bên dưới.';
   }
@@ -28,7 +32,7 @@ export function getNeedsReviewHint(question: TeacherQuestionDto, draft: Question
     return 'Chưa có câu hoàn chỉnh — hãy kiểm tra các mảnh từ và nhập câu đúng sau khi sắp xếp.';
   }
   if (question.type === 'LISTENING') {
-    if (!String(draft.payload.mediaId ?? '').trim()) {
+    if (!hasSectionAudio && !String(draft.payload.mediaId ?? '').trim()) {
       return 'Câu nghe chưa có file âm thanh — hãy chọn hoặc tải lên file MP3/WAV bên dưới.';
     }
     if (opts.length > 0 && asStrings(draft.payload, 'correctOptionIds').length === 0) {

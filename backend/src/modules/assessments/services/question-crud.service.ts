@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { MediaKind, Prisma, QuestionType } from '@prisma/client';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
 import {
   assertEditableAssessment,
@@ -9,11 +9,13 @@ import {
   assertValidMediaUuids,
   collectRequiredMedia,
 } from '../policies/payload-media.util.js';
+import { distributeTotalPoints } from '../policies/question-points.policy.js';
 import { QuestionSchemaPolicy } from '../policies/question-schema.policy.js';
 import { toTeacherQuestionDto } from '../mappers/assessment.mapper.js';
 import { MAX_ASSESSMENT_QUESTIONS, type TeacherQuestionDto } from '../assessments.types.js';
 import type {
   CreateQuestionDto,
+  DistributePointsDto,
   ReorderQuestionsDto,
   UpdateQuestionDto,
 } from '../dto/assessments.dto.js';
@@ -30,10 +32,10 @@ export class QuestionCrudService {
   async add(assessmentId: string, dto: CreateQuestionDto, actor: AssessmentActor): Promise<TeacherQuestionDto> {
     const prompt = dto.prompt.trim();
     if (!prompt) throw new BadRequestException('Nội dung câu hỏi không được để trống');
-    this.schemaPolicy.validatePayload(dto.type, dto.payload);
     return this.prisma.$transaction(async (tx) => {
       await this.lockEditable(tx, assessmentId, actor);
-      await this.assertSectionOwned(tx, assessmentId, dto.sectionId);
+      const sectionInfo = await this.assertSectionOwned(tx, assessmentId, dto.sectionId);
+      this.schemaPolicy.validatePayload(dto.type, dto.payload, { hasSectionAudio: sectionInfo.hasAudio });
       await this.assertMediaOwned(tx, assessmentId, dto.type, dto.payload);
       const max = await tx.question.aggregate({ where: { assessmentId }, _max: { position: true } });
       const position = (max._max.position ?? 0) + 1;
@@ -71,18 +73,42 @@ export class QuestionCrudService {
       if (!existing || existing.assessmentId !== assessmentId) {
         throw new NotFoundException('Không tìm thấy câu hỏi');
       }
-      if (dto.sectionId !== undefined) {
-        await this.assertSectionOwned(tx, assessmentId, dto.sectionId);
-      }
+      const nextSectionId = dto.sectionId !== undefined ? dto.sectionId : existing.sectionId;
+      const sectionInfo = await this.assertSectionOwned(tx, assessmentId, nextSectionId);
       const payload = (dto.payload ?? existing.payload) as Record<string, unknown>;
-      this.schemaPolicy.validatePayload(existing.type, payload);
+      const sectionChanged = dto.sectionId !== undefined && dto.sectionId !== existing.sectionId;
+      const allowMissingAudioMove =
+        sectionChanged &&
+        dto.payload === undefined &&
+        dto.needsReview !== false &&
+        existing.type === QuestionType.LISTENING &&
+        !sectionInfo.hasAudio &&
+        !this.schemaPolicy.hasOwnMediaId(payload);
+      this.schemaPolicy.validatePayload(existing.type, payload, {
+        hasSectionAudio: sectionInfo.hasAudio || allowMissingAudioMove,
+      });
       await this.assertMediaOwned(tx, assessmentId, existing.type, payload);
-      const nextNeedsReview =
+      let nextNeedsReview =
         dto.needsReview !== undefined
           ? dto.needsReview
           : dto.payload !== undefined
             ? false
             : existing.needsReview;
+      if (dto.needsReview === undefined && sectionChanged && existing.type === QuestionType.LISTENING) {
+        if (allowMissingAudioMove) {
+          nextNeedsReview = true;
+        } else if (
+          sectionInfo.hasAudio &&
+          this.schemaPolicy.canClearListeningReviewWithSectionAudio({
+            type: existing.type,
+            prompt: prompt ?? existing.prompt,
+            points: dto.points ?? existing.points,
+            payload,
+          })
+        ) {
+          nextNeedsReview = false;
+        }
+      }
       const updated = await tx.question.update({
         where: { id: questionId },
         data: {
@@ -149,6 +175,35 @@ export class QuestionCrudService {
     });
   }
 
+  async distributePoints(
+    assessmentId: string,
+    dto: DistributePointsDto,
+    actor: AssessmentActor,
+  ): Promise<TeacherQuestionDto[]> {
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockEditable(tx, assessmentId, actor);
+      if (dto.sectionId) {
+        await this.assertSectionOwned(tx, assessmentId, dto.sectionId);
+      }
+      const where = dto.sectionId ? { assessmentId, sectionId: dto.sectionId } : { assessmentId };
+      const targets = await tx.question.findMany({ where, ...byPosition });
+      if (targets.length === 0) {
+        throw new BadRequestException(
+          dto.sectionId ? 'Bài / phần này chưa có câu hỏi để chia điểm' : 'Đề chưa có câu hỏi để chia điểm',
+        );
+      }
+      const distributed = distributeTotalPoints(dto.totalPoints, targets.length);
+      for (let i = 0; i < targets.length; i += 1) {
+        await tx.question.update({
+          where: { id: targets[i]!.id },
+          data: { points: distributed[i]! },
+        });
+      }
+      const rows = await tx.question.findMany({ where: { assessmentId }, ...byPosition });
+      return rows.map(toTeacherQuestionDto);
+    });
+  }
+
   private async lockEditable(tx: Prisma.TransactionClient, assessmentId: string, actor: AssessmentActor) {
     await tx.$queryRaw`SELECT id FROM "assessments" WHERE id = ${assessmentId} FOR UPDATE`;
     const assessment = await tx.assessment.findUnique({ where: { id: assessmentId } });
@@ -159,15 +214,16 @@ export class QuestionCrudService {
     tx: Prisma.TransactionClient,
     assessmentId: string,
     sectionId: string | null | undefined,
-  ): Promise<void> {
-    if (!sectionId) return;
+  ): Promise<{ hasAudio: boolean }> {
+    if (!sectionId) return { hasAudio: false };
     const section = await tx.assessmentSection.findUnique({
       where: { id: sectionId },
-      select: { id: true, assessmentId: true },
+      select: { id: true, assessmentId: true, mediaAssetId: true, mediaAsset: { select: { kind: true } } },
     });
     if (!section || section.assessmentId !== assessmentId) {
       throw new BadRequestException('Bài / phần không thuộc đề này');
     }
+    return { hasAudio: Boolean(section.mediaAssetId && section.mediaAsset?.kind === MediaKind.AUDIO) };
   }
 
   private async assertMediaOwned(

@@ -66,6 +66,9 @@ export function StudentExamRunner({
   const currentSection = currentQuestion?.sectionId
     ? sections.find((s) => s.id === currentQuestion.sectionId) ?? null
     : null;
+  const sectionHasAudio = Boolean(
+    currentSection?.mediaAssetId && currentSection.mediaKind === 'AUDIO',
+  );
   const sectionAnchorQuestionId = currentSection
     ? questions.find((q) => q.sectionId === currentSection.id)?.id ?? currentQuestion?.id
     : undefined;
@@ -164,6 +167,7 @@ export function StudentExamRunner({
                 assignmentId={session.assignment.assignmentId}
                 answer={answers[currentQuestion.id]}
                 audioPlayCount={audioPlayCounts[currentQuestion.id] ?? 0}
+                sectionHasAudio={sectionHasAudio}
                 onChangeAnswer={(payload) =>
                   onUpdateAnswer(currentQuestion.id, currentQuestion.type, payload)
                 }

@@ -8,6 +8,7 @@ import {
   splitTeacherLines,
   validateExtraFile,
 } from './question-payload';
+import { distributePointsQuarter, sumQuestionPoints } from './points-distribution';
 
 test('splitTeacherLines accepts Word-template delimiters and line breaks', () => {
   expect(splitTeacherLines('您好 | 你好', '|')).toEqual(['您好', '你好']);
@@ -85,4 +86,12 @@ test('validateExtraFile enforces audio/image kinds and size limits consistently'
   expect(validateExtraFile({ name: 'huge.png', size: 5 * 1024 * 1024 + 1 })).toBe(
     'Ảnh "huge.png" phải khác rỗng và không vượt quá 5MB',
   );
+});
+
+test('distributePointsQuarter splits evenly in 0.25 steps and sums accurately', () => {
+  expect(distributePointsQuarter(10, 4)).toEqual([2.5, 2.5, 2.5, 2.5]);
+  expect(distributePointsQuarter(10, 3)).toEqual([3.25, 3.25, 3.5]);
+  expect(sumQuestionPoints([{ points: 3.25 }, { points: 3.25 }, { points: 3.5 }])).toBe(10);
+  expect(() => distributePointsQuarter(0.5, 3)).toThrow();
+  expect(() => distributePointsQuarter(10.1, 2)).toThrow();
 });

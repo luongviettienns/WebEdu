@@ -18,6 +18,7 @@ export interface StudentQuestionBodyProps {
   answer: StudentAnswerPayload | undefined;
   audioPlayCount?: number;
   readOnly?: boolean;
+  sectionHasAudio?: boolean;
   onChangeAnswer?: (payload: StudentAnswerPayload) => void;
   onAudioPlay?: () => void;
 }
@@ -44,6 +45,7 @@ export function StudentQuestionBody({
   answer,
   audioPlayCount = 0,
   readOnly = false,
+  sectionHasAudio = false,
   onChangeAnswer,
   onAudioPlay,
 }: StudentQuestionBodyProps) {
@@ -203,6 +205,7 @@ export function StudentQuestionBody({
         textValue={textValue}
         audioPlayCount={audioPlayCount}
         readOnly={readOnly}
+        sectionHasAudio={sectionHasAudio}
         onChangeAnswer={emit}
         onAudioPlay={onAudioPlay}
       />

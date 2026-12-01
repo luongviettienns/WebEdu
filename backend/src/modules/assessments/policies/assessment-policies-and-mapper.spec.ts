@@ -14,6 +14,7 @@ import {
   collectRequiredMedia,
   remapPayloadMediaIds,
 } from './payload-media.util.js';
+import { distributeTotalPoints } from './question-points.policy.js';
 
 function makeZipEocd(entriesSizes: number[], countOverride?: number): Buffer {
   const name = Buffer.from('word/document.xml');
@@ -141,5 +142,17 @@ describe('Phase 5 policies and mapper coverage', () => {
 
     const withoutCount = toTeacherAssessmentDto(base);
     expect(withoutCount.assignedClassCount).toBe(0);
+  });
+
+  it('distributes totalPoints evenly across questions in 0.25 increments and preserves exact total', () => {
+    expect(distributeTotalPoints(10, 4)).toEqual([2.5, 2.5, 2.5, 2.5]);
+    expect(distributeTotalPoints(10, 3)).toEqual([3.25, 3.25, 3.5]);
+    expect(distributeTotalPoints(10, 24)).toEqual([
+      ...Array(8).fill(0.25),
+      ...Array(16).fill(0.5),
+    ]);
+    expect(() => distributeTotalPoints(10, 0)).toThrow(BadRequestException);
+    expect(() => distributeTotalPoints(1, 5)).toThrow(BadRequestException);
+    expect(() => distributeTotalPoints(10.1, 2)).toThrow(BadRequestException);
   });
 });

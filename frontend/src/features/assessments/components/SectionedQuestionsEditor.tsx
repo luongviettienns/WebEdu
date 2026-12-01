@@ -9,6 +9,8 @@ import { AssessmentQuestionCard } from '@/features/assessments/components/Assess
 import { AssessmentSectionBlock } from '@/features/assessments/components/AssessmentSectionBlock';
 import type { MediaItem } from '@/features/assessments/components/MediaAttach';
 import { NewQuestionComposer } from '@/features/assessments/components/NewQuestionComposer';
+import { PointsDistributeBar } from '@/features/assessments/components/PointsDistributeBar';
+import { sumQuestionPoints } from '@/features/assessments/utils/points-distribution';
 import {
   draftFromQuestion,
   type QuestionDraft,
@@ -39,6 +41,7 @@ export function SectionedQuestionsEditor({
   onDeleteQuestion,
   onAddQuestion,
   onComposerDirtyChange,
+  onDistributePoints,
 }: {
   assessmentId: string;
   sections: TeacherAssessmentSectionDto[];
@@ -72,6 +75,7 @@ export function SectionedQuestionsEditor({
     sectionId?: string | null;
   }) => Promise<string | null>;
   onComposerDirtyChange: (dirty: boolean) => void;
+  onDistributePoints?: (totalPoints: number, sectionId?: string | null) => Promise<string | null>;
 }) {
   const ungrouped =
     sections.length > 0
@@ -80,6 +84,16 @@ export function SectionedQuestionsEditor({
 
   return (
     <div className="min-w-0 space-y-4">
+      {!preview && !disabled && allQuestions.length > 0 && onDistributePoints ? (
+        <PointsDistributeBar
+          label="Chia điểm toàn đề"
+          scopeLabel="Tổng điểm toàn đề"
+          currentTotal={sumQuestionPoints(allQuestions)}
+          questionCount={allQuestions.length}
+          disabled={saving}
+          onDistribute={(total) => onDistributePoints(total)}
+        />
+      ) : null}
       {sections.map((section, sectionIdx) => {
         const childQuestions = visibleQuestions.filter((q) => q.sectionId === section.id);
         return (
@@ -109,6 +123,7 @@ export function SectionedQuestionsEditor({
             onDeleteQuestion={onDeleteQuestion}
             onAddQuestion={onAddQuestion}
             onComposerDirtyChange={onComposerDirtyChange}
+            onDistributePoints={onDistributePoints}
           />
         );
       })}

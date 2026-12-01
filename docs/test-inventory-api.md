@@ -1,7 +1,7 @@
 # Kho Lưu Trữ Bề Mặt API Backend (Backend API Surface Inventory)
 
-> **Đồng bộ gần nhất:** 2026-11-29 (Nâng cấp 3 Wave: `AssessmentSectionsController` + `GET /progress/teacher-overview`)
-> **Phạm vi kiểm chứng hiện tại:** **106 HTTP Endpoints** trên **15 Controllers**, đối chiếu khớp 100% với `DECLARED_PHASE2_API_INVENTORY` trong [`backend/test/api-inventory-and-rbac-matrix.e2e-spec.ts`](file:///c:/Users/ASUS/Desktop/WebEdu/backend/test/api-inventory-and-rbac-matrix.e2e-spec.ts).
+> **Đồng bộ gần nhất:** 2026-12-01 (Bổ sung `POST /assessments/:id/questions/distribute-points`)
+> **Phạm vi kiểm chứng hiện tại:** **107 HTTP Endpoints** trên **15 Controllers**, đối chiếu khớp 100% với `DECLARED_PHASE2_API_INVENTORY` trong [`backend/test/api-inventory-and-rbac-matrix.e2e-spec.ts`](file:///c:/Users/ASUS/Desktop/WebEdu/backend/test/api-inventory-and-rbac-matrix.e2e-spec.ts).
 
 ---
 
@@ -15,7 +15,7 @@
 
 ---
 
-## 2. Danh Sách 106 API Endpoints Theo Controller
+## 2. Danh Sách 107 API Endpoints Theo Controller
 
 ### A. Hạ Tầng & Xác Thực (Phases 1–2 — `develop`)
 
@@ -124,7 +124,7 @@
 
 ### E. Ngân Hàng Câu Hỏi & Import Đề Word `.docx` (Phase 5 + Wave 1 Remediation)
 
-#### 2.10 `AssessmentsController` (`/api/v1/assessments` — 17 endpoints)
+#### 2.10 `AssessmentsController` (`/api/v1/assessments` — 18 endpoints)
 
 Toàn bộ endpoints dưới đây áp dụng `@Roles(Role.ADMIN, Role.TEACHER)` và `ParseUUIDPipe` cho `:id`, `:qid`, `:mediaId`. Tài liệu Zero-Leak: chưa mở route `STUDENT` ở Phase 5; mọi ngoại lệ sở hữu bởi `TEACHER` khác trả `403 Forbidden`, khóa chỉnh sửa khi `isLocked || status === 'PUBLISHED'` trả `409 Conflict`.
 
@@ -144,9 +144,10 @@ Toàn bộ endpoints dưới đây áp dụng `@Roles(Role.ADMIN, Role.TEACHER)`
 | 64 | `POST` | `/assessments/:id/duplicate` | `:id` (UUID) | `201 Created` — Nhân bản sâu (`DRAFT`) gồm câu hỏi, file gốc và media |
 | 65 | `POST` | `/assessments/:id/publish` | `:id` (UUID) | **`201 Created`** — Chuyển sang `PUBLISHED` nếu có $\ge 1$ câu hỏi và không còn `needsReview = true` (`400`/`409`) |
 | 66 | `POST` | `/assessments/:id/questions` | `:id` (UUID) + `CreateQuestionDto { type, prompt, payload, points (\le 1000) }` *(bắt buộc `points`, không có `position`)* | `201 Created` — Tạo câu hỏi theo `QuestionSchemaPolicy` (7 dạng `FUNC-044..050`, siết chặt boolean `pinyinSensitive`) |
-| 67 | `PUT` | `/assessments/:id/questions/reorder` | `:id` (UUID) + `ReorderQuestionsDto { questionIds }` | `200 OK` — Sắp xếp lại `position` câu hỏi trong transaction |
-| 68 | `PATCH` | `/assessments/:id/questions/:qid` | `:id` (UUID), `:qid` (UUID) + `UpdateQuestionDto { prompt?, payload?, points?, needsReview? }` | `200 OK` — Cập nhật câu hỏi; giữ nguyên `needsReview` nếu chỉ sửa `prompt`/`points`, chỉ xóa khi `needsReview: false` hoặc cập nhật `payload` |
-| 69 | `DELETE` | `/assessments/:id/questions/:qid` | `:id` (UUID), `:qid` (UUID) | `200 OK` — Xóa câu hỏi trong đề `DRAFT` & `!isLocked` |
+| 67 | `POST` | `/assessments/:id/questions/distribute-points` | `:id` (UUID) + `DistributePointsDto { totalPoints, sectionId? }` | `201 Created` — Chia đều điểm toàn đề hoặc từng bài theo bước `0.25` trong transaction |
+| 68 | `PUT` | `/assessments/:id/questions/reorder` | `:id` (UUID) + `ReorderQuestionsDto { questionIds }` | `200 OK` — Sắp xếp lại `position` câu hỏi trong transaction |
+| 69 | `PATCH` | `/assessments/:id/questions/:qid` | `:id` (UUID), `:qid` (UUID) + `UpdateQuestionDto { prompt?, payload?, points?, needsReview? }` | `200 OK` — Cập nhật câu hỏi; giữ nguyên `needsReview` nếu chỉ sửa `prompt`/`points`, chỉ xóa khi `needsReview: false` hoặc cập nhật `payload` |
+| 70 | `DELETE` | `/assessments/:id/questions/:qid` | `:id` (UUID), `:qid` (UUID) | `200 OK` — Xóa câu hỏi trong đề `DRAFT` & `!isLocked` |
 
 #### 2.10b `AssessmentSectionsController` (`backend/src/modules/assessments/assessment-sections.controller.ts` — 4 endpoints)
 
@@ -154,64 +155,64 @@ Toàn bộ endpoints dưới đây áp dụng `@Roles(Role.ADMIN, Role.TEACHER)`
 
 | STT | Method | Đường dẫn (`/api/v1/...`) | Input / Params / DTO | Output & Ghi chú nghiệp vụ |
 | :---: | :---: | :--- | :--- | :--- |
-| 70 | `POST` | `/assessments/:assessmentId/sections` | `:assessmentId` (UUID) + `CreateSectionDto { title, instructions?, mediaAssetId?, maxListens? }` | `201 Created` — Tạo Bài (`AssessmentSection`) mới trong đề `DRAFT` & `!isLocked` |
-| 71 | `PATCH` | `/assessments/:assessmentId/sections/:sectionId` | `:assessmentId`, `:sectionId` (UUID) + `UpdateSectionDto { title?, instructions?, mediaAssetId?, maxListens? }` | `200 OK` — Cập nhật tiêu đề, hướng dẫn hoặc media chung của Bài |
-| 72 | `DELETE` | `/assessments/:assessmentId/sections/:sectionId` | `:assessmentId`, `:sectionId` (UUID) | `200 OK` — Xóa Bài (câu hỏi con giữ an toàn với `sectionId = null` hoặc xóa theo cấu trúc `DRAFT`) |
-| 73 | `PUT` | `/assessments/:assessmentId/sections/reorder` | `:assessmentId` (UUID) + `ReorderSectionsDto { sectionIds }` | `200 OK` — Sắp xếp lại `position` các Bài trong transaction |
+| 71 | `POST` | `/assessments/:assessmentId/sections` | `:assessmentId` (UUID) + `CreateSectionDto { title, instructions?, mediaAssetId?, maxListens? }` | `201 Created` — Tạo Bài (`AssessmentSection`) mới trong đề `DRAFT` & `!isLocked` |
+| 72 | `PATCH` | `/assessments/:assessmentId/sections/:sectionId` | `:assessmentId`, `:sectionId` (UUID) + `UpdateSectionDto { title?, instructions?, mediaAssetId?, maxListens? }` | `200 OK` — Cập nhật tiêu đề, hướng dẫn hoặc media chung của Bài |
+| 73 | `DELETE` | `/assessments/:assessmentId/sections/:sectionId` | `:assessmentId`, `:sectionId` (UUID) | `200 OK` — Xóa Bài (câu hỏi con giữ an toàn với `sectionId = null` hoặc xóa theo cấu trúc `DRAFT`) |
+| 74 | `PUT` | `/assessments/:assessmentId/sections/reorder` | `:assessmentId` (UUID) + `ReorderSectionsDto { sectionIds }` | `200 OK` — Sắp xếp lại `position` các Bài trong transaction |
 
 ### 2.11 `AssignmentsController` (`backend/src/modules/assignments/assignments.controller.ts` — Phase 6)
 > **Kiểm chứng E2E:** `backend/test/phase06-assignments-submissions.e2e-spec.ts` & `backend/test/api-inventory-and-rbac-matrix.e2e-spec.ts`.
 
 | STT | Method | Path (`/api/v1/...`) | Params / Body / Headers | Phản hồi & Hành vi xác thực |
 |---:|:---:|---|---|---|
-| 74 | `POST` | `/assessments/:assessmentId/assign` | `:assessmentId` (UUID) + `AssignAssessmentDto { classIds, dueAt, instructions?, sessionId? }` (`ADMIN`, `TEACHER`) | `201 Created` — Giao đề `PUBLISHED` cho một hoặc nhiều lớp cùng `AcademicLevel` (`ClassAssignmentSummaryDto[]`) |
-| 75 | `GET` | `/classes/:classId/assignments` | `:classId` (UUID) (`ADMIN`, `TEACHER`, `STUDENT`) | `200 OK` — Danh sách bài giao của lớp (`items`; trả `stats` cho `ADMIN`/`TEACHER`, ẩn với `STUDENT`; chặn `DROPPED` 403) |
-| 76 | `GET` | `/assignments/me` | JWT (`STUDENT`) | `200 OK` — Danh sách bài được giao cho học viên (`StudentAssignmentListItemDto[]` kèm `displayStatusLabel`) |
-| 77 | `GET` | `/assignments/:assignmentId/submissions` | `:assignmentId` (UUID) (`ADMIN`, `TEACHER`) | `200 OK` — Ma trận theo dõi bài nộp của lớp (`TeacherAssignmentSubmissionsDto`, gồm `students[]` cả `NOT_STARTED` và `supersededAttempts`) |
-| 78 | `POST` | `/assignments/:assignmentId/submissions/start` | `:assignmentId` (UUID) (`STUDENT`) | `200 OK` — Khởi tạo/mở lại phiên làm bài (`StudentExamSessionDto`), Zero-Leak `sections[]` & `questions[]`, đảo vị trí `ORDERING` tất định |
-| 79 | `PATCH` | `/assignments/:assignmentId/submissions/autosave` | `:assignmentId` (UUID) + `AutosaveSubmissionDto { answers, elapsedSeconds, remainingSeconds? }` (`STUDENT`) | `200 OK` — Khóa dòng `FOR UPDATE`, kiểm tra `maxListens` & đồng hồ đơn điệu, tự nộp khi hết giờ |
-| 80 | `POST` | `/assignments/:assignmentId/submissions/submit` | `:assignmentId` (UUID) + `SubmitSubmissionDto { answers?, elapsedSeconds?, remainingSeconds?, autoSubmitted? }` (`STUDENT`) | `200 OK` — Nộp bài chính thức 1 lượt (`SUBMITTED_WAITING`), `409 Conflict` nếu đã nộp, hỗ trợ ân hạn `60s` |
-| 81 | `GET` | `/assignments/:assignmentId/submissions/me` | `:assignmentId` (UUID) (`STUDENT`) | `200 OK` — Xem lại bài đã nộp chế độ chỉ đọc Zero-Leak (`StudentExamSessionDto`); `400` nếu đang `IN_PROGRESS` |
-| 82 | `GET` | `/assignments/:assignmentId/media/:mediaId` | `:assignmentId` (UUID), `:mediaId` (UUID) (`ADMIN`, `TEACHER`, `STUDENT`) | `200 OK` — Phát tệp media đính kèm (`StreamableFile`) kèm header `X-Content-Type-Options: nosniff` |
-| 83 | `POST` | `/submissions/:submissionId/reopen` | `:submissionId` (UUID) + `ReopenSubmissionDto { reason, newDueAt? }` (`ADMIN`, `TEACHER`) | `200 OK` — Đánh dấu lượt cũ `SUPERSEDED`, ghi `SubmissionReopenLog`, nhân bản đáp án sang `Attempt #N+1` (`IN_PROGRESS`) |
+| 75 | `POST` | `/assessments/:assessmentId/assign` | `:assessmentId` (UUID) + `AssignAssessmentDto { classIds, dueAt, instructions?, sessionId? }` (`ADMIN`, `TEACHER`) | `201 Created` — Giao đề `PUBLISHED` cho một hoặc nhiều lớp cùng `AcademicLevel` (`ClassAssignmentSummaryDto[]`) |
+| 76 | `GET` | `/classes/:classId/assignments` | `:classId` (UUID) (`ADMIN`, `TEACHER`, `STUDENT`) | `200 OK` — Danh sách bài giao của lớp (`items`; trả `stats` cho `ADMIN`/`TEACHER`, ẩn với `STUDENT`; chặn `DROPPED` 403) |
+| 77 | `GET` | `/assignments/me` | JWT (`STUDENT`) | `200 OK` — Danh sách bài được giao cho học viên (`StudentAssignmentListItemDto[]` kèm `displayStatusLabel`) |
+| 78 | `GET` | `/assignments/:assignmentId/submissions` | `:assignmentId` (UUID) (`ADMIN`, `TEACHER`) | `200 OK` — Ma trận theo dõi bài nộp của lớp (`TeacherAssignmentSubmissionsDto`, gồm `students[]` cả `NOT_STARTED` và `supersededAttempts`) |
+| 79 | `POST` | `/assignments/:assignmentId/submissions/start` | `:assignmentId` (UUID) (`STUDENT`) | `200 OK` — Khởi tạo/mở lại phiên làm bài (`StudentExamSessionDto`), Zero-Leak `sections[]` & `questions[]`, đảo vị trí `ORDERING` tất định |
+| 80 | `PATCH` | `/assignments/:assignmentId/submissions/autosave` | `:assignmentId` (UUID) + `AutosaveSubmissionDto { answers, elapsedSeconds, remainingSeconds? }` (`STUDENT`) | `200 OK` — Khóa dòng `FOR UPDATE`, kiểm tra `maxListens` & đồng hồ đơn điệu, tự nộp khi hết giờ |
+| 81 | `POST` | `/assignments/:assignmentId/submissions/submit` | `:assignmentId` (UUID) + `SubmitSubmissionDto { answers?, elapsedSeconds?, remainingSeconds?, autoSubmitted? }` (`STUDENT`) | `200 OK` — Nộp bài chính thức 1 lượt (`SUBMITTED_WAITING`), `409 Conflict` nếu đã nộp, hỗ trợ ân hạn `60s` |
+| 82 | `GET` | `/assignments/:assignmentId/submissions/me` | `:assignmentId` (UUID) (`STUDENT`) | `200 OK` — Xem lại bài đã nộp chế độ chỉ đọc Zero-Leak (`StudentExamSessionDto`); `400` nếu đang `IN_PROGRESS` |
+| 83 | `GET` | `/assignments/:assignmentId/media/:mediaId` | `:assignmentId` (UUID), `:mediaId` (UUID) (`ADMIN`, `TEACHER`, `STUDENT`) | `200 OK` — Phát tệp media đính kèm (`StreamableFile`) kèm header `X-Content-Type-Options: nosniff` |
+| 84 | `POST` | `/submissions/:submissionId/reopen` | `:submissionId` (UUID) + `ReopenSubmissionDto { reason, newDueAt? }` (`ADMIN`, `TEACHER`) | `200 OK` — Đánh dấu lượt cũ `SUPERSEDED`, ghi `SubmissionReopenLog`, nhân bản đáp án sang `Attempt #N+1` (`IN_PROGRESS`) |
 
 ### 2.12 `SystemSettingsController` (AI Grading — Phase 7) & `GradingController` (`backend/src/modules/grading/grading.controller.ts`)
 > **Kiểm chứng E2E:** `backend/test/phase07-grading-and-publication.e2e-spec.ts` & `backend/test/api-inventory-and-rbac-matrix.e2e-spec.ts`.
 
 | STT | Method | Path (`/api/v1/...`) | Phân quyền / Params / Body | Phản hồi & Hành vi xác thực |
 |---:|:---:|---|---|---|
-| 84 | `GET` | `/system-settings/ai-grading` | `SUPERADMIN` | `200 OK` — Trạng thái & cấu hình AI grading (mask `apiKey`) |
-| 85 | `PUT` | `/system-settings/ai-grading` | `SUPERADMIN` | `200 OK` — Lưu cấu hình AI grading (SSRF guard, mã hóa API key) |
-| 86 | `POST` | `/system-settings/ai-grading/test` | `SUPERADMIN` | `200 OK` — Kiểm tra kết nối AI provider |
-| 87 | `GET` | `/assignments/:assignmentId/grading-tracker` | `ADMIN`, `TEACHER` | `200 OK` — Bảng theo dõi chấm điểm và danh sách quá hạn |
-| 88 | `POST` | `/assignments/:assignmentId/overdue-zero` | `ADMIN`, `TEACHER` | `200 OK` — Ghi 0 cho học viên thuộc phạm vi giao bài và chưa bắt đầu làm. Chốt bản nháp quá hạn thành bài nộp trước khi xét |
-| 89 | `POST` | `/assignments/:assignmentId/ai-grade` | `ADMIN`, `TEACHER` | `200 OK` — Chỉ gửi nội dung trong `reviews` đã qua duyệt từng câu, trả lỗi theo bài nếu thiếu review |
-| 90 | `POST` | `/assignments/:assignmentId/confirm-grades` | `ADMIN`, `TEACHER` | `200 OK` — Xác nhận hàng loạt sang `GRADED` |
-| 91 | `POST` | `/assignments/:assignmentId/publish-grades` | `ADMIN`, `TEACHER` | `200 OK` — Công bố điểm hàng loạt `GRADED -> RETURNED` |
-| 92 | `GET` | `/assignments/:assignmentId/published-result` | `STUDENT` | `200 OK` — Kết quả đã công bố của học viên (Zero-Leak) |
-| 93 | `GET` | `/submissions/:submissionId/grading-detail` | `ADMIN`, `TEACHER` | `200 OK` — Chi tiết chấm bài, gợi ý AI & lịch sử sửa điểm |
-| 94 | `POST` | `/submissions/:submissionId/auto-grade` | `ADMIN`, `TEACHER` | `200 OK` — Chấm tự động câu hỏi khách quan |
-| 95 | `POST` | `/submissions/:submissionId/ai-grade` | `ADMIN`, `TEACHER` | `200 OK` — Gợi ý nháp cho câu tự luận có `questionId` và `reviewedInput` đã bỏ thông tin định danh |
-| 96 | `PATCH` | `/submissions/:submissionId/manual-grade` | `ADMIN`, `TEACHER` | `200 OK` — Chấm thủ công câu tự luận & nhận xét |
-| 97 | `POST` | `/submissions/:submissionId/confirm-grade` | `ADMIN`, `TEACHER` | `200 OK` — Xác nhận 1 bài sang `GRADED` |
-| 98 | `PATCH` | `/submissions/:submissionId/adjust-grade` | `ADMIN`, `TEACHER` | `200 OK` — Điều chỉnh điểm sau xác nhận/công bố kèm lý do |
+| 85 | `GET` | `/system-settings/ai-grading` | `SUPERADMIN` | `200 OK` — Trạng thái & cấu hình AI grading (mask `apiKey`) |
+| 86 | `PUT` | `/system-settings/ai-grading` | `SUPERADMIN` | `200 OK` — Lưu cấu hình AI grading (SSRF guard, mã hóa API key) |
+| 87 | `POST` | `/system-settings/ai-grading/test` | `SUPERADMIN` | `200 OK` — Kiểm tra kết nối AI provider |
+| 88 | `GET` | `/assignments/:assignmentId/grading-tracker` | `ADMIN`, `TEACHER` | `200 OK` — Bảng theo dõi chấm điểm và danh sách quá hạn |
+| 89 | `POST` | `/assignments/:assignmentId/overdue-zero` | `ADMIN`, `TEACHER` | `200 OK` — Ghi 0 cho học viên thuộc phạm vi giao bài và chưa bắt đầu làm. Chốt bản nháp quá hạn thành bài nộp trước khi xét |
+| 90 | `POST` | `/assignments/:assignmentId/ai-grade` | `ADMIN`, `TEACHER` | `200 OK` — Chỉ gửi nội dung trong `reviews` đã qua duyệt từng câu, trả lỗi theo bài nếu thiếu review |
+| 91 | `POST` | `/assignments/:assignmentId/confirm-grades` | `ADMIN`, `TEACHER` | `200 OK` — Xác nhận hàng loạt sang `GRADED` |
+| 92 | `POST` | `/assignments/:assignmentId/publish-grades` | `ADMIN`, `TEACHER` | `200 OK` — Công bố điểm hàng loạt `GRADED -> RETURNED` |
+| 93 | `GET` | `/assignments/:assignmentId/published-result` | `STUDENT` | `200 OK` — Kết quả đã công bố của học viên (Zero-Leak) |
+| 94 | `GET` | `/submissions/:submissionId/grading-detail` | `ADMIN`, `TEACHER` | `200 OK` — Chi tiết chấm bài, gợi ý AI & lịch sử sửa điểm |
+| 95 | `POST` | `/submissions/:submissionId/auto-grade` | `ADMIN`, `TEACHER` | `200 OK` — Chấm tự động câu hỏi khách quan |
+| 96 | `POST` | `/submissions/:submissionId/ai-grade` | `ADMIN`, `TEACHER` | `200 OK` — Gợi ý nháp cho câu tự luận có `questionId` và `reviewedInput` đã bỏ thông tin định danh |
+| 97 | `PATCH` | `/submissions/:submissionId/manual-grade` | `ADMIN`, `TEACHER` | `200 OK` — Chấm thủ công câu tự luận & nhận xét |
+| 98 | `POST` | `/submissions/:submissionId/confirm-grade` | `ADMIN`, `TEACHER` | `200 OK` — Xác nhận 1 bài sang `GRADED` |
+| 99 | `PATCH` | `/submissions/:submissionId/adjust-grade` | `ADMIN`, `TEACHER` | `200 OK` — Điều chỉnh điểm sau xác nhận/công bố kèm lý do |
 
 ### 2.13 `ProgressController` (Phase 8 + Wave 3 Teacher Overview — `backend/src/modules/progress/progress.controller.ts` — 4 endpoints)
 > **Kiểm chứng E2E:** `backend/test/phase08-exams-and-progress.e2e-spec.ts` & `backend/test/api-inventory-and-rbac-matrix.e2e-spec.ts`.
 
 | STT | Method | Path (`/api/v1/...`) | Phân quyền / Query / Params | Phản hồi & Hành vi xác thực |
 |---:|:---:|---|---|---|
-| 99 | `GET` | `/progress/me` | `STUDENT` · Query: `GetStudentProgressQueryDto { classId? }` | `200 OK` — Tiến độ buổi học, chuyên cần, thống kê BTVN tách biệt, điểm tổng kết theo công thức trên lớp học (`miniTestWeight`, `midtermWeight`, `finalWeight`, `passingScore`), `publishedResults` (chỉ `RETURNED` — Zero-Leak) & `classHistory`; `403` nếu truyền `classId` không thuộc ghi danh của HV |
-| 100 | `GET` | `/classes/:classId/progress` | `ADMIN`, `TEACHER` (chủ nhiệm lớp) · Param: `:classId` (UUID) | `200 OK` — Tóm tắt lớp, công thức điểm trên lớp học & bảng tiến độ từng HV (`absencesCount`, `attendanceRatePercent`, `homeworkSubmittedCount`/`GivenCount`, `miniTestAvg`, `midtermAvg`, `finalAvg`, `finalScore`, `passStatus`, `isAtRisk`), cô lập lịch sử lớp cũ (`DEC-024`/`DEC-025`) |
-| 101 | `GET` | `/progress/admin-overview` | `ADMIN` · Query: `AdminOverviewQueryDto { level?, teacherId?, status?, includeEnded? }` | `200 OK` — 5 chỉ số KPI hệ thống, danh sách lớp kèm tiến độ & chuyên cần TB tính theo lô, danh sách buổi học `Hôm nay` & `5 ngày tới` (GMT+7), bộ lọc cấp độ/giáo viên |
-| 102 | `GET` | `/progress/teacher-overview` | `TEACHER` | `200 OK` — KPI cá nhân của giáo viên (`actor.id`), lớp đang phụ trách, buổi dạy hôm nay & sắp tới (GMT+7), cùng việc cần làm (`unmarkedAttendanceCount`, bài chờ chấm) |
+| 100 | `GET` | `/progress/me` | `STUDENT` · Query: `GetStudentProgressQueryDto { classId? }` | `200 OK` — Tiến độ buổi học, chuyên cần, thống kê BTVN tách biệt, điểm tổng kết theo công thức trên lớp học (`miniTestWeight`, `midtermWeight`, `finalWeight`, `passingScore`), `publishedResults` (chỉ `RETURNED` — Zero-Leak) & `classHistory`; `403` nếu truyền `classId` không thuộc ghi danh của HV |
+| 101 | `GET` | `/classes/:classId/progress` | `ADMIN`, `TEACHER` (chủ nhiệm lớp) · Param: `:classId` (UUID) | `200 OK` — Tóm tắt lớp, công thức điểm trên lớp học & bảng tiến độ từng HV (`absencesCount`, `attendanceRatePercent`, `homeworkSubmittedCount`/`GivenCount`, `miniTestAvg`, `midtermAvg`, `finalAvg`, `finalScore`, `passStatus`, `isAtRisk`), cô lập lịch sử lớp cũ (`DEC-024`/`DEC-025`) |
+| 102 | `GET` | `/progress/admin-overview` | `ADMIN` · Query: `AdminOverviewQueryDto { level?, teacherId?, status?, includeEnded? }` | `200 OK` — 5 chỉ số KPI hệ thống, danh sách lớp kèm tiến độ & chuyên cần TB tính theo lô, danh sách buổi học `Hôm nay` & `5 ngày tới` (GMT+7), bộ lọc cấp độ/giáo viên |
+| 103 | `GET` | `/progress/teacher-overview` | `TEACHER` | `200 OK` — KPI cá nhân của giáo viên (`actor.id`), lớp đang phụ trách, buổi dạy hôm nay & sắp tới (GMT+7), cùng việc cần làm (`unmarkedAttendanceCount`, bài chờ chấm) |
 
 ### 2.14 `NotificationsController` (Phase 9 — `backend/src/modules/notifications/notifications.controller.ts` — 4 endpoints)
 > **Kiểm chứng E2E:** `backend/test/phase09-notifications.e2e-spec.ts` & `backend/test/api-inventory-and-rbac-matrix.e2e-spec.ts`.
 
 | STT | Method | Path (`/api/v1/...`) | Phân quyền / Query / Params | Phản hồi & Hành vi xác thực |
 |---:|:---:|---|---|---|
-| 103 | `GET` | `/notifications` | `ADMIN`, `TEACHER`, `STUDENT` · Query: `ListNotificationsQueryDto { status?: 'all' \| 'unread', page?, limit? (<=50) }` | `200 OK` — Danh sách thông báo In-App của người dùng hiện tại (`items`, `unreadCount`, `total`, `page`, `limit`, `hasMore`); kích hoạt kiểm tra nhắc hạn 24h cho `STUDENT`; thuần `SUPERADMIN` nhận `403` |
-| 104 | `GET` | `/notifications/unread-count` | `ADMIN`, `TEACHER`, `STUDENT` | `200 OK` — Trả `{ unreadCount }` cho badge chuông trên Topbar; thuần `SUPERADMIN` nhận `403` |
-| 105 | `PATCH` | `/notifications/:id/read` | `ADMIN`, `TEACHER`, `STUDENT` · Param: `:id` (UUID) | `200 OK` — Đánh dấu thông báo thuộc người dùng hiện tại đã đọc (`{ id, isRead: true, readAt }`); trả `404` nếu thông báo thuộc người khác (chống IDOR) |
-| 106 | `POST` | `/notifications/read-all` | `ADMIN`, `TEACHER`, `STUDENT` | `200 OK` — Đánh dấu toàn bộ thông báo chưa đọc của người dùng hiện tại là đã đọc (`{ markedCount, unreadCount: 0 }`) |
+| 104 | `GET` | `/notifications` | `ADMIN`, `TEACHER`, `STUDENT` · Query: `ListNotificationsQueryDto { status?: 'all' \| 'unread', page?, limit? (<=50) }` | `200 OK` — Danh sách thông báo In-App của người dùng hiện tại (`items`, `unreadCount`, `total`, `page`, `limit`, `hasMore`); kích hoạt kiểm tra nhắc hạn 24h cho `STUDENT`; thuần `SUPERADMIN` nhận `403` |
+| 105 | `GET` | `/notifications/unread-count` | `ADMIN`, `TEACHER`, `STUDENT` | `200 OK` — Trả `{ unreadCount }` cho badge chuông trên Topbar; thuần `SUPERADMIN` nhận `403` |
+| 106 | `PATCH` | `/notifications/:id/read` | `ADMIN`, `TEACHER`, `STUDENT` · Param: `:id` (UUID) | `200 OK` — Đánh dấu thông báo thuộc người dùng hiện tại đã đọc (`{ id, isRead: true, readAt }`); trả `404` nếu thông báo thuộc người khác (chống IDOR) |
+| 107 | `POST` | `/notifications/read-all` | `ADMIN`, `TEACHER`, `STUDENT` | `200 OK` — Đánh dấu toàn bộ thông báo chưa đọc của người dùng hiện tại là đã đọc (`{ markedCount, unreadCount: 0 }`) |

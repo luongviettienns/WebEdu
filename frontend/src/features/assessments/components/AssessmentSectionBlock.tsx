@@ -7,12 +7,10 @@ import type {
 } from '@/features/assessments/api/assessments.api';
 import { AssessmentQuestionCard } from '@/features/assessments/components/AssessmentQuestionCard';
 import { AssessmentSectionMetaForm } from '@/features/assessments/components/AssessmentSectionMetaForm';
-import {
-  MediaAudioPlayer,
-  MediaThumb,
-  type MediaItem,
-} from '@/features/assessments/components/MediaAttach';
+import { MediaAudioPlayer, MediaThumb, type MediaItem } from '@/features/assessments/components/MediaAttach';
 import { NewQuestionComposer } from '@/features/assessments/components/NewQuestionComposer';
+import { PointsDistributeBar } from '@/features/assessments/components/PointsDistributeBar';
+import { sumQuestionPoints } from '@/features/assessments/utils/points-distribution';
 import {
   draftFromQuestion,
   type QuestionDraft,
@@ -44,6 +42,7 @@ export function AssessmentSectionBlock({
   onDeleteQuestion,
   onAddQuestion,
   onComposerDirtyChange,
+  onDistributePoints,
 }: {
   section: TeacherAssessmentSectionDto;
   sectionIndex: number;
@@ -78,9 +77,12 @@ export function AssessmentSectionBlock({
     sectionId?: string | null;
   }) => Promise<string | null>;
   onComposerDirtyChange: (dirty: boolean) => void;
+  onDistributePoints?: (totalPoints: number, sectionId?: string | null) => Promise<string | null>;
 }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [composerOpen, setComposerOpen] = useState(() => questions.length === 0);
+  const hasSectionAudio = section.mediaKind === 'AUDIO' && Boolean(section.mediaAssetId);
+  const sectionTotalPoints = sumQuestionPoints(questions);
 
   return (
     <section
@@ -95,7 +97,9 @@ export function AssessmentSectionBlock({
           {preview ? (
             <h3 className="text-sm font-bold text-[var(--ink)]">{section.title}</h3>
           ) : (
-            <span className="text-xs text-[var(--ink-2)]">{questions.length} câu hỏi</span>
+            <span className="num text-xs text-[var(--ink-2)]">
+              {questions.length} câu hỏi · {sectionTotalPoints}đ
+            </span>
           )}
         </div>
         {!preview && !disabled ? (
@@ -173,6 +177,18 @@ export function AssessmentSectionBlock({
         />
       )}
 
+      {!preview && !disabled && questions.length > 0 && onDistributePoints ? (
+        <PointsDistributeBar
+          compact
+          label={`Điểm Bài ${sectionIndex + 1}`}
+          scopeLabel={`Tổng điểm bài ${sectionIndex + 1}`}
+          currentTotal={sectionTotalPoints}
+          questionCount={questions.length}
+          disabled={saving}
+          onDistribute={(total) => onDistributePoints(total, section.id)}
+        />
+      ) : null}
+
       <div className="space-y-3">
         {questions.map((q) => {
           const globalIndex = allQuestions.findIndex((item) => item.id === q.id);
@@ -188,6 +204,7 @@ export function AssessmentSectionBlock({
                 saving={saving}
                 assessmentId={assessmentId}
                 mediaLibrary={mediaLibrary}
+                hasSectionAudio={hasSectionAudio}
                 onUploadMedia={onUploadMedia}
                 onDraftChange={onDraftChange}
                 onSave={onSaveQuestion}
@@ -233,6 +250,7 @@ export function AssessmentSectionBlock({
                 assessmentId={assessmentId}
                 sectionId={section.id}
                 mediaLibrary={mediaLibrary}
+                hasSectionAudio={hasSectionAudio}
                 onUploadMedia={onUploadMedia}
                 onAdd={onAddQuestion}
                 onDirtyChange={onComposerDirtyChange}

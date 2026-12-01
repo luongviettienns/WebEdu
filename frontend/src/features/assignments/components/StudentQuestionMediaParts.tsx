@@ -94,6 +94,7 @@ export function StudentListeningBody({
   textValue,
   audioPlayCount,
   readOnly,
+  sectionHasAudio = false,
   onChangeAnswer,
   onAudioPlay,
 }: {
@@ -103,6 +104,7 @@ export function StudentListeningBody({
   textValue: string;
   audioPlayCount: number;
   readOnly: boolean;
+  sectionHasAudio?: boolean;
   onChangeAnswer: (payload: StudentAnswerPayload) => void;
   onAudioPlay?: () => void;
 }) {
@@ -115,51 +117,54 @@ export function StudentListeningBody({
   const maxListens = question.maxListens;
   const isLimitReached =
     typeof maxListens === 'number' && maxListens > 0 && audioPlayCount >= maxListens;
+  const showPerQuestionAudio = Boolean(question.mediaId) || !sectionHasAudio;
 
   return (
     <div className="space-y-4">
-      <div className="space-y-2 rounded-xl border border-[var(--line)] bg-[var(--surface-2)]/60 p-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-semibold text-[var(--ink-2)]">File nghe</span>
-          <span className="num rounded-md bg-white px-2 py-0.5 text-xs font-semibold text-[var(--ink)]">
-            {maxListens
-              ? `Đã nghe ${audioPlayCount} / ${maxListens} lượt`
-              : `Đã nghe ${audioPlayCount} lượt`}
-          </span>
+      {showPerQuestionAudio ? (
+        <div className="space-y-2 rounded-xl border border-[var(--line)] bg-[var(--surface-2)]/60 p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[var(--ink-2)]">File nghe</span>
+            <span className="num rounded-md bg-white px-2 py-0.5 text-xs font-semibold text-[var(--ink)]">
+              {maxListens
+                ? `Đã nghe ${audioPlayCount} / ${maxListens} lượt`
+                : `Đã nghe ${audioPlayCount} lượt`}
+            </span>
+          </div>
+          {question.mediaId ? (
+            <audio
+              controls
+              controlsList="nodownload"
+              preload="none"
+              crossOrigin="use-credentials"
+              src={getAssignmentMediaUrl(assignmentId, question.mediaId, question.id)}
+              className="w-full"
+              onPlay={(e) => {
+                if (!readOnly && isLimitReached) {
+                  e.currentTarget.pause();
+                }
+              }}
+              onPlaying={() => {
+                if (readOnly || isLimitReached) return;
+                if (!countedPlayRef.current) {
+                  countedPlayRef.current = true;
+                  onAudioPlay?.();
+                }
+              }}
+              onEnded={() => {
+                countedPlayRef.current = false;
+              }}
+            />
+          ) : (
+            <p className="text-xs text-[var(--ink-3)]">Không có file âm thanh đính kèm.</p>
+          )}
+          {!readOnly && isLimitReached ? (
+            <p className="text-xs font-medium text-[var(--red-ink)]">
+              Đã hết lượt nghe cho phép cho câu hỏi này.
+            </p>
+          ) : null}
         </div>
-        {question.mediaId ? (
-          <audio
-            controls
-            controlsList="nodownload"
-            preload="none"
-            crossOrigin="use-credentials"
-            src={getAssignmentMediaUrl(assignmentId, question.mediaId, question.id)}
-            className="w-full"
-            onPlay={(e) => {
-              if (!readOnly && isLimitReached) {
-                e.currentTarget.pause();
-              }
-            }}
-            onPlaying={() => {
-              if (readOnly || isLimitReached) return;
-              if (!countedPlayRef.current) {
-                countedPlayRef.current = true;
-                onAudioPlay?.();
-              }
-            }}
-            onEnded={() => {
-              countedPlayRef.current = false;
-            }}
-          />
-        ) : (
-          <p className="text-xs text-[var(--ink-3)]">Không có file âm thanh đính kèm.</p>
-        )}
-        {!readOnly && isLimitReached ? (
-          <p className="text-xs font-medium text-[var(--red-ink)]">
-            Đã hết lượt nghe cho phép cho câu hỏi này.
-          </p>
-        ) : null}
-      </div>
+      ) : null}
       {question.options && question.options.length > 0 ? (
         <ChoiceOptionList
           questionId={question.id}

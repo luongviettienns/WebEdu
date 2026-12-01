@@ -173,10 +173,13 @@ export function StudentSubmittedView({ session }: StudentSubmittedViewProps) {
           {questions.map((q, idx) => {
             const entry = answerMap.get(q.id);
             const prevSectionId = idx > 0 ? questions[idx - 1]?.sectionId : undefined;
-            const section =
-              q.sectionId && q.sectionId !== prevSectionId
-                ? (session.sections ?? []).find((s) => s.id === q.sectionId) ?? null
-                : null;
+            const matchedSection = q.sectionId
+              ? (session.sections ?? []).find((s) => s.id === q.sectionId) ?? null
+              : null;
+            const section = matchedSection && q.sectionId !== prevSectionId ? matchedSection : null;
+            const sectionHasAudio = Boolean(
+              matchedSection?.mediaAssetId && matchedSection.mediaKind === 'AUDIO',
+            );
             return (
               <React.Fragment key={q.id}>
                 {section ? (
@@ -210,6 +213,7 @@ export function StudentSubmittedView({ session }: StudentSubmittedViewProps) {
                     assignmentId={assignment.assignmentId}
                     answer={entry?.payload}
                     audioPlayCount={entry?.audioPlayCount ?? 0}
+                    sectionHasAudio={sectionHasAudio}
                     readOnly
                   />
                 </article>

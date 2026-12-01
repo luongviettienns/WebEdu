@@ -1,16 +1,24 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { MediaKind, Prisma } from '@prisma/client';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { MediaKind, Prisma, QuestionType } from '@prisma/client';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
 import type { TeacherAssessmentSectionDto } from '../assessments.types.js';
 import type { CreateSectionDto, ReorderSectionsDto, UpdateSectionDto } from '../dto/sections.dto.js';
 import { toTeacherSectionDto } from '../mappers/assessment.mapper.js';
 import { assertEditableAssessment, type AssessmentActor } from '../policies/assessment-access.policy.js';
+import { QuestionSchemaPolicy } from '../policies/question-schema.policy.js';
 
 const SECTION_INCLUDE = { mediaAsset: { select: { kind: true } } } as const;
 
 @Injectable()
 export class SectionCrudService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly schemaPolicy: QuestionSchemaPolicy;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() schemaPolicy?: QuestionSchemaPolicy,
+  ) {
+    this.schemaPolicy = schemaPolicy ?? new QuestionSchemaPolicy();
+  }
 
   async create(
     assessmentId: string,
@@ -105,6 +113,13 @@ export class SectionCrudService {
         },
         include: SECTION_INCLUDE,
       });
+
+      const wasAudio = Boolean(existing.mediaAssetId && existing.mediaAsset?.kind === MediaKind.AUDIO);
+      const isAudio = Boolean(nextMediaAssetId && media?.kind === MediaKind.AUDIO);
+      if (wasAudio !== isAudio) {
+        await this.syncListeningChildrenReview(tx, assessmentId, sectionId, isAudio);
+      }
+
       return toTeacherSectionDto(updated);
     });
   }
@@ -112,9 +127,15 @@ export class SectionCrudService {
   async remove(assessmentId: string, sectionId: string, actor: AssessmentActor): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       await this.lockEditable(tx, assessmentId, actor);
-      const existing = await tx.assessmentSection.findUnique({ where: { id: sectionId } });
+      const existing = await tx.assessmentSection.findUnique({
+        where: { id: sectionId },
+        include: SECTION_INCLUDE,
+      });
       if (!existing || existing.assessmentId !== assessmentId) {
         throw new NotFoundException('Không tìm thấy bài / phần');
+      }
+      if (existing.mediaAssetId && existing.mediaAsset?.kind === MediaKind.AUDIO) {
+        await this.syncListeningChildrenReview(tx, assessmentId, sectionId, false);
       }
       await tx.question.updateMany({
         where: { assessmentId, sectionId },
@@ -189,5 +210,30 @@ export class SectionCrudService {
       throw new BadRequestException('mediaId không thuộc đề này');
     }
     return { id: asset.id, kind: asset.kind };
+  }
+
+  private async syncListeningChildrenReview(
+    tx: Prisma.TransactionClient,
+    assessmentId: string,
+    sectionId: string,
+    hasSectionAudio: boolean,
+  ): Promise<void> {
+    const children = await tx.question.findMany({
+      where: { assessmentId, sectionId, type: QuestionType.LISTENING },
+      select: { id: true, type: true, prompt: true, points: true, payload: true, needsReview: true },
+    });
+    const targetIds = children
+      .filter((c) =>
+        hasSectionAudio
+          ? c.needsReview && this.schemaPolicy.canClearListeningReviewWithSectionAudio(c)
+          : c.needsReview !== true && !this.schemaPolicy.hasOwnMediaId(c.payload),
+      )
+      .map((c) => c.id);
+    if (targetIds.length > 0) {
+      await tx.question.updateMany({
+        where: { assessmentId, id: { in: targetIds } },
+        data: { needsReview: !hasSectionAudio },
+      });
+    }
   }
 }

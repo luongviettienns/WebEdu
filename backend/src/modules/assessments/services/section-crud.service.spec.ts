@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
-import { AssessmentStatus, MediaKind, Role } from '@prisma/client';
+import { AssessmentStatus, MediaKind, QuestionType, Role } from '@prisma/client';
 import { SectionCrudService } from './section-crud.service.js';
 
 function createPrismaMock() {
@@ -16,7 +16,7 @@ function createPrismaMock() {
       updateMany: vi.fn(),
       delete: vi.fn(),
     },
-    question: { updateMany: vi.fn() },
+    question: { findMany: vi.fn().mockResolvedValue([]), update: vi.fn(), updateMany: vi.fn() },
   };
   const prisma = {
     $transaction: vi.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
@@ -256,5 +256,105 @@ describe('SectionCrudService', () => {
     await expect(
       service.update('assess-1', 'sec-1', { title: '   ' }, teacherActor),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('auto-clears needsReview for complete LISTENING children when attaching AUDIO and restores when removing', async () => {
+    const { prisma, tx } = createPrismaMock();
+    tx.assessment.findUnique.mockResolvedValue(assessmentDraft);
+    tx.assessmentSection.findUnique.mockResolvedValue({
+      id: 'sec-1',
+      assessmentId: 'assess-1',
+      position: 1,
+      title: 'Bài 1',
+      instructions: null,
+      mediaAssetId: null,
+      maxListens: null,
+      mediaAsset: null,
+    });
+    tx.mediaAsset.findUnique.mockResolvedValue({
+      id: 'audio-1',
+      assessmentId: 'assess-1',
+      kind: MediaKind.AUDIO,
+    });
+    tx.assessmentSection.update.mockResolvedValue({
+      id: 'sec-1',
+      assessmentId: 'assess-1',
+      position: 1,
+      title: 'Bài 1',
+      instructions: null,
+      mediaAssetId: 'audio-1',
+      maxListens: null,
+      mediaAsset: { kind: MediaKind.AUDIO },
+    });
+    tx.question.findMany.mockResolvedValue([
+      {
+        id: 'q-ok',
+        type: QuestionType.LISTENING,
+        prompt: 'Nghe câu 1',
+        points: 1,
+        needsReview: true,
+        payload: {
+          options: [
+            { id: 'a', text: 'A' },
+            { id: 'b', text: 'B' },
+          ],
+          correctOptionIds: ['a'],
+        },
+      },
+      {
+        id: 'q-missing-answer',
+        type: QuestionType.LISTENING,
+        prompt: 'Nghe câu 2',
+        points: 1,
+        needsReview: true,
+        payload: {
+          options: [
+            { id: 'a', text: 'A' },
+            { id: 'b', text: 'B' },
+          ],
+          correctOptionIds: [],
+        },
+      },
+    ]);
+
+    const service = new SectionCrudService(prisma as never);
+    await service.update('assess-1', 'sec-1', { mediaAssetId: 'audio-1' }, teacherActor);
+
+    expect(tx.question.updateMany).toHaveBeenCalledWith({
+      where: { assessmentId: 'assess-1', id: { in: ['q-ok'] } },
+      data: { needsReview: false },
+    });
+
+    tx.question.updateMany.mockClear();
+    tx.assessmentSection.findUnique.mockResolvedValueOnce({
+      id: 'sec-1',
+      assessmentId: 'assess-1',
+      position: 1,
+      title: 'Bài 1',
+      instructions: null,
+      mediaAssetId: 'audio-1',
+      maxListens: null,
+      mediaAsset: { kind: MediaKind.AUDIO },
+    });
+    tx.assessmentSection.update.mockResolvedValueOnce({
+      id: 'sec-1',
+      assessmentId: 'assess-1',
+      position: 1,
+      title: 'Bài 1',
+      instructions: null,
+      mediaAssetId: null,
+      maxListens: null,
+      mediaAsset: null,
+    });
+    tx.question.findMany.mockResolvedValueOnce([
+      { id: 'q-ok', type: QuestionType.LISTENING, payload: { options: [] } },
+      { id: 'q-own', type: QuestionType.LISTENING, payload: { mediaId: 'audio-own' } },
+    ]);
+
+    await service.update('assess-1', 'sec-1', { mediaAssetId: null }, teacherActor);
+    expect(tx.question.updateMany).toHaveBeenCalledWith({
+      where: { assessmentId: 'assess-1', id: { in: ['q-ok'] } },
+      data: { needsReview: true },
+    });
   });
 });
