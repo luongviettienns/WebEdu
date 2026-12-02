@@ -27,10 +27,10 @@ export function QuestionStemMedia({
   const mediaUrl = getAssignmentMediaUrl(
     assignmentId,
     cleanMediaId,
-    questionType === 'LISTENING' ? questionId : undefined,
+    questionType === 'LISTENING' || questionType === 'ESSAY' ? questionId : undefined,
   );
 
-  if (questionType === 'LISTENING') {
+  if (questionType === 'LISTENING' || questionType === 'ESSAY') {
     return (
       <div className="rounded-xl border border-[var(--line)] bg-[var(--surface-2)]/60 p-3">
         <div className="mb-1.5 text-[11px] font-semibold uppercase text-[var(--ink-3)]">

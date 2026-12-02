@@ -146,6 +146,30 @@ describe('SubmissionAnswerPolicy', () => {
         },
         assertShape: (dto: ReturnType<SubmissionAnswerPolicy['sanitizeQuestionForStudent']>) => {
           expect(dto.maxLength).toBe(500);
+          expect(dto.mediaId).toBeUndefined();
+          expect(dto.maxListens).toBeUndefined();
+        },
+      },
+      {
+        label: 'ESSAY with audio',
+        question: {
+          id: 'q-5-audio',
+          position: 5,
+          type: QuestionType.ESSAY,
+          prompt: 'Nghe đoạn hội thoại và viết tóm tắt',
+          points: 5,
+          payload: {
+            mediaId: 'essay-audio-1',
+            maxListens: 2,
+            sampleAnswer: 'Secret sample',
+            rubric: 'Secret rubric',
+            maxLength: 800,
+          },
+        },
+        assertShape: (dto: ReturnType<SubmissionAnswerPolicy['sanitizeQuestionForStudent']>) => {
+          expect(dto.maxLength).toBe(800);
+          expect(dto.mediaId).toBe('essay-audio-1');
+          expect(dto.maxListens).toBe(2);
         },
       },
       {
@@ -754,6 +778,19 @@ describe('SubmissionAnswerPolicy', () => {
         normalizedPayload: { text: '你好' },
         nextAudioPlayCount: 5,
       });
+
+      const essayWithAudio = {
+        id: 'q-essay-audio',
+        type: QuestionType.ESSAY,
+        payload: { mediaId: 'audio-essay', maxListens: 2 },
+      };
+      expect(policy.validateStudentAnswer(essayWithAudio, { text: 'Bài viết' }, 1, 2)).toEqual({
+        normalizedPayload: { text: 'Bài viết' },
+        nextAudioPlayCount: 2,
+      });
+      expect(() =>
+        policy.validateStudentAnswer(essayWithAudio, { text: 'Bài viết' }, 2, 3),
+      ).toThrowError(new BadRequestException('Đã hết lượt nghe cho phép'));
 
       const imageMultiple = {
         id: 'q-img-1',

@@ -71,7 +71,13 @@ export class SubmissionAnswerPolicy {
         };
       case QuestionType.ESSAY: {
         const maxLength = resolvePositiveInt(p.maxLength);
-        return { ...base, ...(maxLength !== undefined ? { maxLength } : {}) };
+        const mediaId = typeof p.mediaId === 'string' && p.mediaId.trim() ? p.mediaId.trim() : undefined;
+        return {
+          ...base,
+          ...(maxLength !== undefined ? { maxLength } : {}),
+          ...(mediaId ? { mediaId } : {}),
+          ...(mediaId && typeof p.maxListens === 'number' ? { maxListens: p.maxListens } : {}),
+        };
       }
       case QuestionType.LISTENING:
       case QuestionType.IMAGE_BASED: {
@@ -138,7 +144,7 @@ export class SubmissionAnswerPolicy {
       throw new BadRequestException('Số lượt nghe không được nhỏ hơn số lượt đã ghi nhận');
     }
     if (
-      type === QuestionType.LISTENING &&
+      (type === QuestionType.LISTENING || type === QuestionType.ESSAY) &&
       typeof payload.maxListens === 'number' &&
       payload.maxListens > 0 &&
       nextCount > payload.maxListens

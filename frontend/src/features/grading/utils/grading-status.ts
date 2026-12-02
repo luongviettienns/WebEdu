@@ -131,11 +131,12 @@ export function formatCorrectAnswerText(
   payload: Record<string, unknown> | null,
 ): string {
   if (!payload) return '—';
-  if (Array.isArray(payload.correctOptionIds)) {
+  if (Array.isArray(payload.correctOptionIds) && payload.correctOptionIds.length > 0) {
     return formatOptionTexts(payload.correctOptionIds, payload);
   }
-  if (Array.isArray(payload.acceptedAnswers) && payload.acceptedAnswers.length > 0) {
-    return payload.acceptedAnswers.map(String).join(' / ');
+  if (Array.isArray(payload.acceptedAnswers)) {
+    const cleanAnswers = payload.acceptedAnswers.map((v) => String(v).trim()).filter(Boolean);
+    if (cleanAnswers.length > 0) return cleanAnswers.join(' / ');
   }
   if (typeof payload.correctSentence === 'string' && payload.correctSentence.trim()) {
     return payload.correctSentence.trim();

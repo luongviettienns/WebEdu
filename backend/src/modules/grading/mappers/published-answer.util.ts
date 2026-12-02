@@ -8,11 +8,14 @@ export function extractSafePublishedCorrectAnswer(
   if (Array.isArray(payload.options)) {
     result.options = payload.options;
   }
-  if (Array.isArray(payload.correctOptionIds)) {
+  if (Array.isArray(payload.correctOptionIds) && payload.correctOptionIds.length > 0) {
     result.correctOptionIds = payload.correctOptionIds;
   }
-  if (Array.isArray(payload.acceptedAnswers)) {
-    result.acceptedAnswers = payload.acceptedAnswers;
+  const cleanAcceptedAnswers = Array.isArray(payload.acceptedAnswers)
+    ? payload.acceptedAnswers.filter((a): a is string => typeof a === 'string' && a.trim().length > 0)
+    : [];
+  if (cleanAcceptedAnswers.length > 0) {
+    result.acceptedAnswers = cleanAcceptedAnswers;
   }
   if (typeof payload.correctSentence === 'string') {
     result.correctSentence = payload.correctSentence;

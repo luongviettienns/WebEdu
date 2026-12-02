@@ -288,6 +288,19 @@ describe('answer-normalizer.policy & auto-grading.policy (Slice 7.1 — DEC-037)
         earnedPoints: null,
       });
 
+      const listeningBlankEmptyAnswers = {
+        id: 'q-list-open-empty',
+        type: QuestionType.LISTENING,
+        points: 3,
+        payload: { mediaId: 'aud-3', acceptedAnswers: ['', '   '] },
+      };
+      expect(evaluateQuestionAnswer(listeningBlankEmptyAnswers, { text: '' })).toEqual({
+        questionId: 'q-list-open-empty',
+        isObjective: false,
+        isCorrect: null,
+        earnedPoints: null,
+      });
+
       const essay = {
         id: 'q-essay',
         type: QuestionType.ESSAY,

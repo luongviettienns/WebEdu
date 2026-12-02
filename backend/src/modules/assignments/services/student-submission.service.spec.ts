@@ -1171,6 +1171,31 @@ describe('StudentSubmissionService (RED-GREEN TDD)', () => {
         }),
       ).rejects.toThrowError(new ForbiddenException('Bạn không có quyền xem bài tập của lớp này'));
       expect(streamStoredFile).not.toHaveBeenCalled();
+
+      // 6. ESSAY question with attached audio enforces maxListens quota
+      prisma.classAssignment.findUnique.mockResolvedValueOnce(
+        makeAssignmentRow({
+          questions: [
+            {
+              id: 'q-essay-aud',
+              position: 1,
+              type: QuestionType.ESSAY,
+              prompt: 'Nghe và viết',
+              points: 5,
+              payload: { mediaId: 'essay-aud-1', maxListens: 1 },
+            },
+          ],
+        }) as never,
+      );
+      tx.submission.findFirst.mockResolvedValueOnce({
+        id: 'sub-1',
+        status: SubmissionStatus.IN_PROGRESS,
+        answers: [{ questionId: 'q-essay-aud', audioPlayCount: 1 }],
+      } as never);
+      await expect(
+        service.streamAssignmentMedia('assign-1', 'essay-aud-1', student, 'q-essay-aud'),
+      ).rejects.toThrowError(new BadRequestException('Đã hết lượt nghe cho phép'));
+      expect(streamStoredFile).not.toHaveBeenCalled();
     });
   });
 

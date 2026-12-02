@@ -975,4 +975,29 @@ test.describe('Exam Draft Security, Bounded Merge & Transport Sync', () => {
     );
     expect(remainingPending).toEqual({});
   });
+
+  test('mergeAudioPlayCounts keeps & clamps audioPlayCount for ESSAY with mediaId while stripping plain ESSAY', () => {
+    const questions = [
+      ...createSessionDto().questions,
+      {
+        id: 'q-essay-audio',
+        sectionId: null,
+        position: 9,
+        type: 'ESSAY' as const,
+        prompt: 'Nghe và viết đoạn văn',
+        points: 5,
+        mediaId: 'audio-essay-1',
+        maxListens: 2,
+      },
+    ];
+
+    const merged = mergeAudioPlayCounts(
+      questions,
+      { 'q-essay-audio': 1 },
+      { 'q-essay-audio': 5, 'q-essay': 4 },
+    );
+
+    expect(merged['q-essay-audio']).toBe(2);
+    expect(merged['q-essay']).toBeUndefined();
+  });
 });

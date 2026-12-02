@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { normalizeAiBaseUrlForKeyTarget } from '@/features/system-settings/hooks/useAiGradingConfig';
 import {
   extractSelectedOptionItems,
+  formatCorrectAnswerText,
   formatOptionTexts,
   formatUpdatedGradeBadge,
   isStudentScoreVisible,
@@ -57,4 +58,19 @@ test('Issue #2: normalizeAiBaseUrlForKeyTarget unifies trailing slashes, casing,
   expect(normalizeAiBaseUrlForKeyTarget('OPENAI', 'https://API.OPENAI.COM./v1/')).toBe(
     'https://api.openai.com/v1',
   );
+});
+
+test('formatCorrectAnswerText handles LISTENING dictation acceptedAnswers cleanly even with empty correctOptionIds', () => {
+  expect(
+    formatCorrectAnswerText('LISTENING', {
+      correctOptionIds: [],
+      acceptedAnswers: ['你好', ''],
+    }),
+  ).toBe('你好');
+  expect(
+    formatCorrectAnswerText('LISTENING', {
+      correctOptionIds: [],
+      acceptedAnswers: [''],
+    }),
+  ).toBe('—');
 });

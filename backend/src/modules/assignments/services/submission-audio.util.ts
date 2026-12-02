@@ -31,7 +31,7 @@ export async function loadAssignmentForMediaStream(db: DbClient, assignmentId: s
             },
           },
           questions: {
-            where: { type: QuestionType.LISTENING },
+            where: { type: { in: [QuestionType.LISTENING, QuestionType.ESSAY] } },
             select: { id: true, payload: true },
           },
         },

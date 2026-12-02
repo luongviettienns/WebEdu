@@ -208,6 +208,22 @@ describe('PublishedGradesRepository (Zero-Leak Gate FUNC-063)', () => {
             points: 5,
             payload: { mediaId: 'img-88', caption: 'Bảng chữ' },
           },
+          {
+            id: 'q-essay-aud',
+            position: 3,
+            type: QuestionType.ESSAY,
+            prompt: 'Nghe và viết đoạn văn',
+            points: 5,
+            payload: { mediaId: 'essay-aud-1', sampleAnswer: 'Secret sample' },
+          },
+          {
+            id: 'q-listen-dict',
+            position: 4,
+            type: QuestionType.LISTENING,
+            prompt: 'Nghe và viết lại từ',
+            points: 2,
+            payload: { mediaId: 'aud-dict', acceptedAnswers: ['你好'], correctOptionIds: [] },
+          },
         ],
       },
     });
@@ -219,12 +235,14 @@ describe('PublishedGradesRepository (Zero-Leak Gate FUNC-063)', () => {
       returnedAt: new Date('2026-11-18T12:00:00.000Z'),
       gradeUpdatedAt: null,
       autoSubmitted: false,
-      autoScore: 0,
-      totalScore: 8,
+      autoScore: 2,
+      totalScore: 12,
       teacherFeedback: null,
       answers: [
         { questionId: 'q-listen-open', answerPayload: { text: 'Nghe tốt' }, isCorrect: null, earnedPoints: 4, teacherComment: null },
         { questionId: 'q-img-open', answerPayload: { text: 'Ảnh rõ' }, isCorrect: null, earnedPoints: 4, teacherComment: null },
+        { questionId: 'q-essay-aud', answerPayload: { text: 'Bài tự luận' }, isCorrect: null, earnedPoints: 2, teacherComment: null },
+        { questionId: 'q-listen-dict', answerPayload: { text: '你好' }, isCorrect: true, earnedPoints: 2, teacherComment: null },
       ],
     });
 
@@ -233,6 +251,13 @@ describe('PublishedGradesRepository (Zero-Leak Gate FUNC-063)', () => {
     expect(res.result?.questions[0]?.correctAnswer).toBeNull();
     expect(res.result?.questions[1]?.mediaId).toBe('img-88');
     expect(res.result?.questions[1]?.caption).toBe('Bảng chữ');
+    expect(res.result?.questions[2]?.mediaId).toBe('essay-aud-1');
+    expect(res.result?.questions[2]?.correctAnswer).toBeNull();
+    expect(res.result?.questions[3]?.correctAnswer).toEqual({
+      acceptedAnswers: ['你好'],
+      mediaId: 'aud-dict',
+    });
     expect(JSON.stringify(res)).not.toContain('Không tiết lộ');
+    expect(JSON.stringify(res)).not.toContain('Secret sample');
   });
 });

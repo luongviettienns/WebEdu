@@ -88,6 +88,13 @@ export class QuestionSchemaPolicy {
         this.assertOptionalIntRange(p.maxLength, 1, 50_000, 'Giới hạn ký tự phải là số nguyên từ 1 đến 50000');
         this.assertOptionalString(p.sampleAnswer, 'Đáp án mẫu phải là chuỗi');
         this.assertOptionalString(p.rubric, 'Rubric phải là chuỗi');
+        if (p.mediaId !== undefined && p.mediaId !== null && typeof p.mediaId !== 'string') {
+          throw new BadRequestException('mediaId không hợp lệ');
+        }
+        this.assertOptionalIntRange(p.maxListens, 1, 20, 'Số lần nghe tối đa phải là số nguyên từ 1 đến 20');
+        if (p.maxListens !== undefined && p.maxListens !== null && !trimmed(p.mediaId) && !ctx?.hasSectionAudio) {
+          throw new BadRequestException('Chỉ đặt số lần nghe tối đa khi đã gắn file nghe');
+        }
         return;
       }
       case QuestionType.LISTENING: {
@@ -105,6 +112,17 @@ export class QuestionSchemaPolicy {
           const allowMultiple =
             p.multiple === true || (p.multiple === undefined && isMultipleChoiceOptionPayload(p));
           this.validateChoice(options, p, allowMultiple ? 2 : 1, true);
+        } else {
+          this.assertOptionalBoolean(p.caseSensitive, 'caseSensitive phải là boolean');
+          this.assertOptionalBoolean(p.pinyinSensitive, 'pinyinSensitive phải là boolean');
+          if (
+            p.acceptedAnswers !== undefined &&
+            p.acceptedAnswers !== null &&
+            (!Array.isArray(p.acceptedAnswers) ||
+              p.acceptedAnswers.some((item) => typeof item !== 'string'))
+          ) {
+            throw new BadRequestException('acceptedAnswers phải là mảng chuỗi');
+          }
         }
         return;
       }

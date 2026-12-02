@@ -196,9 +196,11 @@ function gradeHybridMediaQuestion(
       : gradeSingleChoice(questionId, maxPoints, payload, answer);
   }
 
-  const acceptedAnswers = readStringArray(payload.acceptedAnswers);
+  const acceptedAnswers = readStringArray(payload.acceptedAnswers)
+    .map((item) => item.trim())
+    .filter(Boolean);
   if (acceptedAnswers.length > 0) {
-    return gradeFillBlank(questionId, maxPoints, payload, answer);
+    return gradeFillBlank(questionId, maxPoints, { ...payload, acceptedAnswers }, answer);
   }
 
   return { questionId, isObjective: false, isCorrect: null, earnedPoints: null };

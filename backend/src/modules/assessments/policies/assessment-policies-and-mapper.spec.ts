@@ -46,6 +46,9 @@ describe('Phase 5 policies and mapper coverage', () => {
     expect(collectRequiredMedia(QuestionType.LISTENING, { mediaId: id1 })).toEqual([
       { id: id1, kind: MediaKind.AUDIO },
     ]);
+    expect(collectRequiredMedia(QuestionType.ESSAY, { mediaId: id1 })).toEqual([
+      { id: id1, kind: MediaKind.AUDIO },
+    ]);
     expect(
       collectRequiredMedia(QuestionType.IMAGE_BASED, {
         mediaId: id1,

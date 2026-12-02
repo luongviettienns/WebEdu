@@ -8,6 +8,7 @@ import type {
 import {
   ChoiceOptionList,
   STUDENT_ANSWER_INPUT_CLS,
+  StudentAudioPlayerBox,
   StudentImageBasedBody,
   StudentListeningBody,
 } from '@/features/assignments/components/StudentQuestionMediaParts';
@@ -177,20 +178,31 @@ export function StudentQuestionBody({
   if (question.type === 'ESSAY') {
     const maxLen = question.maxLength;
     return (
-      <div className="space-y-1.5">
-        <textarea
-          rows={5}
-          className={STUDENT_ANSWER_INPUT_CLS}
-          aria-label="Bài viết tự luận"
-          placeholder="Nhập câu trả lời tự luận của bạn..."
-          maxLength={maxLen}
-          value={textValue}
-          disabled={readOnly}
-          readOnly={readOnly}
-          onChange={(e) => emit({ text: e.target.value })}
-        />
-        <div className="num text-right text-xs text-[var(--ink-3)]">
-          {maxLen ? `${textValue.length} / ${maxLen} ký tự` : `${textValue.length} ký tự`}
+      <div className="space-y-4">
+        {question.mediaId ? (
+          <StudentAudioPlayerBox
+            question={question}
+            assignmentId={assignmentId}
+            audioPlayCount={audioPlayCount}
+            readOnly={readOnly}
+            onAudioPlay={onAudioPlay}
+          />
+        ) : null}
+        <div className="space-y-1.5">
+          <textarea
+            rows={5}
+            className={STUDENT_ANSWER_INPUT_CLS}
+            aria-label="Bài viết tự luận"
+            placeholder="Nhập câu trả lời tự luận của bạn..."
+            maxLength={maxLen}
+            value={textValue}
+            disabled={readOnly}
+            readOnly={readOnly}
+            onChange={(e) => emit({ text: e.target.value })}
+          />
+          <div className="num text-right text-xs text-[var(--ink-3)]">
+            {maxLen ? `${textValue.length} / ${maxLen} ký tự` : `${textValue.length} ký tự`}
+          </div>
         </div>
       </div>
     );

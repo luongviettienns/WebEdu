@@ -80,15 +80,28 @@ export function QuestionPreviewFields({
   }
 
   if (type === 'ESSAY') {
+    const essayMediaId = String(payload.mediaId ?? '').trim();
     return (
-      <textarea
-        disabled
-        readOnly
-        rows={3}
-        className={PREVIEW_FIELD}
-        placeholder="Học viên sẽ viết bài tự luận tại đây..."
-        aria-label="Ô trả lời tự luận học viên"
-      />
+      <div className="space-y-2.5">
+        {essayMediaId && assessmentId ? (
+          <div className="space-y-1">
+            <MediaAudioPlayer assessmentId={assessmentId} mediaId={essayMediaId} />
+            {payload.maxListens ? (
+              <p className="text-xs text-[var(--ink-2)]">
+                Số lần nghe tối đa: {String(payload.maxListens)} lần
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+        <textarea
+          disabled
+          readOnly
+          rows={3}
+          className={PREVIEW_FIELD}
+          placeholder="Học viên sẽ viết bài tự luận tại đây..."
+          aria-label="Ô trả lời tự luận học viên"
+        />
+      </div>
     );
   }
 
@@ -158,20 +171,23 @@ export function QuestionPreviewFields({
             </label>
           ))}
         </div>
-      ) : type === 'LISTENING' || type === 'IMAGE_BASED' ? (
+      ) : type === 'LISTENING' ? (
+        <textarea
+          rows={3}
+          disabled
+          readOnly
+          className={PREVIEW_FIELD}
+          placeholder="Học viên sẽ nhập từ hoặc câu nghe được tại đây..."
+          aria-label="Ô trả lời nghe học viên"
+        />
+      ) : type === 'IMAGE_BASED' ? (
         <input
           type="text"
           disabled
           readOnly
           className={PREVIEW_FIELD}
-          placeholder={
-            type === 'LISTENING'
-              ? 'Học viên sẽ nhập câu trả lời nghe tại đây...'
-              : 'Học viên sẽ nhập câu trả lời hình ảnh tại đây...'
-          }
-          aria-label={
-            type === 'LISTENING' ? 'Ô trả lời nghe học viên' : 'Ô trả lời hình ảnh học viên'
-          }
+          placeholder="Học viên sẽ nhập câu trả lời hình ảnh tại đây..."
+          aria-label="Ô trả lời hình ảnh học viên"
         />
       ) : null}
     </div>

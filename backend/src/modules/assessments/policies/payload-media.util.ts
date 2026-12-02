@@ -10,13 +10,18 @@ export interface RequiredMediaRef {
 
 /**
  * Extracts all media asset IDs referenced by a question payload along with the
- * expected MediaKind (`AUDIO` for LISTENING stem, `IMAGE` everywhere else).
+ * expected MediaKind (`AUDIO` for LISTENING/ESSAY stem, `IMAGE` everywhere else).
  */
 export function collectRequiredMedia(type: QuestionType, payload: unknown): RequiredMediaRef[] {
   const p = (payload ?? {}) as Record<string, unknown>;
   const byId = new Map<string, MediaKind>();
   if (typeof p.mediaId === 'string' && p.mediaId.trim()) {
-    byId.set(p.mediaId.trim(), type === QuestionType.LISTENING ? MediaKind.AUDIO : MediaKind.IMAGE);
+    byId.set(
+      p.mediaId.trim(),
+      type === QuestionType.LISTENING || type === QuestionType.ESSAY
+        ? MediaKind.AUDIO
+        : MediaKind.IMAGE,
+    );
   }
   const options = Array.isArray(p.options) ? p.options : [];
   for (const option of options) {

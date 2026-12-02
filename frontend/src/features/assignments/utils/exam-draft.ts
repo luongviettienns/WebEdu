@@ -312,7 +312,7 @@ export function mergeAudioPlayCounts(
   const safeLocalCounts = isPlainRecord(localCounts) ? localCounts : {};
   const merged: Record<string, number> = {};
   for (const q of questions) {
-    if (q.type !== 'LISTENING') continue;
+    if (q.type !== 'LISTENING' && !(q.type === 'ESSAY' && Boolean(q.mediaId))) continue;
     const hasServerEntry = Object.prototype.hasOwnProperty.call(serverCounts, q.id);
     const serverCount = hasServerEntry ? Math.max(0, Math.floor(serverCounts[q.id])) : 0;
     const rawLocal = Object.prototype.hasOwnProperty.call(safeLocalCounts, q.id)
