@@ -103,8 +103,9 @@ export async function fetchApi<T>(
   purgeLegacyAccessTokensOnly();
   const url = `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
 
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
   const defaultHeaders: Record<string, string> = {
-    'Content-Type': 'application/json',
+    ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
     'X-Requested-With': 'XMLHttpRequest',
   };
 

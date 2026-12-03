@@ -769,9 +769,10 @@ model SupportTicket {
   createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  sender     User             @relation("SupportTicketSender", fields: [senderId], references: [id], onDelete: Restrict)
-  resolvedBy User?            @relation("SupportTicketResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
-  messages   SupportMessage[]
+  sender      User                @relation("SupportTicketSender", fields: [senderId], references: [id], onDelete: Restrict)
+  resolvedBy  User?               @relation("SupportTicketResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  messages    SupportMessage[]
+  attachments SupportAttachment[]
 
   @@index([senderId, lastMessageAt(sort: Desc)])
   @@index([status, lastMessageAt(sort: Desc)])
@@ -786,9 +787,27 @@ model SupportMessage {
   body       String   @db.Text
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
-  author User          @relation("SupportMessageAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  ticket      SupportTicket       @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author      User                @relation("SupportMessageAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  attachments SupportAttachment[]
 
   @@index([ticketId, createdAt])
   @@map("support_messages")
+}
+
+model SupportAttachment {
+  id         String   @id @default(uuid())
+  ticketId   String   @map("ticket_id")
+  messageId  String   @map("message_id")
+  storageKey String   @map("storage_key") @db.VarChar(255)
+  mime       String   @db.VarChar(64)
+  sizeBytes  Int      @map("size_bytes")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  ticket  SupportTicket  @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  message SupportMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+  @@index([ticketId])
+  @@map("support_attachments")
 }

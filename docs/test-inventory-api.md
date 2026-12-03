@@ -216,13 +216,15 @@ Toàn bộ endpoints dưới đây áp dụng `@Roles(Role.ADMIN, Role.TEACHER)`
 | 105 | `GET` | `/notifications/unread-count` | `ADMIN`, `TEACHER`, `STUDENT` | `200 OK` — Trả `{ unreadCount }` cho badge chuông trên Topbar; thuần `SUPERADMIN` nhận `403` |
 | 106 | `PATCH` | `/notifications/:id/read` | `ADMIN`, `TEACHER`, `STUDENT` · Param: `:id` (UUID) | `200 OK` — Đánh dấu thông báo thuộc người dùng hiện tại đã đọc (`{ id, isRead: true, readAt }`); trả `404` nếu thông báo thuộc người khác (chống IDOR) |
 | 107 | `POST` | `/notifications/read-all` | `ADMIN`, `TEACHER`, `STUDENT` | `200 OK` — Đánh dấu toàn bộ thông báo chưa đọc của người dùng hiện tại là đã đọc (`{ markedCount, unreadCount: 0 }`) |
+| 108 | `DELETE` | `/notifications/read` | `ADMIN`, `TEACHER`, `STUDENT` | `200 OK` — Xóa toàn bộ thông báo đã đọc của người dùng hiện tại (`{ deletedCount }`) |
 
-### 2.15 `SupportController` (`backend/src/modules/support/support.controller.ts` — 5 endpoints)
+### 2.15 `SupportController` (`backend/src/modules/support/support.controller.ts` — 6 endpoints)
 
 | STT | Method | Path (`/api/v1/...`) | Phân quyền / Query / Params | Phản hồi & Hành vi xác thực |
 |---:|:---:|---|---|---|
-| 108 | `POST` | `/support/tickets` | `STUDENT`, `TEACHER` · Body: `CreateSupportTicketDto { subject, body }` | `201 Created` — Tạo thư hỗ trợ mới (`OPEN`), ghi audit log & gửi thông báo In-App tới `ADMIN` |
-| 109 | `GET` | `/support/tickets` | `SUPERADMIN`, `ADMIN`, `TEACHER`, `STUDENT` · Query: `ListSupportTicketsQueryDto { scope?, status?, search?, page?, limit? }` | `200 OK` — Danh sách thư của tôi (`scope=mine`) hoặc hộp thư quản trị (`scope=inbox` chỉ `ADMIN`/`SUPERADMIN`, chặn `403` cho role khác) kèm `openCount` |
-| 110 | `GET` | `/support/tickets/:id` | `SUPERADMIN`, `ADMIN`, `TEACHER`, `STUDENT` · Param: `:id` (UUID) | `200 OK` — Chi tiết thư kèm mảng `messages` tăng dần thời gian (`403` nếu không phải chủ thư hoặc quản trị) |
-| 111 | `POST` | `/support/tickets/:id/messages` | `SUPERADMIN`, `ADMIN`, `TEACHER`, `STUDENT` · Body: `CreateSupportMessageDto { body }` | `201 Created` — Gửi phản hồi 2 chiều; nếu chủ thư nhắn thêm khi đang `RESOLVED` tự mở lại `OPEN` |
-| 112 | `PATCH` | `/support/tickets/:id/status` | `SUPERADMIN`, `ADMIN` · Body: `UpdateSupportTicketStatusDto { status }` | `200 OK` — Chuyển trạng thái `OPEN` / `RESOLVED` kèm `resolvedAt`, `resolvedBy` và audit log |
+| 109 | `POST` | `/support/tickets` | `STUDENT`, `TEACHER` · `multipart/form-data` hoặc JSON: `CreateSupportTicketDto { subject, body }` + tối đa 4 ảnh `images` ($\le 5\text{MB}$/ảnh, PNG/JPEG magic bytes) | `201 Created` — Giới hạn tối đa 10 thư đang `OPEN`, tạo thư hỗ trợ mới, ghi audit log & gửi thông báo In-App tới `ADMIN` |
+| 110 | `GET` | `/support/tickets` | `SUPERADMIN`, `ADMIN`, `TEACHER`, `STUDENT` · Query: `ListSupportTicketsQueryDto { scope?, status?, search?, page?, limit? }` | `200 OK` — Danh sách thư của tôi (`scope=mine`) hoặc hộp thư quản trị (`scope=inbox` chỉ `ADMIN`/`SUPERADMIN`, chặn `403` cho role khác) kèm `openCount` |
+| 111 | `GET` | `/support/tickets/:id` | `SUPERADMIN`, `ADMIN`, `TEACHER`, `STUDENT` · Param: `:id` (UUID) | `200 OK` — Chi tiết thư kèm mảng `messages` & `attachments` (`403` nếu không phải chủ thư hoặc quản trị) |
+| 112 | `GET` | `/support/tickets/:id/attachments/:attachmentId` | `SUPERADMIN`, `ADMIN`, `TEACHER`, `STUDENT` · Params: `:id`, `:attachmentId` (UUID) | `200 OK` — Stream ảnh đính kèm qua kiểm tra ownership/staff + header `nosniff`, `private, no-store`, `CSP sandbox` |
+| 113 | `POST` | `/support/tickets/:id/messages` | `SUPERADMIN`, `ADMIN`, `TEACHER`, `STUDENT` · `multipart/form-data` hoặc JSON: `CreateSupportMessageDto { body? }` + tối đa 4 ảnh `images` | `201 Created` — Gửi phản hồi 2 chiều (tối đa 30 ảnh/thư); nếu chủ thư nhắn thêm khi đang `RESOLVED` tự mở lại `OPEN` |
+| 114 | `PATCH` | `/support/tickets/:id/status` | `SUPERADMIN`, `ADMIN` · Body: `UpdateSupportTicketStatusDto { status }` | `200 OK` — Chuyển trạng thái `OPEN` / `RESOLVED` kèm `resolvedAt`, `resolvedBy` và audit log |

@@ -37,6 +37,7 @@ export function NotificationBellPopover({
     isLoadingList,
     isLoadingMore,
     isMarkingAll,
+    isDeletingRead,
     errorMessage,
     toggleOpen,
     closePopover,
@@ -45,6 +46,7 @@ export function NotificationBellPopover({
     reloadCurrent,
     markItemReadAndResolveHref,
     markAllAsRead,
+    deleteAllRead,
   } = useNotifications({ enabled: canUseNotifications && pollingActive });
 
   useEffect(() => {
@@ -77,6 +79,7 @@ export function NotificationBellPopover({
   }
 
   const badgeLabel = formatUnreadBadgeLabel(unreadCount);
+  const hasReadItems = items.some((row) => row.isRead);
 
   const handleSelectItem = (item: NotificationItemDto) => {
     const href = markItemReadAndResolveHref(item);
@@ -157,36 +160,49 @@ export function NotificationBellPopover({
           <div
             role="tablist"
             aria-label="Bộ lọc thông báo"
-            className="flex border-b border-[var(--line)] bg-[var(--surface-2)]/60 px-2 pt-1.5"
+            className="flex items-center justify-between border-b border-[var(--line)] bg-[var(--surface-2)]/60 px-2 pt-1.5"
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={filterStatus === 'all'}
-              onClick={() => changeFilterStatus('all')}
-              data-testid="notification-tab-all"
-              className={`border-b-2 px-3 py-1.5 text-xs font-medium transition-colors ${
-                filterStatus === 'all'
-                  ? 'border-[var(--red)] text-[var(--ink)]'
-                  : 'border-transparent text-[var(--ink-2)] hover:text-[var(--ink)]'
-              }`}
-            >
-              Tất cả
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={filterStatus === 'unread'}
-              onClick={() => changeFilterStatus('unread')}
-              data-testid="notification-tab-unread"
-              className={`border-b-2 px-3 py-1.5 text-xs font-medium transition-colors ${
-                filterStatus === 'unread'
-                  ? 'border-[var(--red)] text-[var(--ink)]'
-                  : 'border-transparent text-[var(--ink-2)] hover:text-[var(--ink)]'
-              }`}
-            >
-              Chưa đọc
-            </button>
+            <div className="flex">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={filterStatus === 'all'}
+                onClick={() => changeFilterStatus('all')}
+                data-testid="notification-tab-all"
+                className={`border-b-2 px-3 py-1.5 text-xs font-medium transition-colors ${
+                  filterStatus === 'all'
+                    ? 'border-[var(--red)] text-[var(--ink)]'
+                    : 'border-transparent text-[var(--ink-2)] hover:text-[var(--ink)]'
+                }`}
+              >
+                Tất cả
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={filterStatus === 'unread'}
+                onClick={() => changeFilterStatus('unread')}
+                data-testid="notification-tab-unread"
+                className={`border-b-2 px-3 py-1.5 text-xs font-medium transition-colors ${
+                  filterStatus === 'unread'
+                    ? 'border-[var(--red)] text-[var(--ink)]'
+                    : 'border-transparent text-[var(--ink-2)] hover:text-[var(--ink)]'
+                }`}
+              >
+                Chưa đọc
+              </button>
+            </div>
+            {filterStatus === 'all' && hasReadItems ? (
+              <button
+                type="button"
+                onClick={() => void deleteAllRead()}
+                disabled={isDeletingRead}
+                data-testid="notification-delete-read"
+                className="mr-1.5 pb-1 text-[11px] font-medium text-[var(--ink-2)] transition-colors hover:text-[var(--red-ink)] hover:underline disabled:opacity-45"
+              >
+                {isDeletingRead ? 'Đang xóa...' : 'Xóa đã đọc'}
+              </button>
+            ) : null}
           </div>
 
           {/* Notification List */}

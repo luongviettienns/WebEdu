@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  deleteReadNotifications,
   fetchNotifications,
   fetchUnreadNotificationCount,
   markAllNotificationsRead,
@@ -34,6 +35,7 @@ export function useNotifications({ enabled }: UseNotificationsOptions) {
   const [isLoadingList, setIsLoadingList] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [isMarkingAll, setIsMarkingAll] = useState(false);
+  const [isDeletingRead, setIsDeletingRead] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const listAbortRef = useRef<AbortController | null>(null);
@@ -251,31 +253,32 @@ export function useNotifications({ enabled }: UseNotificationsOptions) {
       }
     } catch (err) {
       setErrorMessage(
-        err instanceof Error && err.message
-          ? err.message
-          : 'Không thể đánh dấu tất cả đã đọc',
+        err instanceof Error && err.message ? err.message : 'Không thể đánh dấu tất cả đã đọc',
       );
     } finally {
       setIsMarkingAll(false);
     }
   }, [filterStatus, isMarkingAll, unreadCount]);
 
+  const deleteAllRead = useCallback(async () => {
+    if (isDeletingRead) return;
+    countAbortRef.current?.abort();
+    listAbortRef.current?.abort();
+    setIsDeletingRead(true);
+    setErrorMessage(null);
+    try {
+      await deleteReadNotifications();
+      setItems((prev) => prev.filter((row) => !row.isRead));
+    } catch (err) {
+      setErrorMessage(err instanceof Error && err.message ? err.message : 'Không thể xóa thông báo đã đọc');
+    } finally {
+      setIsDeletingRead(false);
+    }
+  }, [isDeletingRead]);
+
   return {
-    isOpen,
-    filterStatus,
-    items,
-    unreadCount,
-    hasMore,
-    isLoadingList,
-    isLoadingMore,
-    isMarkingAll,
-    errorMessage,
-    toggleOpen,
-    closePopover,
-    changeFilterStatus,
-    loadMore,
-    reloadCurrent,
-    markItemReadAndResolveHref,
-    markAllAsRead,
+    isOpen, filterStatus, items, unreadCount, hasMore, isLoadingList, isLoadingMore,
+    isMarkingAll, isDeletingRead, errorMessage, toggleOpen, closePopover,
+    changeFilterStatus, loadMore, reloadCurrent, markItemReadAndResolveHref, markAllAsRead, deleteAllRead,
   };
 }

@@ -13,6 +13,8 @@ import {
   getSupportStatusMeta,
   isStaffRole,
 } from '../utils/support-format.util';
+import { SupportAttachmentGallery } from './SupportAttachmentGallery';
+import { SupportImagePicker } from './SupportImagePicker';
 
 interface SupportThreadPaneProps {
   mode: SupportTicketScope;
@@ -21,7 +23,7 @@ interface SupportThreadPaneProps {
   mutating: boolean;
   errorMessage: string;
   onBackMobile?: () => void;
-  onSendMessage: (ticketId: string, body: string) => Promise<boolean>;
+  onSendMessage: (ticketId: string, body: string, files: File[]) => Promise<boolean>;
   onUpdateStatus: (ticketId: string, status: SupportTicketStatus) => Promise<boolean>;
 }
 
@@ -36,6 +38,7 @@ export function SupportThreadPane({
   onUpdateStatus,
 }: SupportThreadPaneProps) {
   const [replyText, setReplyText] = useState('');
+  const [replyFiles, setReplyFiles] = useState<File[]>([]);
   const [localError, setLocalError] = useState('');
 
   if (loading && !detail) {
@@ -65,14 +68,15 @@ export function SupportThreadPane({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = replyText.trim();
-    if (!trimmed) {
-      setLocalError('Vui lòng nhập nội dung phản hồi.');
+    if (!trimmed && replyFiles.length === 0) {
+      setLocalError('Vui lòng nhập nội dung phản hồi hoặc đính kèm ít nhất 1 ảnh.');
       return;
     }
     setLocalError('');
-    const ok = await onSendMessage(detail.id, trimmed);
+    const ok = await onSendMessage(detail.id, trimmed, replyFiles);
     if (ok) {
       setReplyText('');
+      setReplyFiles([]);
     }
   };
 
@@ -158,6 +162,7 @@ export function SupportThreadPane({
               <p className="whitespace-pre-line break-words leading-relaxed text-[var(--ink)]">
                 {msg.body}
               </p>
+              <SupportAttachmentGallery ticketId={detail.id} attachments={msg.attachments} />
             </div>
           );
         })}
@@ -193,6 +198,13 @@ export function SupportThreadPane({
           aria-label="Nội dung phản hồi"
           disabled={mutating}
           className="w-full rounded-lg border border-[var(--line-2)] bg-white px-3.5 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--red)] focus:outline-none"
+        />
+
+        <SupportImagePicker
+          files={replyFiles}
+          disabled={mutating}
+          onChange={setReplyFiles}
+          onValidationError={setLocalError}
         />
 
         <div className="flex items-center justify-between gap-2">

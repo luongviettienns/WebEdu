@@ -1,5 +1,6 @@
 import { buildQueryString, fetchApi, type RequestOptions } from '@/lib/api-client';
 import type {
+  DeleteReadNotificationsResponseDto,
   MarkAllReadResponseDto,
   MarkReadResponseDto,
   NotificationFilterStatus,
@@ -43,5 +44,11 @@ export function markNotificationRead(notificationId: string): Promise<MarkReadRe
 export function markAllNotificationsRead(): Promise<MarkAllReadResponseDto> {
   return fetchApi<MarkAllReadResponseDto>('/notifications/read-all', {
     method: 'POST',
+  });
+}
+
+export function deleteReadNotifications(): Promise<DeleteReadNotificationsResponseDto> {
+  return fetchApi<DeleteReadNotificationsResponseDto>('/notifications/read', {
+    method: 'DELETE',
   });
 }

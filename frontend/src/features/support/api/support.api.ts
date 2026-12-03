@@ -1,4 +1,5 @@
 import {
+  API_BASE_URL,
   buildQueryString,
   fetchApi,
   fetchPortalCached,
@@ -17,6 +18,17 @@ export interface SupportActorBriefDto {
   email: string;
 }
 
+export interface SupportStaffBriefDto {
+  id: string;
+  fullName: string;
+}
+
+export interface SupportAttachmentDto {
+  id: string;
+  mime: 'image/png' | 'image/jpeg';
+  sizeBytes: number;
+}
+
 export interface SupportTicketSummaryDto {
   id: string;
   subject: string;
@@ -27,7 +39,7 @@ export interface SupportTicketSummaryDto {
   lastMessagePreview: string;
   lastRepliedByRole: Role | null;
   resolvedAt: string | null;
-  resolvedBy: SupportActorBriefDto | null;
+  resolvedBy: SupportStaffBriefDto | null;
   createdAt: string;
 }
 
@@ -38,6 +50,7 @@ export interface SupportMessageDto {
   authorName: string;
   authorRole: Role;
   body: string;
+  attachments: SupportAttachmentDto[];
   createdAt: string;
 }
 
@@ -67,6 +80,10 @@ export interface CreateSupportTicketPayload {
   body: string;
 }
 
+export function getSupportAttachmentUrl(ticketId: string, attachmentId: string): string {
+  return `${API_BASE_URL}/support/tickets/${encodeURIComponent(ticketId)}/attachments/${encodeURIComponent(attachmentId)}`;
+}
+
 export async function listSupportTickets(
   params: ListSupportTicketsParams = {},
   options: CachedRequestOptions = {},
@@ -93,20 +110,47 @@ export async function getSupportTicketDetail(
 
 export async function createSupportTicket(
   payload: CreateSupportTicketPayload,
+  files: ReadonlyArray<File> = [],
 ): Promise<SupportTicketDetailDto> {
+  if (files.length === 0) {
+    return fetchApi<SupportTicketDetailDto>('/support/tickets', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+  const form = new FormData();
+  form.append('subject', payload.subject);
+  form.append('body', payload.body);
+  for (const file of files) {
+    form.append('images', file);
+  }
   return fetchApi<SupportTicketDetailDto>('/support/tickets', {
     method: 'POST',
-    body: JSON.stringify(payload),
+    body: form,
   });
 }
 
 export async function sendSupportMessage(
   ticketId: string,
   body: string,
+  files: ReadonlyArray<File> = [],
 ): Promise<SupportMessageDto> {
+  if (files.length === 0) {
+    return fetchApi<SupportMessageDto>(`/support/tickets/${ticketId}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ body }),
+    });
+  }
+  const form = new FormData();
+  if (body.trim()) {
+    form.append('body', body);
+  }
+  for (const file of files) {
+    form.append('images', file);
+  }
   return fetchApi<SupportMessageDto>(`/support/tickets/${ticketId}/messages`, {
     method: 'POST',
-    body: JSON.stringify({ body }),
+    body: form,
   });
 }
 

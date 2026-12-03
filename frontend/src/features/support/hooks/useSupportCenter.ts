@@ -143,11 +143,11 @@ export function useSupportCenter({
   }, []);
 
   const handleCreateTicket = useCallback(
-    async (payload: CreateSupportTicketPayload): Promise<boolean> => {
+    async (payload: CreateSupportTicketPayload, files: File[] = []): Promise<boolean> => {
       setMutating(true);
       setActionError('');
       try {
-        const created = await createSupportTicket(payload);
+        const created = await createSupportTicket(payload, files);
         setPage(1);
         setStatusFilter('ALL');
         setSelectedId(created.id);
@@ -168,11 +168,11 @@ export function useSupportCenter({
   );
 
   const handleSendMessage = useCallback(
-    async (ticketId: string, body: string): Promise<boolean> => {
+    async (ticketId: string, body: string, files: File[] = []): Promise<boolean> => {
       setMutating(true);
       setActionError('');
       try {
-        await sendSupportMessage(ticketId, body);
+        await sendSupportMessage(ticketId, body, files);
         notifySupportTicketsUpdated();
         setReloadTick((t) => t + 1);
         return true;

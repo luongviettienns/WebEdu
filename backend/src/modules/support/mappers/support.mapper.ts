@@ -1,6 +1,7 @@
 import { Role, type Prisma } from '@prisma/client';
 import type { AuthenticatedUser } from '../../../common/auth/auth.types.js';
 import type {
+  SupportAttachmentDto,
   SupportMessageDto,
   SupportTicketDetailDto,
   SupportTicketSummaryDto,
@@ -41,27 +42,37 @@ export const SUPPORT_TICKET_SUMMARY_SELECT = {
   resolvedById: true,
   createdAt: true,
   sender: { select: { id: true, fullName: true, email: true } },
-  resolvedBy: { select: { id: true, fullName: true, email: true } },
+  resolvedBy: { select: { id: true, fullName: true } },
 } satisfies Prisma.SupportTicketSelect;
+
+export const SUPPORT_MESSAGE_SELECT = {
+  id: true,
+  ticketId: true,
+  authorId: true,
+  authorRole: true,
+  body: true,
+  createdAt: true,
+  author: { select: { id: true, fullName: true } },
+  attachments: {
+    orderBy: { createdAt: 'asc' as const },
+    select: { id: true, mime: true, sizeBytes: true },
+  },
+} satisfies Prisma.SupportMessageSelect;
 
 export const SUPPORT_TICKET_DETAIL_SELECT = {
   ...SUPPORT_TICKET_SUMMARY_SELECT,
   messages: {
     orderBy: { createdAt: 'asc' as const },
-    select: {
-      id: true,
-      ticketId: true,
-      authorId: true,
-      authorRole: true,
-      body: true,
-      createdAt: true,
-      author: { select: { id: true, fullName: true } },
-    },
+    select: SUPPORT_MESSAGE_SELECT,
   },
 } satisfies Prisma.SupportTicketSelect;
 
 export type SupportTicketSummaryRow = Prisma.SupportTicketGetPayload<{
   select: typeof SUPPORT_TICKET_SUMMARY_SELECT;
+}>;
+
+export type SupportMessageRow = Prisma.SupportMessageGetPayload<{
+  select: typeof SUPPORT_MESSAGE_SELECT;
 }>;
 
 export type SupportTicketDetailRow = Prisma.SupportTicketGetPayload<{
@@ -84,19 +95,21 @@ export function toSupportTicketSummaryDto(row: SupportTicketSummaryRow): Support
     lastRepliedByRole: row.lastRepliedByRole,
     resolvedAt: row.resolvedAt ? row.resolvedAt.toISOString() : null,
     resolvedBy: row.resolvedBy
-      ? {
-          id: row.resolvedBy.id,
-          fullName: row.resolvedBy.fullName,
-          email: row.resolvedBy.email,
-        }
+      ? { id: row.resolvedBy.id, fullName: row.resolvedBy.fullName }
       : null,
     createdAt: row.createdAt.toISOString(),
   };
 }
 
-export function toSupportMessageDto(
-  row: SupportTicketDetailRow['messages'][number],
-): SupportMessageDto {
+function toAttachmentDto(att: SupportMessageRow['attachments'][number]): SupportAttachmentDto {
+  return {
+    id: att.id,
+    mime: att.mime === 'image/png' ? 'image/png' : 'image/jpeg',
+    sizeBytes: att.sizeBytes,
+  };
+}
+
+export function toSupportMessageDto(row: SupportMessageRow): SupportMessageDto {
   return {
     id: row.id,
     ticketId: row.ticketId,
@@ -104,6 +117,7 @@ export function toSupportMessageDto(
     authorName: row.author.fullName,
     authorRole: row.authorRole,
     body: row.body,
+    attachments: row.attachments.map(toAttachmentDto),
     createdAt: row.createdAt.toISOString(),
   };
 }

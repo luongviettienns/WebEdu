@@ -6,6 +6,17 @@ export interface SupportActorBriefDto {
   email: string;
 }
 
+export interface SupportStaffBriefDto {
+  id: string;
+  fullName: string;
+}
+
+export interface SupportAttachmentDto {
+  id: string;
+  mime: 'image/png' | 'image/jpeg';
+  sizeBytes: number;
+}
+
 export interface SupportTicketSummaryDto {
   id: string;
   subject: string;
@@ -16,7 +27,7 @@ export interface SupportTicketSummaryDto {
   lastMessagePreview: string;
   lastRepliedByRole: Role | null;
   resolvedAt: string | null;
-  resolvedBy: SupportActorBriefDto | null;
+  resolvedBy: SupportStaffBriefDto | null;
   createdAt: string;
 }
 
@@ -27,6 +38,7 @@ export interface SupportMessageDto {
   authorName: string;
   authorRole: Role;
   body: string;
+  attachments: SupportAttachmentDto[];
   createdAt: string;
 }
 

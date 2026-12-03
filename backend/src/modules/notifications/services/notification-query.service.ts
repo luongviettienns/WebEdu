@@ -12,6 +12,7 @@ import { resolvePagination } from '../../../common/utils/pagination.util.js';
 import type { ListNotificationsQueryDto } from '../dto/notifications.dto.js';
 import { toNotificationItemDto } from '../mappers/notification.mapper.js';
 import type {
+  DeleteReadNotificationsResponseDto,
   MarkAllReadResponseDto,
   MarkReadResponseDto,
   NotificationListResponseDto,
@@ -147,6 +148,18 @@ export class NotificationQueryService {
       markedCount: result.count,
       unreadCount: 0,
     };
+  }
+
+  async deleteReadNotifications(
+    actor: AuthenticatedUser,
+  ): Promise<DeleteReadNotificationsResponseDto> {
+    this.assertAllowedActor(actor);
+
+    const result = await this.prisma.notification.deleteMany({
+      where: { recipientId: actor.id, isRead: true },
+    });
+
+    return { deletedCount: result.count };
   }
 
   private assertAllowedActor(actor: AuthenticatedUser): void {

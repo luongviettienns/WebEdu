@@ -20,7 +20,13 @@ function makeActor(roles: Role[], effectiveRole: Role, id = 'user-1'): Authentic
 describe('NotificationQueryService', () => {
   it('blocks pure SUPERADMIN from reading or mutating notifications', async () => {
     const prisma = {
-      notification: { findMany: vi.fn(), count: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn() },
+      notification: {
+        findMany: vi.fn(),
+        count: vi.fn(),
+        findFirst: vi.fn(),
+        updateMany: vi.fn(),
+        deleteMany: vi.fn(),
+      },
     } as never;
     const service = new NotificationQueryService(prisma);
     const pureSa = makeActor([Role.SUPERADMIN], Role.SUPERADMIN);
@@ -29,6 +35,7 @@ describe('NotificationQueryService', () => {
     await expect(service.getUnreadCount(pureSa)).rejects.toThrowError(ForbiddenException);
     await expect(service.markAsRead(pureSa, 'n-1')).rejects.toThrowError(ForbiddenException);
     await expect(service.markAllAsRead(pureSa)).rejects.toThrowError(ForbiddenException);
+    await expect(service.deleteReadNotifications(pureSa)).rejects.toThrowError(ForbiddenException);
   });
 
   it('throws NotFoundException when markAsRead targets another user notification (IDOR)', async () => {
@@ -142,5 +149,17 @@ describe('NotificationQueryService', () => {
     await service.markAsRead(actor, 'n-1');
     await service.markAllAsRead(actor);
     expect((redis as { del: ReturnType<typeof vi.fn> }).del).toHaveBeenCalledTimes(2);
+  });
+
+  it('deletes only read notifications belonging to actor', async () => {
+    const deleteMany = vi.fn().mockResolvedValue({ count: 4 });
+    const prisma = { notification: { deleteMany } } as never;
+    const service = new NotificationQueryService(prisma);
+    const actor = makeActor([Role.STUDENT], Role.STUDENT, 'student-9');
+
+    await expect(service.deleteReadNotifications(actor)).resolves.toEqual({ deletedCount: 4 });
+    expect(deleteMany).toHaveBeenCalledWith({
+      where: { recipientId: 'student-9', isRead: true },
+    });
   });
 });

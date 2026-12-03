@@ -3,13 +3,14 @@
 import React, { useState } from 'react';
 import { BaseDialog } from '@/features/common/components/BaseDialog';
 import type { CreateSupportTicketPayload } from '../api/support.api';
+import { SupportImagePicker } from './SupportImagePicker';
 
 interface NewSupportTicketModalProps {
   open: boolean;
   busy: boolean;
   errorMessage: string;
   onClose: () => void;
-  onSubmit: (payload: CreateSupportTicketPayload) => Promise<boolean>;
+  onSubmit: (payload: CreateSupportTicketPayload, files: File[]) => Promise<boolean>;
 }
 
 const INPUT_CLS =
@@ -24,6 +25,7 @@ export function NewSupportTicketModal({
 }: NewSupportTicketModalProps) {
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
+  const [files, setFiles] = useState<File[]>([]);
   const [localError, setLocalError] = useState('');
 
   if (!open) return null;
@@ -43,10 +45,11 @@ export function NewSupportTicketModal({
       return;
     }
     setLocalError('');
-    const ok = await onSubmit({ subject: cleanSubject, body: cleanBody });
+    const ok = await onSubmit({ subject: cleanSubject, body: cleanBody }, files);
     if (ok) {
       setSubject('');
       setBody('');
+      setFiles([]);
       onClose();
     }
   };
@@ -112,6 +115,13 @@ export function NewSupportTicketModal({
             {body.length} / 4000 ký tự
           </div>
         </div>
+
+        <SupportImagePicker
+          files={files}
+          disabled={busy}
+          onChange={setFiles}
+          onValidationError={setLocalError}
+        />
 
         <div className="flex items-center justify-end gap-2 pt-2">
           <button

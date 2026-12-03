@@ -53,3 +53,7 @@ export interface MarkAllReadResponseDto {
   markedCount: number;
   unreadCount: number;
 }
+
+export interface DeleteReadNotificationsResponseDto {
+  deletedCount: number;
+}

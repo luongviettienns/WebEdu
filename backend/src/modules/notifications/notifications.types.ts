@@ -35,6 +35,10 @@ export interface MarkAllReadResponseDto {
   unreadCount: number;
 }
 
+export interface DeleteReadNotificationsResponseDto {
+  deletedCount: number;
+}
+
 export interface DispatchNotificationInput {
   recipientId: string;
   type: NotificationType;

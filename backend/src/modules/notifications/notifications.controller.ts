@@ -1,5 +1,6 @@
 import {
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -56,5 +57,13 @@ export class NotificationsController {
   @ApiOperation({ summary: 'Đánh dấu toàn bộ thông báo của người dùng là đã đọc' })
   markAllAsRead(@CurrentUser() actor: AuthenticatedUser) {
     return this.queryService.markAllAsRead(actor);
+  }
+
+  @Delete('read')
+  @HttpCode(HttpStatus.OK)
+  @Roles(Role.ADMIN, Role.TEACHER, Role.STUDENT)
+  @ApiOperation({ summary: 'Xóa toàn bộ thông báo đã đọc của người dùng hiện tại' })
+  deleteReadNotifications(@CurrentUser() actor: AuthenticatedUser) {
+    return this.queryService.deleteReadNotifications(actor);
   }
 }

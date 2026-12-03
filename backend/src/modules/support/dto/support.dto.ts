@@ -78,12 +78,12 @@ export class ListSupportTicketsQueryDto implements PaginationInput {
 }
 
 export class CreateSupportMessageDto {
-  @ApiProperty({ description: 'Nội dung phản hồi (1–4000 ký tự)' })
+  @ApiPropertyOptional({ description: 'Nội dung phản hồi (tối đa 4000 ký tự, có thể bỏ trống nếu có ảnh đính kèm)' })
+  @IsOptional()
   @Transform(trimString)
   @IsString({ message: 'Nội dung phản hồi phải là chuỗi ký tự' })
-  @MinLength(1, { message: 'Nội dung phản hồi không được để trống' })
   @MaxLength(4000, { message: 'Nội dung phản hồi tối đa 4000 ký tự' })
-  body!: string;
+  body?: string;
 }
 
 export class UpdateSupportTicketStatusDto {

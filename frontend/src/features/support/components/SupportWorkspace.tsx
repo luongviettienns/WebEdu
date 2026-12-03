@@ -181,6 +181,7 @@ export function SupportWorkspace({
           className={`lg:col-span-7 ${mobileShowingThread ? 'block' : 'hidden lg:block'}`}
         >
           <SupportThreadPane
+            key={center.detail?.id ?? 'empty'}
             mode={mode}
             detail={center.detail}
             loading={center.detailLoading}
