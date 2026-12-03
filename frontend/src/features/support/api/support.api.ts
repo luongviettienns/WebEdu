@@ -105,7 +105,7 @@ export async function getSupportTicketDetail(
   ticketId: string,
   options: RequestOptions = {},
 ): Promise<SupportTicketDetailDto> {
-  return fetchApi<SupportTicketDetailDto>(`/support/tickets/${ticketId}`, options);
+  return fetchApi<SupportTicketDetailDto>(`/support/tickets/${encodeURIComponent(ticketId)}`, options);
 }
 
 export async function createSupportTicket(
@@ -135,8 +135,9 @@ export async function sendSupportMessage(
   body: string,
   files: ReadonlyArray<File> = [],
 ): Promise<SupportMessageDto> {
+  const encodedId = encodeURIComponent(ticketId);
   if (files.length === 0) {
-    return fetchApi<SupportMessageDto>(`/support/tickets/${ticketId}/messages`, {
+    return fetchApi<SupportMessageDto>(`/support/tickets/${encodedId}/messages`, {
       method: 'POST',
       body: JSON.stringify({ body }),
     });
@@ -148,7 +149,7 @@ export async function sendSupportMessage(
   for (const file of files) {
     form.append('images', file);
   }
-  return fetchApi<SupportMessageDto>(`/support/tickets/${ticketId}/messages`, {
+  return fetchApi<SupportMessageDto>(`/support/tickets/${encodedId}/messages`, {
     method: 'POST',
     body: form,
   });
@@ -158,7 +159,7 @@ export async function updateSupportTicketStatus(
   ticketId: string,
   status: SupportTicketStatus,
 ): Promise<SupportTicketSummaryDto> {
-  return fetchApi<SupportTicketSummaryDto>(`/support/tickets/${ticketId}/status`, {
+  return fetchApi<SupportTicketSummaryDto>(`/support/tickets/${encodeURIComponent(ticketId)}/status`, {
     method: 'PATCH',
     body: JSON.stringify({ status }),
   });

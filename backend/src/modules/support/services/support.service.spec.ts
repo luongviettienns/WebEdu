@@ -38,14 +38,17 @@ function makeActor(overrides: Partial<AuthenticatedUser> = {}): AuthenticatedUse
 
 function makeDeps() {
   const tx = {
+    $executeRaw: vi.fn(async () => 1),
     supportTicket: {
       create: vi.fn(async () => ({ id: 'ticket-1' })),
+      count: vi.fn(async () => 0),
       findUnique: vi.fn(),
       findUniqueOrThrow: vi.fn(),
       update: vi.fn(),
     },
     supportMessage: {
       create: vi.fn(),
+      count: vi.fn(async () => 0),
     },
     supportAttachment: {
       count: vi.fn(async () => 0),
@@ -61,8 +64,12 @@ function makeDeps() {
       count: vi.fn(async () => 0),
       findUnique: vi.fn(),
     },
+    supportMessage: {
+      count: vi.fn(async () => 0),
+    },
     supportAttachment: {
       findUnique: vi.fn(),
+      count: vi.fn(async () => 0),
     },
     $transaction: vi.fn(async (cb: (client: typeof tx) => Promise<unknown>) => cb(tx)),
   };
@@ -165,15 +172,27 @@ describe('SupportService', () => {
     ).rejects.toThrow('DB failure');
     expect(unlinkStoredFileMock).toHaveBeenCalledWith('uploads/media/mock-uuid.png');
 
-    // Rejects exceeding MAX_ATTACHMENTS_PER_TICKET on reply
-    tx.supportTicket.findUnique.mockResolvedValueOnce({
+    // Pre-check rejects exceeding MAX_ATTACHMENTS_PER_TICKET without touching disk
+    const openTicketRow = {
       id: 'ticket-1',
       senderId: 'student-1',
       senderRole: Role.STUDENT,
       subject: 'Hỗ trợ',
       status: SupportTicketStatus.OPEN,
       sender: { fullName: 'Nguyễn Minh Anh' },
-    });
+    };
+    const persistsBefore = persistMediaBytesMock.mock.calls.length;
+    prisma.supportTicket.findUnique.mockResolvedValueOnce(openTicketRow);
+    prisma.supportAttachment.count.mockResolvedValueOnce(MAX_ATTACHMENTS_PER_TICKET);
+    await expect(
+      service.addMessage(student, 'ticket-1', { body: '' }, [{ originalname: 'b.png', buffer: PNG_BUF }]),
+    ).rejects.toThrow(BadRequestException);
+    expect(persistMediaBytesMock).toHaveBeenCalledTimes(persistsBefore);
+
+    // Locked tx re-check catches concurrent race and cleans up persisted file
+    prisma.supportTicket.findUnique.mockResolvedValueOnce(openTicketRow);
+    prisma.supportAttachment.count.mockResolvedValueOnce(0);
+    tx.supportTicket.findUnique.mockResolvedValueOnce(openTicketRow);
     tx.supportAttachment.count.mockResolvedValueOnce(MAX_ATTACHMENTS_PER_TICKET);
     await expect(
       service.addMessage(student, 'ticket-1', { body: '' }, [{ originalname: 'b.png', buffer: PNG_BUF }]),
@@ -182,7 +201,7 @@ describe('SupportService', () => {
   });
 
   it('blocks IDOR across tickets, messages, and attachment streams', async () => {
-    const { prisma, tx, service } = makeDeps();
+    const { prisma, service } = makeDeps();
     const student = makeActor({ id: 'student-1' });
     const otherStudent = makeActor({ id: 'student-2' });
 
@@ -209,7 +228,7 @@ describe('SupportService', () => {
     });
     await expect(service.getTicketDetail(otherStudent, 'ticket-1')).rejects.toThrow(ForbiddenException);
 
-    tx.supportTicket.findUnique.mockResolvedValueOnce({
+    prisma.supportTicket.findUnique.mockResolvedValueOnce({
       id: 'ticket-1',
       senderId: 'student-1',
       senderRole: Role.STUDENT,
@@ -217,9 +236,11 @@ describe('SupportService', () => {
       status: SupportTicketStatus.OPEN,
       sender: { fullName: 'Nguyễn Minh Anh' },
     });
-    await expect(service.addMessage(otherStudent, 'ticket-1', { body: 'Nhắn ké' })).rejects.toThrow(
-      ForbiddenException,
-    );
+    await expect(
+      service.addMessage(otherStudent, 'ticket-1', { body: 'Nhắn ké' }, [
+        { originalname: 'idor.png', buffer: PNG_BUF },
+      ]),
+    ).rejects.toThrow(ForbiddenException);
 
     // Attachment anti-IDOR & cross-ticket protection
     prisma.supportAttachment.findUnique.mockResolvedValueOnce({
@@ -272,14 +293,16 @@ describe('SupportService', () => {
     const inboxList = await service.listTickets(admin, { scope: 'inbox', search: '100%_test' });
     expect(inboxList.openCount).toBe(2);
 
-    tx.supportTicket.findUnique.mockResolvedValueOnce({
+    const replyTicketRow = {
       id: 'ticket-1',
       senderId: 'student-1',
       senderRole: Role.STUDENT,
       subject: 'Xin đổi email',
       status: SupportTicketStatus.OPEN,
       sender: { fullName: 'Nguyễn Minh Anh' },
-    });
+    };
+    prisma.supportTicket.findUnique.mockResolvedValueOnce(replyTicketRow);
+    tx.supportTicket.findUnique.mockResolvedValueOnce(replyTicketRow);
     tx.supportMessage.create.mockResolvedValueOnce({
       id: 'msg-2',
       ticketId: 'ticket-1',
@@ -308,14 +331,16 @@ describe('SupportService', () => {
       ],
     );
 
-    tx.supportTicket.findUnique.mockResolvedValueOnce({
+    const resolvedTicketRow = {
       id: 'ticket-1',
       senderId: 'student-1',
       senderRole: Role.STUDENT,
       subject: 'Xin đổi email',
       status: SupportTicketStatus.RESOLVED,
       sender: { fullName: 'Nguyễn Minh Anh' },
-    });
+    };
+    prisma.supportTicket.findUnique.mockResolvedValueOnce(resolvedTicketRow);
+    tx.supportTicket.findUnique.mockResolvedValueOnce(resolvedTicketRow);
     tx.supportMessage.create.mockResolvedValueOnce({
       id: 'msg-3',
       ticketId: 'ticket-1',

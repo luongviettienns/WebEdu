@@ -1000,4 +1000,38 @@ test.describe('Exam Draft Security, Bounded Merge & Transport Sync', () => {
     expect(merged['q-essay-audio']).toBe(2);
     expect(merged['q-essay']).toBeUndefined();
   });
+
+  test('mergeAutosaveSessionQuestions preserves sections and mergeAudioPlayCounts retains section anchor counts', () => {
+    const baseSession = createSessionDto();
+    const sections = [
+      {
+        id: 'sec-audio-1',
+        position: 1,
+        title: 'Phần 1: Nghe hiểu',
+        instructions: 'Nghe kỹ và trả lời',
+        mediaAssetId: 'audio-sec-1',
+        mediaKind: 'AUDIO' as const,
+        maxListens: 3,
+        audioPlayCount: 1,
+      },
+    ];
+    const questions = baseSession.questions.map((q) =>
+      q.id === 'q-essay' ? { ...q, sectionId: 'sec-audio-1' } : q,
+    );
+    const hydrated = mergeAutosaveSessionQuestions(
+      { ...baseSession, questions: [], sections: [] },
+      questions,
+      sections,
+    );
+    expect(hydrated.questions).toHaveLength(questions.length);
+    expect(hydrated.sections).toEqual(sections);
+
+    const mergedCounts = mergeAudioPlayCounts(
+      questions,
+      { 'q-essay': 1 },
+      { 'q-essay': 2 },
+      sections,
+    );
+    expect(mergedCounts['q-essay']).toBe(2);
+  });
 });

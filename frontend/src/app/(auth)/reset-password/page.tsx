@@ -8,17 +8,33 @@ import { resetPassword } from '@/features/auth/api/auth.api';
 import { AuthArtSide } from '@/features/auth/components/AuthArtSide';
 import { extractErrorMessage } from '@/lib/api-client';
 
+const RESET_TOKEN_STORAGE_KEY = 'webedu_reset_password_token';
+
+function readSavedResetToken(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return window.sessionStorage.getItem(RESET_TOKEN_STORAGE_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
 function ResetPasswordFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const tokenFromUrl = searchParams.get('token') ?? '';
 
-  const [token, setToken] = useState<string>(tokenFromUrl);
+  const [token, setToken] = useState<string>(() => tokenFromUrl || readSavedResetToken());
+  const [capturedFromUrl] = useState<boolean>(() => Boolean(tokenFromUrl || readSavedResetToken()));
 
   useEffect(() => {
-    if (tokenFromUrl && typeof window !== 'undefined') {
-      window.history.replaceState(null, '', window.location.pathname);
+    if (!tokenFromUrl || typeof window === 'undefined') return;
+    try {
+      window.sessionStorage.setItem(RESET_TOKEN_STORAGE_KEY, tokenFromUrl);
+    } catch {
+      // Bỏ qua nếu trình duyệt chặn sessionStorage
     }
+    window.history.replaceState(null, '', window.location.pathname);
   }, [tokenFromUrl]);
   const [newPassword, setNewPassword] = useState<string>('');
   const [confirmPassword, setConfirmPassword] = useState<string>('');
@@ -71,6 +87,11 @@ function ResetPasswordFormContent() {
         newPassword,
         confirmPassword,
       });
+      try {
+        window.sessionStorage.removeItem(RESET_TOKEN_STORAGE_KEY);
+      } catch {
+        // Bỏ qua
+      }
       setSuccessMessage(response.message || 'Đặt lại mật khẩu thành công');
       window.setTimeout(() => {
         router.replace('/login?reset=1');
@@ -128,7 +149,7 @@ function ResetPasswordFormContent() {
               noValidate
               className="space-y-3.5"
             >
-              {!tokenFromUrl && (
+              {!capturedFromUrl && (
                 <div className="space-y-1.5">
                   <label
                     htmlFor="reset-token"

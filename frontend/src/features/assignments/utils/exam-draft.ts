@@ -3,6 +3,7 @@ import {
   type AutosaveAnswerItemPayload,
   type SanitizedQuestionDto,
   type StudentAnswerPayload,
+  type StudentExamSectionDto,
   type StudentExamSessionDto,
 } from '@/features/assignments/api/assignments.api';
 
@@ -308,11 +309,25 @@ export function mergeAudioPlayCounts(
   questions: ReadonlyArray<SanitizedQuestionDto>,
   serverCounts: Record<string, number>,
   localCounts: Record<string, unknown>,
+  sections: ReadonlyArray<StudentExamSectionDto> = [],
 ): Record<string, number> {
   const safeLocalCounts = isPlainRecord(localCounts) ? localCounts : {};
+  const anchorMaxByQid = new Map<string, number | null>();
+  for (const s of sections) {
+    if (!s.mediaAssetId || s.mediaKind !== 'AUDIO') continue;
+    const anchor = questions.find((q) => q.sectionId === s.id);
+    if (anchor) anchorMaxByQid.set(anchor.id, s.maxListens ?? null);
+  }
   const merged: Record<string, number> = {};
   for (const q of questions) {
-    if (q.type !== 'LISTENING' && !(q.type === 'ESSAY' && Boolean(q.mediaId))) continue;
+    const isSectionAnchor = anchorMaxByQid.has(q.id);
+    if (
+      q.type !== 'LISTENING' &&
+      !(q.type === 'ESSAY' && Boolean(q.mediaId)) &&
+      !isSectionAnchor
+    ) {
+      continue;
+    }
     const hasServerEntry = Object.prototype.hasOwnProperty.call(serverCounts, q.id);
     const serverCount = hasServerEntry ? Math.max(0, Math.floor(serverCounts[q.id])) : 0;
     const rawLocal = Object.prototype.hasOwnProperty.call(safeLocalCounts, q.id)
@@ -320,8 +335,14 @@ export function mergeAudioPlayCounts(
       : undefined;
     let validLocal =
       typeof rawLocal === 'number' && Number.isInteger(rawLocal) && rawLocal >= 0 ? rawLocal : 0;
-    if (typeof q.maxListens === 'number' && q.maxListens > 0) {
-      validLocal = Math.min(validLocal, q.maxListens);
+    const sectionMax = isSectionAnchor ? anchorMaxByQid.get(q.id) ?? null : undefined;
+    const effectiveMax = isSectionAnchor
+      ? sectionMax === null
+        ? null
+        : Math.max(q.maxListens ?? 0, sectionMax ?? 0)
+      : q.maxListens;
+    if (typeof effectiveMax === 'number' && effectiveMax > 0) {
+      validLocal = Math.min(validLocal, effectiveMax);
     }
     const nextCount = Math.max(serverCount, validLocal);
     if (nextCount > 0 || hasServerEntry) {
@@ -386,6 +407,7 @@ export function sanitizeAdoptedLocalDraft<TSnap extends AdoptableExamSnapshot>(
     questions,
     currentSnapshot.audioPlayCounts,
     incoming.audioPlayCounts,
+    currentSnapshot.session.sections ?? [],
   );
   const baselineElapsed = Math.max(submission.elapsedSeconds, currentSnapshot.elapsedSeconds);
   const baselineRemaining =
@@ -477,6 +499,7 @@ export function resolveInitialSessionDraft(
         session.questions,
         audioPlayCounts,
         localDraft.audioPlayCounts,
+        session.sections ?? [],
       );
       const timers = clampDraftTimers(
         elapsedSeconds,

@@ -115,6 +115,7 @@ export class TeacherOverviewService {
         },
         select: {
           id: true,
+          studentId: true,
           classAssignmentId: true,
           submittedAt: true,
           classAssignment: {
@@ -131,7 +132,7 @@ export class TeacherOverviewService {
     ]);
 
     const classIds = activeClasses.map((c) => c.id);
-    const [completedCountMap, upcomingClassSessions, activeEnrollments] =
+    const [completedCountMap, upcomingClassSessions, enrollments] =
       classIds.length > 0
         ? await Promise.all([
             getCompletedSessionsCountMap(this.prisma, classIds),
@@ -142,6 +143,7 @@ export class TeacherOverviewService {
                 sessionDate: { gte: todayVn },
               },
               orderBy: [{ sessionDate: 'asc' }, { startTime: 'asc' }, { createdAt: 'asc' }],
+              distinct: ['classId'],
               select: {
                 id: true,
                 classId: true,
@@ -154,16 +156,23 @@ export class TeacherOverviewService {
               },
             }),
             this.prisma.enrollment.findMany({
-              where: { classId: { in: classIds }, status: EnrollmentStatus.ACTIVE },
-              select: { classId: true },
+              where: {
+                classId: { in: classIds },
+                status: { in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.COMPLETED] },
+              },
+              select: { classId: true, studentId: true, status: true },
             }),
           ])
         : [new Map<string, number>(), [], []];
 
     const sessionsByClass = groupByKey(upcomingClassSessions, (s) => s.classId);
     const enrollmentCountByClass = new Map<string, number>();
-    for (const e of activeEnrollments) {
-      enrollmentCountByClass.set(e.classId, (enrollmentCountByClass.get(e.classId) ?? 0) + 1);
+    const eligiblePendingKeys = new Set<string>();
+    for (const e of enrollments) {
+      eligiblePendingKeys.add(`${e.classId}:${e.studentId}`);
+      if (e.status === EnrollmentStatus.ACTIVE) {
+        enrollmentCountByClass.set(e.classId, (enrollmentCountByClass.get(e.classId) ?? 0) + 1);
+      }
     }
 
     const missedCountByClass = new Map<string, number>();
@@ -185,6 +194,7 @@ export class TeacherOverviewService {
     >();
     for (const sub of pendingSubmissions) {
       const ca = sub.classAssignment;
+      if (!eligiblePendingKeys.has(`${ca.classId}:${sub.studentId}`)) continue;
       pendingCountByClass.set(ca.classId, (pendingCountByClass.get(ca.classId) ?? 0) + 1);
       const existing = pendingByAssignment.get(ca.id);
       if (existing) {
@@ -195,7 +205,7 @@ export class TeacherOverviewService {
           classId: ca.classId,
           classCode: ca.class.code,
           title: ca.assessment.title,
-          dateIso: formatIsoDateUtc(ca.dueAt),
+          dateIso: formatIsoDateUtc(resolveVnToday(ca.dueAt)),
           count: 1,
         });
       }
@@ -267,7 +277,7 @@ export class TeacherOverviewService {
       kpis: {
         todaySessionsCount: todaySessions.length,
         missedAttendanceCount: missedSessions.length,
-        pendingGradingCount: pendingSubmissions.length,
+        pendingGradingCount: classes.reduce((sum, c) => sum + c.pendingGradingCount, 0),
         completedSessionsThisMonth,
       },
       classes,

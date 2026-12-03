@@ -1,5 +1,6 @@
 import { Role, type Prisma } from '@prisma/client';
 import type { AuthenticatedUser } from '../../../common/auth/auth.types.js';
+import { MAX_MESSAGES_PER_TICKET } from '../policies/support-security.policy.js';
 import type {
   SupportAttachmentDto,
   SupportMessageDto,
@@ -63,6 +64,7 @@ export const SUPPORT_TICKET_DETAIL_SELECT = {
   ...SUPPORT_TICKET_SUMMARY_SELECT,
   messages: {
     orderBy: { createdAt: 'asc' as const },
+    take: MAX_MESSAGES_PER_TICKET,
     select: SUPPORT_MESSAGE_SELECT,
   },
 } satisfies Prisma.SupportTicketSelect;

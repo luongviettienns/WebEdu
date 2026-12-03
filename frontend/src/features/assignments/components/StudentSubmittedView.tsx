@@ -187,6 +187,7 @@ export function StudentSubmittedView({ session }: StudentSubmittedViewProps) {
                     assignmentId={assignment.assignmentId}
                     section={section}
                     audioPlayCount={section.audioPlayCount}
+                    readOnly
                   />
                 ) : null}
                 <article

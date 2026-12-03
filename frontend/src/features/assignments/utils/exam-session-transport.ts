@@ -125,8 +125,15 @@ export function applyPendingQuestionPatch(
 export function mergeAutosaveSessionQuestions(
   rawUpdated: StudentExamSessionDto,
   existingQuestions: StudentExamSessionDto['questions'],
+  existingSections?: StudentExamSessionDto['sections'],
 ): StudentExamSessionDto {
-  return rawUpdated.questions.length > 0 ? rawUpdated : { ...rawUpdated, questions: existingQuestions };
+  const questions =
+    rawUpdated.questions.length > 0 ? rawUpdated.questions : existingQuestions;
+  const sections =
+    rawUpdated.sections && rawUpdated.sections.length > 0
+      ? rawUpdated.sections
+      : existingSections;
+  return { ...rawUpdated, questions, ...(sections ? { sections } : {}) };
 }
 
 export function reconcilePendingAfterAutosave(

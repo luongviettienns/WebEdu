@@ -81,8 +81,10 @@ export function AssessmentSectionBlock({
 }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [composerOpen, setComposerOpen] = useState(() => questions.length === 0);
+  const sectionAllQuestions = allQuestions.filter((q) => q.sectionId === section.id);
+  const isFilteredSubset = questions.length !== sectionAllQuestions.length;
   const hasSectionAudio = section.mediaKind === 'AUDIO' && Boolean(section.mediaAssetId);
-  const sectionTotalPoints = sumQuestionPoints(questions);
+  const sectionTotalPoints = sumQuestionPoints(sectionAllQuestions);
 
   return (
     <section
@@ -98,7 +100,7 @@ export function AssessmentSectionBlock({
             <h3 className="text-sm font-bold text-[var(--ink)]">{section.title}</h3>
           ) : (
             <span className="num text-xs text-[var(--ink-2)]">
-              {questions.length} câu hỏi · {sectionTotalPoints}đ
+              {sectionAllQuestions.length} câu hỏi · {sectionTotalPoints}đ
             </span>
           )}
         </div>
@@ -177,13 +179,13 @@ export function AssessmentSectionBlock({
         />
       )}
 
-      {!preview && !disabled && questions.length > 0 && onDistributePoints ? (
+      {!preview && !disabled && !isFilteredSubset && sectionAllQuestions.length > 0 && onDistributePoints ? (
         <PointsDistributeBar
           compact
           label={`Điểm Bài ${sectionIndex + 1}`}
           scopeLabel={`Tổng điểm bài ${sectionIndex + 1}`}
           currentTotal={sectionTotalPoints}
-          questionCount={questions.length}
+          questionCount={sectionAllQuestions.length}
           disabled={saving}
           onDistribute={(total) => onDistributePoints(total, section.id)}
         />

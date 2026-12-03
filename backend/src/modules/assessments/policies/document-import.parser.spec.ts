@@ -281,4 +281,28 @@ B. zàijiàn
     expect(sectioned.questions[1]?.sectionIndex).toBe(1);
     expect(sectioned.questions[1]?.type).toBe(QuestionType.SINGLE_CHOICE);
   });
+
+  it('infers CJK section headings (听力 / 书写 / 口语) without ASCII word boundary mismatch', () => {
+    const imported = parseImportedDocument(`
+第一部分 听力
+1. 你好吗？
+A. 很好
+B. 谢谢
+Đáp án: A
+
+第三部分 书写
+2. Viết đoạn văn ngắn
+Gợi ý: Tự luận
+
+第四部分 口语
+3. Nói tự do
+`);
+    expect(imported.sections).toHaveLength(3);
+    expect(imported.sections[0]?.typeHint).toBe(QuestionType.LISTENING);
+    expect(imported.sections[1]?.typeHint).toBe(QuestionType.ESSAY);
+    expect(imported.sections[2]?.typeHint).toBeNull();
+    expect(imported.questions).toHaveLength(2);
+    expect(imported.questions[0]?.type).toBe(QuestionType.LISTENING);
+    expect(imported.questions[1]?.type).toBe(QuestionType.ESSAY);
+  });
 });

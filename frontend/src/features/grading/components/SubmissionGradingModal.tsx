@@ -138,7 +138,7 @@ export function SubmissionGradingModal({
                   return (
                     <React.Fragment key={q.questionId}>
                       {section ? (
-                        <SectionMediaCard assignmentId={detail.assignment.id} section={section} />
+                        <SectionMediaCard assignmentId={detail.assignment.id} section={section} readOnly />
                       ) : null}
                       <GradingQuestionCard
                         assignmentId={detail.assignment.id}

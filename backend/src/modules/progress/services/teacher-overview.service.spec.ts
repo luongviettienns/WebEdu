@@ -1,4 +1,4 @@
-import { AcademicLevel, ClassStatus, Role, SessionStatus, SubmissionStatus } from '@prisma/client';
+import { AcademicLevel, ClassStatus, EnrollmentStatus, Role, SessionStatus, SubmissionStatus } from '@prisma/client';
 import * as classLifecycleUtil from '../../classes/policies/class-session-lifecycle.util.js';
 import * as timezoneUtil from '../../../common/utils/timezone.util.js';
 import { TeacherOverviewService } from './teacher-overview.service.js';
@@ -88,6 +88,7 @@ describe('TeacherOverviewService', () => {
         findMany: vi.fn().mockResolvedValue([
           {
             id: 'sub-1',
+            studentId: 'stu-1',
             classAssignmentId: 'ca-1',
             submittedAt: new Date('2026-11-28T10:00:00.000Z'),
             classAssignment: {
@@ -100,8 +101,22 @@ describe('TeacherOverviewService', () => {
           },
           {
             id: 'sub-2',
+            studentId: 'stu-2',
             classAssignmentId: 'ca-1',
             submittedAt: new Date('2026-11-28T11:00:00.000Z'),
+            classAssignment: {
+              id: 'ca-1',
+              classId: 'cls-1',
+              dueAt: new Date('2026-11-28T23:59:00.000Z'),
+              class: { code: 'HSK2-K26' },
+              assessment: { title: 'BTVN Bài 3' },
+            },
+          },
+          {
+            id: 'sub-dropped',
+            studentId: 'stu-dropped',
+            classAssignmentId: 'ca-1',
+            submittedAt: new Date('2026-11-28T12:00:00.000Z'),
             classAssignment: {
               id: 'ca-1',
               classId: 'cls-1',
@@ -113,7 +128,10 @@ describe('TeacherOverviewService', () => {
         ]),
       },
       enrollment: {
-        findMany: vi.fn().mockResolvedValue([{ classId: 'cls-1' }, { classId: 'cls-1' }]),
+        findMany: vi.fn().mockResolvedValue([
+          { classId: 'cls-1', studentId: 'stu-1', status: EnrollmentStatus.ACTIVE },
+          { classId: 'cls-1', studentId: 'stu-2', status: EnrollmentStatus.ACTIVE },
+        ]),
       },
     };
 

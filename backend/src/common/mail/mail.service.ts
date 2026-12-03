@@ -52,6 +52,8 @@ export class MailService implements OnModuleInit {
       const queued = await this.queueService.enqueue(MAIL_QUEUE, 'send-email', payload, {
         attempts: 3,
         backoff: { type: 'exponential', delay: 2000 },
+        removeOnComplete: true,
+        removeOnFail: true,
       });
       if (queued) return;
     }

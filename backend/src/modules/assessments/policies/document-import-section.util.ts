@@ -44,9 +44,9 @@ export function appendSectionInstruction(
 }
 
 export function inferSectionTypeHint(foldedLine: string): QuestionType | 'SKIP' | null {
-  if (/\b(nghe|listen(?:ing)?|听力)\b/.test(foldedLine)) return QuestionType.LISTENING;
-  if (/\b(viet|tu luan|essay|writing|书写)\b/.test(foldedLine)) return QuestionType.ESSAY;
-  if (/\b(noi|speaking|khau ngu|口语)\b/.test(foldedLine)) return 'SKIP';
+  if (/(?:\b(?:nghe|listen(?:ing)?)\b|听力)/.test(foldedLine)) return QuestionType.LISTENING;
+  if (/(?:\b(?:viet|tu luan|essay|writing)\b|书写)/.test(foldedLine)) return QuestionType.ESSAY;
+  if (/(?:\b(?:noi|speaking|khau ngu)\b|口语)/.test(foldedLine)) return 'SKIP';
   return null;
 }
 

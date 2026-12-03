@@ -30,8 +30,6 @@ import {
 } from '../mappers/support.mapper.js';
 import {
   cleanupSupportStorageKeys,
-  MAX_ATTACHMENTS_PER_TICKET,
-  MAX_OPEN_TICKETS_PER_SENDER,
   persistSupportImages,
   type UploadedSupportFile,
   validateSupportImageFiles,
@@ -43,8 +41,12 @@ import type {
   SupportTicketSummaryDto,
 } from '../support.types.js';
 import {
+  assertOpenTicketQuota,
   buildSupportListWhere,
   createSupportMessageTx,
+  loadAndCheckSupportReplyTarget,
+  lockSupportSenderTx,
+  lockSupportTicketTx,
   notifySupportAdminsTx,
   notifySupportReplyTx,
   openSupportAttachmentStream,
@@ -62,16 +64,10 @@ export class SupportService {
     dto: CreateSupportTicketDto,
     files?: ReadonlyArray<UploadedSupportFile>,
   ): Promise<SupportTicketDetailDto> {
-    const openCount = await this.prisma.supportTicket.count({
-      where: { senderId: actor.id, status: SupportTicketStatus.OPEN },
-    });
-    if (openCount >= MAX_OPEN_TICKETS_PER_SENDER) {
-      throw new BadRequestException(
-        `Bạn đang có quá nhiều thư hỗ trợ chờ xử lý (tối đa ${MAX_OPEN_TICKETS_PER_SENDER} thư). Vui lòng đợi phản hồi hoặc nhắn tiếp trong thư cũ.`,
-      );
-    }
+    const validated = validateSupportImageFiles(files);
+    await assertOpenTicketQuota(this.prisma, actor.id);
 
-    const persisted = await persistSupportImages(validateSupportImageFiles(files));
+    const persisted = await persistSupportImages(validated);
     const senderRole = resolveSenderRole(actor);
     const subject = dto.subject.trim();
     const body = dto.body.trim();
@@ -80,6 +76,9 @@ export class SupportService {
 
     try {
       return await this.prisma.$transaction(async (tx) => {
+        await lockSupportSenderTx(tx, actor.id);
+        await assertOpenTicketQuota(tx, actor.id);
+
         const created = await tx.supportTicket.create({
           data: {
             senderId: actor.id,
@@ -200,6 +199,8 @@ export class SupportService {
       throw new BadRequestException('Vui lòng nhập nội dung phản hồi hoặc đính kèm ít nhất 1 ảnh');
     }
 
+    await loadAndCheckSupportReplyTarget(this.prisma, actor, ticketId, validated.length);
+
     const effectiveBody =
       cleanBody || (validated.length === 1 ? '(Đính kèm 1 ảnh)' : `(Đính kèm ${validated.length} ảnh)`);
     const persisted = await persistSupportImages(validated);
@@ -208,33 +209,9 @@ export class SupportService {
 
     try {
       return await this.prisma.$transaction(async (tx) => {
-        const ticket = await tx.supportTicket.findUnique({
-          where: { id: ticketId },
-          select: {
-            id: true,
-            senderId: true,
-            senderRole: true,
-            subject: true,
-            status: true,
-            sender: { select: { fullName: true } },
-          },
-        });
-        if (!ticket) throw new NotFoundException('Không tìm thấy thư hỗ trợ');
-
+        await lockSupportTicketTx(tx, ticketId);
+        const ticket = await loadAndCheckSupportReplyTarget(tx, actor, ticketId, persisted.length);
         const staff = isSupportStaff(actor);
-        if (!staff && ticket.senderId !== actor.id) {
-          throw new ForbiddenException('Bạn không có quyền phản hồi thư hỗ trợ này');
-        }
-
-        if (persisted.length > 0) {
-          const existingCount = await tx.supportAttachment.count({ where: { ticketId: ticket.id } });
-          if (existingCount + persisted.length > MAX_ATTACHMENTS_PER_TICKET) {
-            throw new BadRequestException(
-              `Mỗi thư hỗ trợ chỉ lưu tối đa ${MAX_ATTACHMENTS_PER_TICKET} ảnh đính kèm`,
-            );
-          }
-        }
-
         const isStaffReply = staff && actor.id !== ticket.senderId;
         const authorRole = isStaffReply ? resolveStaffRole(actor) : ticket.senderRole;
 

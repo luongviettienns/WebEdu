@@ -195,41 +195,6 @@ export function awaitWithAbort<T>(
   });
 }
 
-/** Deduplicates concurrent identical GET calls and caches resolved data for a short TTL. */
-export function createRequestDeduper<T>(ttlMs: number) {
-  const inFlight = new Map<string, Promise<T>>();
-  const recent = new Map<string, { data: T; fetchedAt: number }>();
-
-  return {
-    run(key: string, fetcher: () => Promise<T>, signal?: AbortSignal): Promise<T> {
-      const cached = recent.get(key);
-      if (cached && Date.now() - cached.fetchedAt < ttlMs) {
-        return awaitWithAbort(Promise.resolve(cached.data), signal);
-      }
-      let promise = inFlight.get(key);
-      if (!promise) {
-        const req = fetcher()
-          .then((res) => {
-            recent.set(key, { data: res, fetchedAt: Date.now() });
-            return res;
-          })
-          .finally(() => {
-            if (inFlight.get(key) === req) {
-              inFlight.delete(key);
-            }
-          });
-        inFlight.set(key, req);
-        promise = req;
-      }
-      return awaitWithAbort(promise, signal);
-    },
-    clear() {
-      inFlight.clear();
-      recent.clear();
-    },
-  };
-}
-
 export const PORTAL_SWR_TTL_MS = 30_000;
 export const PORTAL_FRESH_DEDUPE_MS = 2_500;
 const MAX_PORTAL_CACHE = 40;
@@ -308,7 +273,7 @@ export async function fetchPortalCached<T>(
     signal: undefined,
   }).then(
     (data) => {
-      if (epochAtStart === portalCacheEpoch) {
+      if (epochAtStart === portalCacheEpoch && portalInFlight.get(endpoint) === promise) {
         setPortalCacheEntry(endpoint, data);
       }
       if (portalInFlight.get(endpoint) === promise) {

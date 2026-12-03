@@ -102,9 +102,11 @@ export function getActiveLogoutRedirect(): string | null {
 
 let inFlightCurrentUser: Promise<AuthUserDto> | null = null;
 let recentCurrentUser: { user: AuthUserDto; fetchedAt: number } | null = null;
+let currentUserCacheEpoch = 0;
 const CURRENT_USER_DEDUPE_MS = 1_500;
 
 export function clearCurrentUserCache(): void {
+  currentUserCacheEpoch += 1;
   inFlightCurrentUser = null;
   recentCurrentUser = null;
   clearPortalReadCache();
@@ -133,15 +135,20 @@ export async function getCurrentUser(
   }
   let promise = !options?.fresh ? inFlightCurrentUser : null;
   if (!promise) {
+    const epochAtStart = currentUserCacheEpoch;
     const requestPromise = fetchApi<AuthUserDto>('/auth/me', {
       method: 'GET',
     })
       .then((user) => {
-        recentCurrentUser = { user, fetchedAt: Date.now() };
+        if (epochAtStart === currentUserCacheEpoch) {
+          recentCurrentUser = { user, fetchedAt: Date.now() };
+        }
         return user;
       })
       .catch((error) => {
-        recentCurrentUser = null;
+        if (epochAtStart === currentUserCacheEpoch) {
+          recentCurrentUser = null;
+        }
         throw error;
       })
       .finally(() => {
@@ -158,7 +165,7 @@ export async function getCurrentUser(
 /** Prefetches `/auth/me` before React finishes hydrating so portal routes avoid hydration-to-fetch lag. */
 export function preloadCurrentUser(): void {
   if (typeof window === 'undefined') return;
-  if (!/^\/(admin|teacher|student|superadmin|profile)\b/.test(window.location.pathname)) return;
+  if (!/^\/(admin|teacher|student|superadmin|profile|support)\b/.test(window.location.pathname)) return;
   void getCurrentUser().catch(() => undefined);
 }
 

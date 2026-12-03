@@ -92,7 +92,7 @@ export class QuestionSchemaPolicy {
           throw new BadRequestException('mediaId không hợp lệ');
         }
         this.assertOptionalIntRange(p.maxListens, 1, 20, 'Số lần nghe tối đa phải là số nguyên từ 1 đến 20');
-        if (p.maxListens !== undefined && p.maxListens !== null && !trimmed(p.mediaId) && !ctx?.hasSectionAudio) {
+        if (p.maxListens !== undefined && p.maxListens !== null && !trimmed(p.mediaId)) {
           throw new BadRequestException('Chỉ đặt số lần nghe tối đa khi đã gắn file nghe');
         }
         return;
@@ -108,6 +108,11 @@ export class QuestionSchemaPolicy {
         this.assertOptionalBoolean(p.multiple, 'multiple phải là boolean');
         const options = optionsOf(p);
         const hasOptionContent = options.some((o) => trimmed(o.text) || trimmed(o.imageMediaId));
+        if (options.length > 0 && !hasOptionContent) {
+          throw new BadRequestException(
+            'Vui lòng nhập nội dung phương án hoặc xóa hết phương án để dùng dạng nghe - chép',
+          );
+        }
         if (hasOptionContent) {
           const allowMultiple =
             p.multiple === true || (p.multiple === undefined && isMultipleChoiceOptionPayload(p));

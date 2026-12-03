@@ -8,6 +8,7 @@ import type { SubmissionAnswerPolicy } from '../policies/submission-answer.polic
 import { ensureObjectiveAnswersScoredTx } from '../../grading/policies/grading-workflow.policy.js';
 import {
   SUBMIT_GRACE_MS,
+  buildSectionAudioAnchorMaxMap,
   buildStudentExamSessionDto,
   isExpired,
   isPrismaUniqueError,
@@ -52,7 +53,7 @@ export async function loadAssignmentForSession(
             orderBy: { position: 'asc' },
             include: { mediaAsset: { select: { kind: true } } },
           },
-          questions: { orderBy: { position: 'asc' } },
+          questions: { orderBy: [{ position: 'asc' }, { id: 'asc' }] },
         },
       },
     },
@@ -78,6 +79,20 @@ export async function loadAssignmentSummaryForAutosave(
         select: {
           title: true,
           type: true,
+          sections: {
+            orderBy: { position: 'asc' },
+            select: {
+              id: true,
+              mediaAssetId: true,
+              maxListens: true,
+              mediaAsset: { select: { kind: true } },
+              questions: {
+                orderBy: [{ position: 'asc' }, { id: 'asc' }],
+                take: 1,
+                select: { id: true },
+              },
+            },
+          },
           questions: { select: { id: true, points: true } },
         },
       },
@@ -221,8 +236,19 @@ export async function applySubmissionTickAndPersist(
     throw new ConflictException('Bản nháp đã thay đổi. Vui lòng đồng bộ trước khi tiếp tục');
   }
   if (params.answers?.length) {
+    const sectionAudioMaxByAnchorId = buildSectionAudioAnchorMaxMap(
+      assignment.assessment.sections,
+      assignment.assessment.questions,
+    );
     await validateAndUpsertAnswers(
-      tx, answerPolicy, submission.id, assignment.assessment.questions, submission.answers, params.answers,
+      tx,
+      answerPolicy,
+      submission.id,
+      assignment.assessment.questions,
+      submission.answers,
+      params.answers,
+      assignment.assessment.questions.length,
+      sectionAudioMaxByAnchorId,
     );
   }
 
@@ -308,8 +334,19 @@ export async function applyAutosaveTickAndPersist(
     const editedQuestions = await tx.question.findMany({
       where: { assessmentId: assignment.assessmentId, id: { in: requestedIds } },
     });
+    const sectionAudioMaxByAnchorId = buildSectionAudioAnchorMaxMap(
+      assignment.assessment.sections,
+      assignment.assessment.questions,
+    );
     await validateAndUpsertAnswers(
-      tx, answerPolicy, submission.id, editedQuestions, submission.answers, params.answers, totalQuestionCount,
+      tx,
+      answerPolicy,
+      submission.id,
+      editedQuestions,
+      submission.answers,
+      params.answers,
+      totalQuestionCount,
+      sectionAudioMaxByAnchorId,
     );
   }
 

@@ -24,7 +24,7 @@ export async function loadAssignmentForMediaStream(db: DbClient, assignmentId: s
               maxListens: true,
               mediaAsset: { select: { kind: true } },
               questions: {
-                orderBy: { position: 'asc' },
+                orderBy: [{ position: 'asc' }, { id: 'asc' }],
                 take: 1,
                 select: { id: true },
               },
@@ -123,14 +123,15 @@ export async function recordListeningStreamQuota(
     if (!section || section.mediaAssetId !== mediaId) {
       throw new NotFoundException('Tệp nghe không thuộc bài / phần này');
     }
-    if (section.mediaAsset?.kind !== MediaKind.AUDIO || !section.maxListens) return;
+    if (section.mediaAsset?.kind !== MediaKind.AUDIO) return;
     const anchorQuestion = section.questions[0];
-    if (!anchorQuestion) return;
     await runQuotaTx(
       prisma,
       assignmentId,
       studentId,
-      { id: anchorQuestion.id, payload: { maxListens: section.maxListens } },
+      anchorQuestion && section.maxListens
+        ? { id: anchorQuestion.id, payload: { maxListens: section.maxListens } }
+        : null,
       now,
     );
     return;
@@ -141,15 +142,17 @@ export async function recordListeningStreamQuota(
   );
   if (matchingQuestions.length === 0) {
     const matchingSection = sections.find(
-      (s) => s.mediaAssetId === mediaId && s.mediaAsset?.kind === MediaKind.AUDIO && s.maxListens,
+      (s) => s.mediaAssetId === mediaId && s.mediaAsset?.kind === MediaKind.AUDIO,
     );
-    const anchorQuestion = matchingSection?.questions[0];
-    if (!matchingSection || !anchorQuestion) return;
+    if (!matchingSection) return;
+    const anchorQuestion = matchingSection.questions[0];
     await runQuotaTx(
       prisma,
       assignmentId,
       studentId,
-      { id: anchorQuestion.id, payload: { maxListens: matchingSection.maxListens } },
+      anchorQuestion && matchingSection.maxListens
+        ? { id: anchorQuestion.id, payload: { maxListens: matchingSection.maxListens } }
+        : null,
       now,
     );
     return;
@@ -168,7 +171,7 @@ async function runQuotaTx(
   prisma: PrismaService,
   assignmentId: string,
   studentId: string,
-  question: { id: string; payload: unknown },
+  question: { id: string; payload: unknown } | null,
   now: Date,
 ): Promise<void> {
   await prisma.$transaction(async (tx) => {
@@ -183,7 +186,7 @@ async function runQuotaTx(
     if (!submission) {
       throw new BadRequestException('Chưa bắt đầu làm bài');
     }
-    if (submission.status !== SubmissionStatus.IN_PROGRESS) return;
+    if (submission.status !== SubmissionStatus.IN_PROGRESS || !question) return;
 
     await consumeQuestionListeningQuota(tx, submission, question, now);
   });

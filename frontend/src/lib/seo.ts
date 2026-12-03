@@ -100,6 +100,8 @@ const EXACT_ROUTE_TITLES: Readonly<Record<string, string>> = {
   '/student/assignments': 'Bài tập & Đề thi',
   '/student/results': 'Kết quả học tập',
   '/superadmin/settings': 'Cài đặt hệ thống',
+  '/support': 'Hỗ trợ',
+  '/admin/support': 'Hộp thư hỗ trợ',
   '/profile': 'Hồ sơ cá nhân',
 };
 

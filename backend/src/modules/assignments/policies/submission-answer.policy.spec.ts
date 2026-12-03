@@ -792,6 +792,36 @@ describe('SubmissionAnswerPolicy', () => {
         policy.validateStudentAnswer(essayWithAudio, { text: 'Bài viết' }, 2, 3),
       ).toThrowError(new BadRequestException('Đã hết lượt nghe cho phép'));
 
+      // Shared section audio anchor overrides question maxListens (e.g. question=1, section=3 or null)
+      const anchorQuestion = {
+        id: 'q-sec-anchor',
+        type: QuestionType.LISTENING,
+        payload: {
+          mediaId: 'audio-q',
+          maxListens: 1,
+          options: [
+            { id: 'a', text: 'A' },
+            { id: 'b', text: 'B' },
+          ],
+          correctOptionIds: ['a'],
+        },
+      };
+      expect(
+        policy.validateStudentAnswer(anchorQuestion, { selectedOptionIds: [] }, 1, 3, 3),
+      ).toEqual({
+        normalizedPayload: { selectedOptionIds: [] },
+        nextAudioPlayCount: 3,
+      });
+      expect(
+        policy.validateStudentAnswer(anchorQuestion, { selectedOptionIds: [] }, 1, 5, null),
+      ).toEqual({
+        normalizedPayload: { selectedOptionIds: [] },
+        nextAudioPlayCount: 5,
+      });
+      expect(() =>
+        policy.validateStudentAnswer(anchorQuestion, { selectedOptionIds: [] }, 2, 4, 3),
+      ).toThrowError(new BadRequestException('Đã hết lượt nghe cho phép'));
+
       const imageMultiple = {
         id: 'q-img-1',
         type: QuestionType.IMAGE_BASED,

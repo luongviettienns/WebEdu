@@ -83,8 +83,10 @@ export function NotificationBellPopover({
 
   const handleSelectItem = (item: NotificationItemDto) => {
     const href = markItemReadAndResolveHref(item);
-    const targetPath = href.split('?')[0]?.split('#')[0] ?? href;
-    if (typeof window !== 'undefined' && window.location.pathname === targetPath) {
+    const targetNoHash = href.split('#')[0] ?? href;
+    const currentFull =
+      typeof window !== 'undefined' ? `${window.location.pathname}${window.location.search}` : '';
+    if (typeof window !== 'undefined' && currentFull === targetNoHash) {
       dispatchNotificationsChanged();
       router.refresh();
     } else {

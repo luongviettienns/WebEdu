@@ -268,13 +268,13 @@ export function useNotifications({ enabled }: UseNotificationsOptions) {
     setErrorMessage(null);
     try {
       await deleteReadNotifications();
-      setItems((prev) => prev.filter((row) => !row.isRead));
+      await loadList(filterStatus, 1, false);
     } catch (err) {
       setErrorMessage(err instanceof Error && err.message ? err.message : 'Không thể xóa thông báo đã đọc');
     } finally {
       setIsDeletingRead(false);
     }
-  }, [isDeletingRead]);
+  }, [filterStatus, isDeletingRead, loadList]);
 
   return {
     isOpen, filterStatus, items, unreadCount, hasMore, isLoadingList, isLoadingMore,

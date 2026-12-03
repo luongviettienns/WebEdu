@@ -122,6 +122,7 @@ export function useSupportCenter({
         if (active) setDetail(res);
       } catch (err) {
         if (!active || controller.signal.aborted) return;
+        setDetail(null);
         if (!onAuthError(err)) {
           setActionError(extractErrorMessage(err, 'Không thể tải nội dung thư hỗ trợ.'));
         }
@@ -217,7 +218,7 @@ export function useSupportCenter({
     statusFilter,
     searchInput,
     selectedId,
-    detail: selectedId ? detail : null,
+    detail: selectedId && detail?.id === selectedId ? detail : null,
     listLoading,
     detailLoading,
     mutating,

@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { PortalGuardStatus } from '@/features/auth/components/AccessDeniedState';
 import {
   AuthUserDto,
@@ -16,6 +16,7 @@ import {
   UserProfileDto,
 } from '@/features/profile/api/profile.api';
 import {
+  clearPortalReadCache,
   extractErrorMessage,
   purgeLegacyWebStorageTokens,
   type RequestOptions,
@@ -59,6 +60,10 @@ function usePortalSessionBase<TUser extends AuthUserDto>(
   const [status, setStatus] = useState<PortalGuardStatus>('checking');
   const [user, setUser] = useState<TUser | null>(null);
   const [errorMessage, setErrorMessage] = useState<string>('');
+  const userRef = useRef<TUser | null>(null);
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
 
   const handleApiAuthError = useCallback(
     (error: unknown): boolean => {
@@ -132,33 +137,36 @@ function usePortalSessionBase<TUser extends AuthUserDto>(
       lastRecheckAt = now;
       try {
         const fresh = await fetchSessionUser({ fresh: true });
-        setUser((prev) => {
-          if (!prev) return fresh;
-          const rolesOrAccessChanged =
-            prev.id !== fresh.id ||
-            prev.status !== fresh.status ||
-            JSON.stringify(prev.roles) !== JSON.stringify(fresh.roles);
-          if (rolesOrAccessChanged) {
-            if (
-              allowedRoles &&
-              allowedRoles.length > 0 &&
-              !userHasAnyRole(fresh, allowedRoles)
-            ) {
-              setStatus('forbidden');
-            } else {
-              setStatus('authorized');
-            }
-            return fresh;
-          }
-          if (
-            prev.fullName !== fresh.fullName ||
-            prev.email !== fresh.email ||
-            prev.phone !== fresh.phone
-          ) {
-            return fresh;
-          }
-          return prev;
-        });
+        if (controller.signal.aborted) return;
+        const prev = userRef.current;
+        if (!prev) {
+          userRef.current = fresh;
+          setUser(fresh);
+          return;
+        }
+        const rolesOrAccessChanged =
+          prev.id !== fresh.id ||
+          prev.status !== fresh.status ||
+          JSON.stringify(prev.roles) !== JSON.stringify(fresh.roles);
+        if (rolesOrAccessChanged) {
+          clearPortalReadCache();
+          setStatus(
+            allowedRoles && allowedRoles.length > 0 && !userHasAnyRole(fresh, allowedRoles)
+              ? 'forbidden'
+              : 'authorized',
+          );
+          userRef.current = fresh;
+          setUser(fresh);
+          return;
+        }
+        if (
+          prev.fullName !== fresh.fullName ||
+          prev.email !== fresh.email ||
+          prev.phone !== fresh.phone
+        ) {
+          userRef.current = fresh;
+          setUser(fresh);
+        }
       } catch (err) {
         handleApiAuthError(err);
       }

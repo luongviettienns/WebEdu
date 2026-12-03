@@ -60,12 +60,34 @@ export interface AssignmentSessionRow extends Omit<StudentAssignmentRowInput, 'a
   };
 }
 
+export interface SectionAudioAnchorSource {
+  id: string;
+  mediaAssetId: string | null;
+  maxListens: number | null;
+  mediaAsset?: { kind: MediaKind } | null;
+  questions?: ReadonlyArray<{ id: string }>;
+}
+
 export interface AssignmentAutosaveSummaryRow extends Omit<StudentAssignmentRowInput, 'assessment'> {
   assessment: {
     title: string;
     type: AssessmentType;
+    sections?: SectionAudioAnchorSource[];
     questions: Array<{ id: string; points: number }>;
   };
+}
+
+export function buildSectionAudioAnchorMaxMap(
+  sections: ReadonlyArray<SectionAudioAnchorSource> = [],
+  questions: ReadonlyArray<{ id: string; sectionId?: string | null }> = [],
+): Map<string, number | null> {
+  const map = new Map<string, number | null>();
+  for (const s of sections) {
+    if (!s.mediaAssetId || s.mediaAsset?.kind !== MediaKind.AUDIO) continue;
+    const anchorId = s.questions?.[0]?.id ?? questions.find((q) => q.sectionId === s.id)?.id;
+    if (anchorId) map.set(anchorId, s.maxListens ?? null);
+  }
+  return map;
 }
 
 export interface SubmissionAnswerRow {
@@ -102,6 +124,7 @@ export async function validateAndUpsertAnswers(
   existingAnswers: ReadonlyArray<{ questionId: string; audioPlayCount: number }>,
   items: ReadonlyArray<AutosaveAnswerItemDto>,
   totalQuestionCount = questions.length,
+  sectionAudioMaxByAnchorId?: ReadonlyMap<string, number | null>,
 ): Promise<Map<string, StudentAnswerPayload>> {
   const normalizedMap = new Map<string, StudentAnswerPayload>();
   if (items.length === 0) return normalizedMap;
@@ -136,11 +159,15 @@ export async function validateAndUpsertAnswers(
       item.audioPlayCount >= 0
         ? Math.max(currentAudio, item.audioPlayCount)
         : item.audioPlayCount;
+    const sectionAudioMax = sectionAudioMaxByAnchorId?.has(item.questionId)
+      ? sectionAudioMaxByAnchorId.get(item.questionId)
+      : undefined;
     const { normalizedPayload, nextAudioPlayCount } = answerPolicy.validateStudentAnswer(
       question,
       item.answerPayload,
       currentAudio,
       normalizedRequestedAudio,
+      sectionAudioMax,
     );
     const grade = evaluateQuestionAnswer(question, normalizedPayload);
     audioCountMap.set(item.questionId, nextAudioPlayCount);

@@ -81,10 +81,12 @@ function isDockerReady() {
 
 function hasPrebuiltImages() {
   try {
-    execFileSync('docker', ['image', 'inspect', 'webedu-backend', 'webedu-frontend'], {
-      stdio: 'ignore',
-    });
-    return true;
+    const out = execFileSync(
+      'docker',
+      ['compose', '-f', 'docker-compose.deploy.yml', 'images', '-q', 'backend', 'frontend'],
+      { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+    );
+    return out.trim().split(/\r?\n/).filter(Boolean).length >= 2;
   } catch {
     return false;
   }
@@ -171,13 +173,14 @@ async function cmdStart(forceBuild) {
     ).trim();
 
     if (userCount === '0') {
+      const dbPass = process.env.POSTGRES_PASSWORD || 'postgrespassword';
       console.log('DB deploy chưa có dữ liệu, đang seed tài khoản demo...');
       execFileSync('node', ['prisma/seed.mjs'], {
         cwd: path.join(ROOT, 'backend'),
         stdio: 'inherit',
         env: {
           ...process.env,
-          DATABASE_URL: `postgresql://postgres:postgrespassword@127.0.0.1:${postgresPort}/webedu?schema=public`,
+          DATABASE_URL: `postgresql://postgres:${encodeURIComponent(dbPass)}@127.0.0.1:${postgresPort}/webedu?schema=public`,
           NODE_ENV: 'development',
           ALLOW_TEST_DB_TRUNCATE: 'true',
         },

@@ -85,9 +85,9 @@ export function PortalRouteTransition({ mainRef, scrollRef }: PortalRouteTransit
       }, STUCK_SAFETY_MS);
     };
 
-    document.addEventListener('click', handleClick, true);
+    document.addEventListener('click', handleClick);
     return () => {
-      document.removeEventListener('click', handleClick, true);
+      document.removeEventListener('click', handleClick);
       clearSafety();
       barAnimRef.current?.cancel();
       mainAnimRef.current?.cancel();

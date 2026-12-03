@@ -5,6 +5,7 @@ import { persistMediaBytes, unlinkStoredFile } from '../../assessments/services/
 export const MAX_IMAGES_PER_MESSAGE = 4;
 export const MAX_SUPPORT_IMAGE_BYTES = 5 * 1024 * 1024;
 export const MAX_ATTACHMENTS_PER_TICKET = 30;
+export const MAX_MESSAGES_PER_TICKET = 200;
 export const MAX_OPEN_TICKETS_PER_SENDER = 10;
 
 export interface UploadedSupportFile {

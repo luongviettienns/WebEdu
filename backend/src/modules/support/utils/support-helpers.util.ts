@@ -1,9 +1,14 @@
-import { ForbiddenException, NotFoundException, StreamableFile } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+  StreamableFile,
+} from '@nestjs/common';
 import {
   NotificationType,
   type Prisma,
   type Role,
-  type SupportTicketStatus,
+  SupportTicketStatus,
 } from '@prisma/client';
 import type { AuthenticatedUser } from '../../../common/auth/auth.types.js';
 import type { PrismaService } from '../../../common/prisma/prisma.service.js';
@@ -11,7 +16,12 @@ import { openStoredFileStream } from '../../assessments/services/document-extrac
 import { NotificationDispatchService } from '../../notifications/services/notification-dispatch.service.js';
 import { buildNotificationContent } from '../../notifications/utils/notification-message.util.js';
 import { escapeLike, isSupportStaff, SUPPORT_MESSAGE_SELECT } from '../mappers/support.mapper.js';
-import type { PersistedSupportImage } from '../policies/support-security.policy.js';
+import {
+  MAX_ATTACHMENTS_PER_TICKET,
+  MAX_MESSAGES_PER_TICKET,
+  MAX_OPEN_TICKETS_PER_SENDER,
+  type PersistedSupportImage,
+} from '../policies/support-security.policy.js';
 
 export function buildSupportListWhere(params: {
   effectiveScope: 'mine' | 'inbox';
@@ -170,4 +180,81 @@ export async function openSupportAttachmentStream(
     length: opened.size,
     disposition: `inline; filename="support-image.${ext}"`,
   });
+}
+
+type SupportQuotaDb = Pick<
+  Prisma.TransactionClient,
+  'supportTicket' | 'supportAttachment' | 'supportMessage'
+>;
+
+export async function assertOpenTicketQuota(
+  db: Pick<Prisma.TransactionClient, 'supportTicket'>,
+  actorId: string,
+): Promise<void> {
+  const openCount = await db.supportTicket.count({
+    where: { senderId: actorId, status: SupportTicketStatus.OPEN },
+  });
+  if (openCount >= MAX_OPEN_TICKETS_PER_SENDER) {
+    throw new BadRequestException(
+      `Bạn đang có quá nhiều thư hỗ trợ chờ xử lý (tối đa ${MAX_OPEN_TICKETS_PER_SENDER} thư). Vui lòng đợi phản hồi hoặc nhắn tiếp trong thư cũ.`,
+    );
+  }
+}
+
+export async function lockSupportSenderTx(
+  tx: Prisma.TransactionClient,
+  userId: string,
+): Promise<void> {
+  await tx.$executeRaw`SELECT "id" FROM "users" WHERE "id" = ${userId} FOR UPDATE`;
+}
+
+export async function lockSupportTicketTx(
+  tx: Prisma.TransactionClient,
+  ticketId: string,
+): Promise<void> {
+  await tx.$executeRaw`SELECT "id" FROM "support_tickets" WHERE "id" = ${ticketId} FOR UPDATE`;
+}
+
+export async function loadAndCheckSupportReplyTarget(
+  db: SupportQuotaDb,
+  actor: AuthenticatedUser,
+  ticketId: string,
+  incomingAttachments: number,
+) {
+  const ticket = await db.supportTicket.findUnique({
+    where: { id: ticketId },
+    select: {
+      id: true,
+      senderId: true,
+      senderRole: true,
+      subject: true,
+      status: true,
+      sender: { select: { fullName: true } },
+    },
+  });
+  if (!ticket) throw new NotFoundException('Không tìm thấy thư hỗ trợ');
+
+  if (!isSupportStaff(actor) && ticket.senderId !== actor.id) {
+    throw new ForbiddenException('Bạn không có quyền phản hồi thư hỗ trợ này');
+  }
+
+  const msgCount = await db.supportMessage.count({ where: { ticketId: ticket.id } });
+  if (msgCount >= MAX_MESSAGES_PER_TICKET) {
+    throw new BadRequestException(
+      `Thư hỗ trợ đã đạt giới hạn tối đa ${MAX_MESSAGES_PER_TICKET} tin nhắn. Vui lòng tạo thư mới nếu cần hỗ trợ thêm.`,
+    );
+  }
+
+  if (incomingAttachments > 0) {
+    const existingAttachments = await db.supportAttachment.count({
+      where: { ticketId: ticket.id },
+    });
+    if (existingAttachments + incomingAttachments > MAX_ATTACHMENTS_PER_TICKET) {
+      throw new BadRequestException(
+        `Mỗi thư hỗ trợ chỉ lưu tối đa ${MAX_ATTACHMENTS_PER_TICKET} ảnh đính kèm`,
+      );
+    }
+  }
+
+  return ticket;
 }

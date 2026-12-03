@@ -30,6 +30,7 @@ function makeClient(server: Server, cookie: string) {
     get: (url: string) => auth(request(server).get(url)),
     post: (url: string) => auth(request(server).post(url)),
     patch: (url: string) => auth(request(server).patch(url)),
+    delete: (url: string) => auth(request(server).delete(url)),
   };
 }
 type Client = ReturnType<typeof makeClient>;
@@ -503,5 +504,32 @@ describe('Phase 9 Notifications In-App, 14 Academic Triggers & Zero-Leak E2E (Re
       where: { recipientId: studentBId, type: NotificationType.ASSIGNMENT_DUE_SOON },
     });
     expect(dueSoonBAfterReopen).toBe(2);
+
+    // 9. DELETE /notifications/read deletes only read items for actor and blocks SUPERADMIN
+    await superadminClient.delete('/api/v1/notifications/read').expect(403);
+    await harness.prisma.notification.create({
+      data: {
+        recipientId: studentBId,
+        type: NotificationType.STUDENT_ENROLLED,
+        title: 'Read Item',
+        body: 'Đã đọc xong',
+        linkPath: '/student/overview',
+        isRead: true,
+        readAt: new Date(),
+      },
+    });
+    const unreadCountBeforeDelete = await harness.prisma.notification.count({
+      where: { recipientId: studentBId, isRead: false },
+    });
+    const delReadRes = await studentBClient.delete('/api/v1/notifications/read').expect(200);
+    expect(delReadRes.body.deletedCount).toBeGreaterThanOrEqual(1);
+    const readCountAfterDelete = await harness.prisma.notification.count({
+      where: { recipientId: studentBId, isRead: true },
+    });
+    const unreadCountAfterDelete = await harness.prisma.notification.count({
+      where: { recipientId: studentBId, isRead: false },
+    });
+    expect(readCountAfterDelete).toBe(0);
+    expect(unreadCountAfterDelete).toBe(unreadCountBeforeDelete);
   });
 });

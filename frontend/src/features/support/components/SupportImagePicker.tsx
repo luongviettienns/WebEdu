@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import React, { useEffect, useId, useMemo, useRef } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import {
   MAX_SUPPORT_IMAGES_PER_MESSAGE,
   validateSupportImageSelection,
@@ -22,23 +22,26 @@ export function SupportImagePicker({
 }: SupportImagePickerProps) {
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
-
-  const previews = useMemo(
-    () =>
-      files.map((file) => ({
-        file,
-        url: URL.createObjectURL(file),
-      })),
-    [files],
-  );
+  const [previews, setPreviews] = useState<Array<{ file: File; url: string }>>([]);
 
   useEffect(() => {
+    let cancelled = false;
+    let created: Array<{ file: File; url: string }> = [];
+    queueMicrotask(() => {
+      if (cancelled) return;
+      created = files.map((file) => ({
+        file,
+        url: URL.createObjectURL(file),
+      }));
+      setPreviews(created);
+    });
     return () => {
-      for (const item of previews) {
+      cancelled = true;
+      for (const item of created) {
         URL.revokeObjectURL(item.url);
       }
     };
-  }, [previews]);
+  }, [files]);
 
   const handleFilesSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
     const incoming = Array.from(e.target.files ?? []);

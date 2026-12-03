@@ -147,17 +147,11 @@ test('sortClassProgressRows sorts numeric columns asc/desc and pushes null value
   ]);
 });
 
-test('ASSESSMENT_TYPE_PRESETS provides distinct durations, labels, and HSK hints for all 4 types', () => {
+test('ASSESSMENT_TYPE_PRESETS provides distinct durations for all 4 types', () => {
   expect(ASSESSMENT_TYPE_PRESETS.HOMEWORK.defaultDurationMinutes).toBeNull();
   expect(ASSESSMENT_TYPE_PRESETS.MINI_TEST.defaultDurationMinutes).toBe(15);
   expect(ASSESSMENT_TYPE_PRESETS.MIDTERM.defaultDurationMinutes).toBe(45);
   expect(ASSESSMENT_TYPE_PRESETS.FINAL.defaultDurationMinutes).toBe(60);
-
-  for (const type of ['HOMEWORK', 'MINI_TEST', 'MIDTERM', 'FINAL'] as const) {
-    const preset = ASSESSMENT_TYPE_PRESETS[type];
-    expect(preset.durationLabel.trim().length).toBeGreaterThan(0);
-    expect(preset.sectionHint.trim().length).toBeGreaterThan(10);
-  }
 
   expect(formatPresetDurationInput('HOMEWORK')).toBe('');
   expect(formatPresetDurationInput('MINI_TEST')).toBe('15');

@@ -60,5 +60,5 @@ export function usePendingEnrollmentCount(enabled: boolean): number {
     };
   }, [enabled]);
 
-  return count;
+  return enabled ? count : 0;
 }

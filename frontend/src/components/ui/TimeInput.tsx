@@ -52,9 +52,7 @@ export function TimeInput({
           return;
         }
         const parsed = parseVietnameseTimeTo24h(next);
-        if (parsed) {
-          onValueChange(parsed);
-        }
+        onValueChange(parsed ?? '');
       }}
       onBlur={(e) => {
         setFocused(false);

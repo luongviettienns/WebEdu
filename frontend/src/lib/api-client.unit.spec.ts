@@ -11,11 +11,8 @@ import {
   peekPortalCache,
 } from './api-client';
 import { clearCurrentUserCache, getCurrentUser } from '@/features/auth/api/auth.api';
-import { invalidateClassesCache, listClasses } from '@/features/classes/api/classes.api';
-import {
-  getAiGradingConfig,
-  invalidateAiGradingConfigCache,
-} from '@/features/system-settings/api/system-settings.api';
+import { listClasses } from '@/features/classes/api/classes.api';
+import { getAiGradingConfig } from '@/features/system-settings/api/system-settings.api';
 
 test.describe('API request dedupe & abort helper', () => {
   test('awaitWithAbort rejects immediately when caller aborts without rejecting the shared promise', async () => {
@@ -87,7 +84,7 @@ test.describe('API request dedupe & abort helper', () => {
     }) as typeof fetch;
 
     try {
-      invalidateClassesCache();
+      clearPortalReadCache();
       const c1 = new AbortController();
       const first = listClasses({}, { signal: c1.signal });
       c1.abort();
@@ -98,7 +95,7 @@ test.describe('API request dedupe & abort helper', () => {
       await expect(second).resolves.toEqual({ items: [], total: 0, page: 1, limit: 20 });
       expect(calls).toBe(1);
     } finally {
-      invalidateClassesCache();
+      clearPortalReadCache();
       globalThis.fetch = origFetch;
     }
   });
@@ -115,8 +112,7 @@ test.describe('API request dedupe & abort helper', () => {
     }) as typeof fetch;
 
     try {
-      invalidateClassesCache();
-      invalidateAiGradingConfigCache();
+      clearPortalReadCache();
       await Promise.all([
         listClasses({ limit: 100 }),
         listClasses({ limit: 100 }),
@@ -125,8 +121,7 @@ test.describe('API request dedupe & abort helper', () => {
       ]);
       expect(urls).toEqual(['/api/v1/classes?limit=100', '/api/v1/system-settings/ai-grading']);
     } finally {
-      invalidateClassesCache();
-      invalidateAiGradingConfigCache();
+      clearPortalReadCache();
       globalThis.fetch = origFetch;
     }
   });
@@ -307,5 +302,45 @@ test.describe('API request dedupe & abort helper', () => {
     expect(extractErrorMessage(new TypeError('Failed to fetch'))).toBe(
       'Không thể kết nối tới máy chủ. Vui lòng kiểm tra mạng và thử lại.',
     );
+  });
+
+  test('fetchPortalCached prevents slow older GET from overwriting newer fresh: true cache entry', async () => {
+    const origFetch = globalThis.fetch;
+    let resolveFirst!: (res: Response) => void;
+    let callIdx = 0;
+    globalThis.fetch = (() => {
+      callIdx += 1;
+      if (callIdx === 1) {
+        return new Promise<Response>((res) => {
+          resolveFirst = res;
+        });
+      }
+      return Promise.resolve(new Response(JSON.stringify({ version: 'new' }), { status: 200 }));
+    }) as typeof globalThis.fetch;
+
+    const hadWindow = Object.prototype.hasOwnProperty.call(globalThis, 'window');
+    const origWindow = (globalThis as { window?: unknown }).window;
+    Object.defineProperty(globalThis, 'window', { value: {}, configurable: true, writable: true });
+
+    try {
+      clearPortalReadCache();
+      const firstPromise = fetchPortalCached<{ version: string }>('/support/tickets');
+      const freshResult = await fetchPortalCached<{ version: string }>('/support/tickets', {
+        fresh: true,
+      });
+      expect(freshResult).toEqual({ version: 'new' });
+
+      resolveFirst(new Response(JSON.stringify({ version: 'stale' }), { status: 200 }));
+      await firstPromise;
+      expect(peekPortalCache('/support/tickets')).toEqual({ version: 'new' });
+    } finally {
+      clearPortalReadCache();
+      globalThis.fetch = origFetch;
+      if (!hadWindow) {
+        Reflect.deleteProperty(globalThis, 'window');
+      } else {
+        Object.defineProperty(globalThis, 'window', { value: origWindow, configurable: true, writable: true });
+      }
+    }
   });
 });

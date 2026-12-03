@@ -1,13 +1,11 @@
 import {
   AcademicLevel,
-  AttendanceStatus,
   EnrollmentStatus,
   SessionStatus,
   type AssessmentType,
 } from '@prisma/client';
 import { getAcademicLevelLabel } from '../../../common/academic/academic-level.util.js';
 import { formatIsoDateUtc, resolveVnToday } from '../../../common/utils/timezone.util.js';
-import type { AttendancePolicy } from '../../attendance/policies/attendance.policy.js';
 import type { ClassNextSessionDto } from '../../classes/classes.types.js';
 import { toClassNextSessionDto } from '../../classes/policies/class-session-lifecycle.util.js';
 import { getWeekdayVnLabel } from '../../schedules/policies/session-schedule.policy.js';
@@ -141,39 +139,4 @@ export function toAdminOverviewSessionDto(session: {
     status: session.status,
     isMakeup: session.isMakeup,
   };
-}
-
-export function computeAverageAttendanceRate(
-  records: ReadonlyArray<{
-    sessionId: string;
-    studentId: string;
-    status: AttendanceStatus;
-    session?: { status: SessionStatus; sessionDate: Date };
-  }>,
-  sessionById: ReadonlyMap<string, { status: SessionStatus; sessionDate: Date }>,
-  enrollmentsByStudent: ReadonlyMap<string, ReadonlyArray<{ enrolledDate: Date; leftDate: Date | null }>>,
-  attendancePolicy: AttendancePolicy,
-): number | null {
-  let presentCount = 0;
-  let markedCount = 0;
-
-  for (const record of records) {
-    const session = record.session ?? sessionById.get(record.sessionId);
-    if (!session || session.status !== SessionStatus.COMPLETED) continue;
-
-    const studentEnrollments = enrollmentsByStudent.get(record.studentId);
-    if (!studentEnrollments || studentEnrollments.length === 0) continue;
-
-    const eligible = studentEnrollments.some((enr) =>
-      attendancePolicy.isStudentEligibleForSessionDate(enr, session.sessionDate),
-    );
-    if (!eligible) continue;
-
-    markedCount += 1;
-    if (record.status === AttendanceStatus.PRESENT) {
-      presentCount += 1;
-    }
-  }
-
-  return markedCount > 0 ? Math.round((presentCount / markedCount) * 100) : null;
 }

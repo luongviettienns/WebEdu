@@ -120,7 +120,7 @@ export function useStudentExamSession(assignmentId: string, mode?: string | null
           ...request, timerClientId: clientId.current,
         });
         if (snapshotRef.current.session?.submission.id !== expectedId) return;
-        const updated = mergeAutosaveSessionQuestions(rawUpdated, snap.session!.questions);
+        const updated = mergeAutosaveSessionQuestions(rawUpdated, snap.session!.questions, snap.session!.sections);
         if (updated.submission.revision > snap.session!.submission.revision && request.answers.length) {
           pending.current = reconcilePendingAfterAutosave(pending.current, request.answers, updated, sameExamAnswer);
           conflict.current = false;

@@ -536,11 +536,13 @@ describe('ProgressModule Services (StudentProgressService, ClassProgressService,
   describe('AdminOverviewService', () => {
     let service: AdminOverviewService;
     let mockPrisma: Record<string, Record<string, ReturnType<typeof vi.fn>>>;
+    let mockQueryRaw: ReturnType<typeof vi.fn>;
 
     beforeEach(() => {
       const todayVn = resolveVnToday(new Date());
       const plus2Days = new Date(todayVn.getTime() + 2 * 86_400_000);
       const plus5Days = new Date(todayVn.getTime() + 5 * 86_400_000);
+      mockQueryRaw = vi.fn(async () => [{ classId: 'cls-1', presentCount: 1, markedCount: 2 }]);
 
       mockPrisma = {
         class: {
@@ -638,39 +640,12 @@ describe('ProgressModule Services (StudentProgressService, ClassProgressService,
             },
           ]),
         },
-        attendanceRecord: {
-          findMany: vi.fn(async () => [
-            // Eligible completed session records: 1 PRESENT, 1 ABSENT -> 50%
-            {
-              classId: 'cls-1',
-              sessionId: 'sess-done',
-              studentId: 'stu-1',
-              status: AttendanceStatus.PRESENT,
-              session: { status: SessionStatus.COMPLETED, sessionDate: new Date('2026-10-02T00:00:00.000Z') },
-            },
-            {
-              classId: 'cls-1',
-              sessionId: 'sess-done',
-              studentId: 'stu-2',
-              status: AttendanceStatus.ABSENT,
-              session: { status: SessionStatus.COMPLETED, sessionDate: new Date('2026-10-02T00:00:00.000Z') },
-            },
-            // Ineligible (session is SCHEDULED, not COMPLETED) -> ignored!
-            {
-              classId: 'cls-1',
-              sessionId: 'sess-sched',
-              studentId: 'stu-1',
-              status: AttendanceStatus.ABSENT,
-              session: { status: SessionStatus.SCHEDULED, sessionDate: plus2Days },
-            },
-          ]),
-        },
       };
 
-      service = new AdminOverviewService(
-        mockPrisma as unknown as PrismaService,
-        attendancePolicy,
-      );
+      service = new AdminOverviewService({
+        ...mockPrisma,
+        $queryRaw: mockQueryRaw,
+      } as unknown as PrismaService);
     });
 
     it('rejects non-ADMIN actors with ForbiddenException', async () => {
@@ -754,7 +729,7 @@ describe('ProgressModule Services (StudentProgressService, ClassProgressService,
           leftDate: new Date('2026-07-01T00:00:00.000Z'),
         },
       ]);
-      (mockPrisma.attendanceRecord as { findMany: ReturnType<typeof vi.fn> }).findMany.mockResolvedValueOnce([]);
+      mockQueryRaw.mockResolvedValueOnce([]);
 
       const res = await service.getOverview(adminActor, { includeEnded: true });
       expect(res.classes).toHaveLength(1);

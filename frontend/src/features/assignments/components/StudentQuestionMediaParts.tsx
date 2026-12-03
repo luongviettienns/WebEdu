@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   getAssignmentMediaUrl,
   type SanitizedOptionDto,
@@ -101,6 +101,8 @@ export function StudentAudioPlayerBox({
   onAudioPlay?: () => void;
 }) {
   const countedPlayRef = useRef(false);
+  const [activeQuestionId, setActiveQuestionId] = useState<string | null>(null);
+  const isPlayingActive = activeQuestionId === question.id;
 
   useEffect(() => {
     countedPlayRef.current = false;
@@ -129,25 +131,27 @@ export function StudentAudioPlayerBox({
           src={getAssignmentMediaUrl(assignmentId, question.mediaId, question.id)}
           className="w-full"
           onPlay={(e) => {
-            if (!readOnly && isLimitReached) {
+            if (!readOnly && isLimitReached && !countedPlayRef.current) {
               e.currentTarget.pause();
             }
           }}
           onPlaying={() => {
-            if (readOnly || isLimitReached) return;
+            if (readOnly || (isLimitReached && !countedPlayRef.current)) return;
             if (!countedPlayRef.current) {
               countedPlayRef.current = true;
+              setActiveQuestionId(question.id);
               onAudioPlay?.();
             }
           }}
           onEnded={() => {
             countedPlayRef.current = false;
+            setActiveQuestionId(null);
           }}
         />
       ) : (
         <p className="text-xs text-[var(--ink-3)]">Không có file âm thanh đính kèm.</p>
       )}
-      {!readOnly && isLimitReached ? (
+      {!readOnly && isLimitReached && !isPlayingActive ? (
         <p className="text-xs font-medium text-[var(--red-ink)]">
           Đã hết lượt nghe cho phép cho câu hỏi này.
         </p>

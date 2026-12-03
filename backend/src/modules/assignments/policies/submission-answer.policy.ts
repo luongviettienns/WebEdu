@@ -112,6 +112,7 @@ export class SubmissionAnswerPolicy {
     answerPayload: Record<string, unknown>,
     existingAudioPlayCount: number,
     requestedAudioPlayCount?: number,
+    sectionAudioMaxListens?: number | null,
   ): { normalizedPayload: StudentAnswerPayload; nextAudioPlayCount: number } {
     if (!isRecord(answerPayload)) throw new BadRequestException('Đáp án phải là object hợp lệ');
     const p = isRecord(question.payload) ? question.payload : {};
@@ -122,6 +123,7 @@ export class SubmissionAnswerPolicy {
         p,
         existingAudioPlayCount,
         requestedAudioPlayCount,
+        sectionAudioMaxListens,
       ),
     };
   }
@@ -135,6 +137,7 @@ export class SubmissionAnswerPolicy {
     payload: Record<string, unknown>,
     existingCount: number,
     requestedCount?: number,
+    sectionAudioMaxListens?: number | null,
   ): number {
     const nextCount = requestedCount ?? existingCount;
     if (!Number.isInteger(nextCount) || nextCount < 0) {
@@ -143,12 +146,20 @@ export class SubmissionAnswerPolicy {
     if (nextCount < existingCount) {
       throw new BadRequestException('Số lượt nghe không được nhỏ hơn số lượt đã ghi nhận');
     }
-    if (
+    if (sectionAudioMaxListens === null) {
+      return nextCount;
+    }
+    const payloadMax =
       (type === QuestionType.LISTENING || type === QuestionType.ESSAY) &&
       typeof payload.maxListens === 'number' &&
-      payload.maxListens > 0 &&
-      nextCount > payload.maxListens
-    ) {
+      payload.maxListens > 0
+        ? payload.maxListens
+        : null;
+    const effectiveMax =
+      typeof sectionAudioMaxListens === 'number' && sectionAudioMaxListens > 0
+        ? Math.max(payloadMax ?? 0, sectionAudioMaxListens)
+        : payloadMax;
+    if (effectiveMax !== null && nextCount > effectiveMax) {
       throw new BadRequestException('Đã hết lượt nghe cho phép');
     }
     return nextCount;

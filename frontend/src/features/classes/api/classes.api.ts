@@ -1,6 +1,5 @@
 import {
   buildQueryString,
-  clearPortalReadCache,
   fetchPortalCached,
   requestJson,
   type RequestOptions,
@@ -31,10 +30,6 @@ export function resolveSignal(
     return signalOrOptions;
   }
   return signalOrOptions.signal;
-}
-
-export function invalidateClassesCache(): void {
-  clearPortalReadCache();
 }
 
 export async function listClasses(
@@ -86,48 +81,40 @@ export async function getClassDetail(
 }
 
 export async function createClass(payload: CreateClassPayload): Promise<ClassItem> {
-  const created = await requestJson<ClassItem>('/classes', {
+  return requestJson<ClassItem>('/classes', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
-  invalidateClassesCache();
-  return created;
 }
 
 export async function updateClass(
   classId: string,
   payload: UpdateClassPayload,
 ): Promise<ClassItem> {
-  const updated = await requestJson<ClassItem>(`/classes/${encodeURIComponent(classId)}`, {
+  return requestJson<ClassItem>(`/classes/${encodeURIComponent(classId)}`, {
     method: 'PATCH',
     body: JSON.stringify(payload),
   });
-  invalidateClassesCache();
-  return updated;
 }
 
 export async function completeClass(
   classId: string,
   payload: CompleteClassPayload = {},
 ): Promise<ClassDetail> {
-  const completed = await requestJson<ClassDetail>(`/classes/${encodeURIComponent(classId)}/complete`, {
+  return requestJson<ClassDetail>(`/classes/${encodeURIComponent(classId)}/complete`, {
     method: 'POST',
     body: JSON.stringify(payload),
   });
-  invalidateClassesCache();
-  return completed;
 }
 
 export async function reopenClass(
   classId: string,
   payload?: ReopenClassPayload,
 ): Promise<ClassDetail> {
-  const reopened = await requestJson<ClassDetail>(`/classes/${encodeURIComponent(classId)}/reopen`, {
+  return requestJson<ClassDetail>(`/classes/${encodeURIComponent(classId)}/reopen`, {
     method: 'POST',
     body: JSON.stringify(payload ?? {}),
   });
-  invalidateClassesCache();
-  return reopened;
 }
 
 export async function previewClassSchedule(

@@ -1,7 +1,6 @@
 import {
   API_BASE_URL,
   buildQueryString,
-  clearPortalReadCache,
   fetchApi,
   fetchPortalCached,
   type RequestOptions,
@@ -257,10 +256,6 @@ export async function listAuditLogs(
   });
 }
 
-export function invalidateAiGradingConfigCache(): void {
-  clearPortalReadCache();
-}
-
 export async function getAiGradingConfig(
   options?: RequestOptions,
 ): Promise<AiGradingConfigResponse> {
@@ -276,12 +271,10 @@ export async function getAiGradingConfig(
 export async function updateAiGradingConfig(
   payload: UpdateAiGradingConfigPayload,
 ): Promise<AiGradingConfigResponse> {
-  const updated = await fetchApi<AiGradingConfigResponse>('/system-settings/ai-grading', {
+  return fetchApi<AiGradingConfigResponse>('/system-settings/ai-grading', {
     method: 'PUT',
     body: JSON.stringify(payload),
   });
-  invalidateAiGradingConfigCache();
-  return updated;
 }
 
 export async function testAiGradingConnection(

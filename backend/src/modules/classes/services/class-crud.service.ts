@@ -175,7 +175,10 @@ export class ClassCrudService {
           const hasEnrollments =
             (existing.enrollments?.length ?? 0) > 0 || (existing._count?.enrollments ?? 0) > 0;
           const hasAssignments = (await tx.classAssignment.count({ where: { classId } })) > 0;
-          if (hasEnrollments || existing.status === ClassStatus.ACTIVE || hasAssignments) {
+          const isStartedByDate =
+            existing.status === ClassStatus.UPCOMING &&
+            resolveOpenClassStatus(existing.startDate) === ClassStatus.ACTIVE;
+          if (hasEnrollments || existing.status === ClassStatus.ACTIVE || isStartedByDate || hasAssignments) {
             throw new BadRequestException(
               'Không thể đổi cấp độ lớp học khi lớp đã có học viên, bài tập được giao hoặc đang diễn ra',
             );

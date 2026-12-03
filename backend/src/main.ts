@@ -11,6 +11,7 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bodyParser: false,
   });
+  app.enableShutdownHooks();
 
   const configService = app.get(ConfigService);
   const trustProxy = configService.get<string>('TRUST_PROXY');
