@@ -3,11 +3,11 @@
 import React, { useMemo } from 'react';
 import type { LessonSessionItem } from '@/features/schedules/api/schedules.api';
 import {
-  formatShortDdMm,
   getCalendarEventClassName,
   SessionStatusBadge,
 } from '@/features/schedules/components/SessionStatusBadge';
 import type { CalendarViewMode } from '@/features/schedules/hooks/useCalendarSchedule';
+import { formatDateDdMmYyyy } from '@/lib/utils/date';
 import { formatTime24hToVietnamese, formatTimeRangeVietnamese } from '@/lib/utils/time';
 
 export interface ScheduleCalendarGridProps {
@@ -75,8 +75,8 @@ export function ScheduleCalendarGrid({
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[var(--ink-2)]">
           <span>
-            Tuần {weekIndex + 1}/6 ({formatShortDdMm(weekDays[0]!.toISOString().slice(0, 10))} –{' '}
-            {formatShortDdMm(weekDays[6]!.toISOString().slice(0, 10))})
+            Tuần {weekIndex + 1}/6 ({formatDateDdMmYyyy(weekDays[0]!.toISOString().slice(0, 10))} –{' '}
+            {formatDateDdMmYyyy(weekDays[6]!.toISOString().slice(0, 10))})
           </span>
           <div className="flex gap-1.5">
             {[0, 1, 2, 3, 4, 5].map((idx) => (
@@ -110,7 +110,7 @@ export function ScheduleCalendarGrid({
                   key={ymd}
                   className={`d${day.getUTCMonth() !== month ? ' out' : ''}${ymd === vnToday ? ' today' : ''}`}
                 >
-                  <div className="dn num">{formatShortDdMm(ymd)}</div>
+                  <div className="dn num">{formatDateDdMmYyyy(ymd)}</div>
                   {dayItems.map((s) => renderSessionButton(s, onSelectSession))}
                 </div>
               );
@@ -173,7 +173,7 @@ export function ScheduleCalendarGrid({
               <tr key={s.id} onClick={() => onSelectSession(s)} className="cursor-pointer hover:bg-[var(--hover)]">
                 <td className="num px-4 py-3 font-semibold">{s.sessionNumber ? `Buổi ${s.sessionNumber}` : 'Đã hủy'}</td>
                 <td className="num px-4 py-3">
-                  {s.weekdayLabel}, {formatShortDdMm(s.sessionDate)} · {formatTimeRangeVietnamese(s.startTime, s.endTime)}
+                  {s.weekdayLabel}, {formatDateDdMmYyyy(s.sessionDate)} · {formatTimeRangeVietnamese(s.startTime, s.endTime)}
                 </td>
                 <td className="px-4 py-3 font-semibold text-[var(--red)]">{s.classCode}</td>
                 <td className="px-4 py-3">{s.teacherName}</td>

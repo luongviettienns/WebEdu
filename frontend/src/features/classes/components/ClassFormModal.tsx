@@ -8,6 +8,7 @@ import { TeacherPicker } from '@/features/classes/components/TeacherPicker';
 import { useClassForm } from '@/features/classes/hooks/useClassForm';
 import { formatClassStatusLabel } from '@/features/classes/utils/schedule.util';
 import { ACADEMIC_LEVEL_OPTIONS, type AcademicLevel } from '@/lib/academic-level';
+import { formatDateDdMmYyyy } from '@/lib/utils/date';
 import { ConfirmDialog } from '@/features/common/components/ConfirmDialog';
 import { StatusTag } from '@/features/common/components/StatusTag';
 import {
@@ -178,7 +179,9 @@ function ClassFormModalContent({ mode, initialData, onClose, onSuccess }: ClassF
                   data-testid="expected-end-date"
                   className="rounded-lg border border-[var(--line)] bg-[var(--jade-soft)] px-3.5 py-2 text-sm font-semibold text-[var(--jade)] num"
                 >
-                  {derived.expectedEndDatePreview ?? 'Chưa đủ dữ liệu'}
+                  {derived.expectedEndDatePreview
+                    ? formatDateDdMmYyyy(derived.expectedEndDatePreview)
+                    : 'Chưa đủ dữ liệu'}
                 </div>
               </div>
             </div>

@@ -3,7 +3,8 @@
 import React, { useMemo, useState } from 'react';
 import type { AttendanceStatus, StudentMyAttendance } from '@/features/attendance/api/attendance.api';
 import { StatusTag, type StatusTagTone } from '@/features/common/components/StatusTag';
-import { formatShortDdMm, SessionStatusBadge } from '@/features/schedules/components/SessionStatusBadge';
+import { SessionStatusBadge } from '@/features/schedules/components/SessionStatusBadge';
+import { formatDateDdMmYyyy } from '@/lib/utils/date';
 
 type StudentSessionItem = StudentMyAttendance['sessions'][number];
 type SessionFilter = 'ALL' | 'UPCOMING' | 'ATTENTION';
@@ -79,7 +80,7 @@ export function StudentSessionsListTable({
             </div>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[var(--ink-2)]">
               <span className="num font-semibold text-[var(--ink)]">
-                {nextSession.weekdayLabel}, {formatShortDdMm(nextSession.sessionDate)} · {nextSession.startTime}–
+                {nextSession.weekdayLabel}, {formatDateDdMmYyyy(nextSession.sessionDate)} · {nextSession.startTime}–
                 {nextSession.endTime}
               </span>
               {classCode || teacherName ? (
@@ -187,7 +188,7 @@ export function StudentSessionsListTable({
                         </div>
                       </td>
                       <td className={`num px-4 py-2.5 whitespace-nowrap ${isCancelled ? 'text-[var(--ink-3)] line-through' : 'text-[var(--ink)]'}`}>
-                        {s.weekdayLabel}, {formatShortDdMm(s.sessionDate)}
+                        {s.weekdayLabel}, {formatDateDdMmYyyy(s.sessionDate)}
                       </td>
                       <td className="num px-4 py-2.5 whitespace-nowrap text-[var(--ink-2)]">{s.startTime}–{s.endTime}</td>
                       <td className="px-4 py-2.5 whitespace-nowrap"><SessionStatusBadge displayStatus={s.displayStatus} /></td>
@@ -199,7 +200,7 @@ export function StudentSessionsListTable({
                         <button
                           type="button"
                           onClick={() => onSelectSession(s)}
-                          aria-label={`Xem chi tiết ${s.sessionNumber !== null ? `Buổi ${s.sessionNumber}` : 'buổi học'} ngày ${formatShortDdMm(s.sessionDate)}`}
+                          aria-label={`Xem chi tiết ${s.sessionNumber !== null ? `Buổi ${s.sessionNumber}` : 'buổi học'} ngày ${formatDateDdMmYyyy(s.sessionDate)}`}
                           className="rounded-md border border-[var(--line-2)] bg-white px-2.5 py-1 text-xs font-semibold text-[var(--blue)] hover:bg-[var(--blue-soft)]"
                         >
                           Chi tiết

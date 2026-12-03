@@ -3,7 +3,8 @@
 import React from 'react';
 import { BaseDialog } from '@/features/common/components/BaseDialog';
 import type { LessonSessionItem } from '@/features/schedules/api/schedules.api';
-import { formatShortDdMm, SessionStatusBadge } from '@/features/schedules/components/SessionStatusBadge';
+import { SessionStatusBadge } from '@/features/schedules/components/SessionStatusBadge';
+import { formatDateDdMmYyyy } from '@/lib/utils/date';
 import { formatTimeRangeVietnamese } from '@/lib/utils/time';
 
 export interface SessionDetailModalProps {
@@ -15,16 +16,10 @@ export interface SessionDetailModalProps {
   onOpenCreateMakeup: (session: LessonSessionItem) => void;
 }
 
-function formatViDate(ymd: string): string {
-  const [y, m, d] = ymd.split('-');
-  if (!y || !m || !d) return ymd;
-  return `${d}/${m}/${y}`;
-}
-
 function renderSessionTypeLabel(session: LessonSessionItem): string {
   if (session.isMakeup) {
     if (session.makeupForSession) {
-      return `Học bù · Bù cho buổi ${formatShortDdMm(session.makeupForSession.sessionDate)}`;
+      return `Học bù · Bù cho buổi ${formatDateDdMmYyyy(session.makeupForSession.sessionDate)}`;
     }
     return 'Học bù';
   }
@@ -55,7 +50,7 @@ export function SessionDetailModal({
           <div className="flex items-center justify-between gap-3 py-2.5">
             <dt className="text-xs font-semibold text-[var(--ink-2)]">Ngày &amp; giờ học</dt>
             <dd className="num text-right font-semibold text-[var(--ink)]">
-              {session.weekdayLabel}, {formatViDate(session.sessionDate)} · {formatTimeRangeVietnamese(session.startTime, session.endTime)}
+              {session.weekdayLabel}, {formatDateDdMmYyyy(session.sessionDate)} · {formatTimeRangeVietnamese(session.startTime, session.endTime)}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-3 py-2.5">

@@ -9,16 +9,27 @@ import {
   type SessionMutationResult,
 } from '@/features/schedules/api/schedules.api';
 import { extractErrorMessage } from '@/lib/api-client';
+import { formatDateDdMmYyyy } from '@/lib/utils/date';
+import { getFarSessionDateWarning } from '@/features/schedules/utils/session-date-guard.util';
+import { FarSessionDateWarning } from '@/features/schedules/components/FarSessionDateWarning';
 
 export interface CancelSessionModalProps {
   session: LessonSessionItem;
+  classStartDate?: string | null;
+  classExpectedEndDate?: string | null;
   onClose: () => void;
   onSuccess: (result: SessionMutationResult) => void;
 }
 
 const PRESET_REASONS = ['Nghỉ lễ', 'Giáo viên bận', 'Trung tâm sắp xếp lại lịch', 'Khác'] as const;
 
-export function CancelSessionModal({ session, onClose, onSuccess }: CancelSessionModalProps) {
+export function CancelSessionModal({
+  session,
+  classStartDate,
+  classExpectedEndDate,
+  onClose,
+  onSuccess,
+}: CancelSessionModalProps) {
   const [preset, setPreset] = useState<string>('Nghỉ lễ');
   const [customReason, setCustomReason] = useState('');
   const [withMakeup, setWithMakeup] = useState(false);
@@ -26,8 +37,17 @@ export function CancelSessionModal({ session, onClose, onSuccess }: CancelSessio
   const [makeupStart, setMakeupStart] = useState(session.startTime);
   const [makeupEnd, setMakeupEnd] = useState(session.endTime);
   const [makeupTopic, setMakeupTopic] = useState(session.topic ?? '');
+  const [confirmFarMakeupDate, setConfirmFarMakeupDate] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  const farMakeupWarning = withMakeup
+    ? getFarSessionDateWarning(makeupDate, {
+        startDate: classStartDate,
+        expectedEndDate: classExpectedEndDate,
+        originalSessionDate: session.sessionDate,
+      })
+    : null;
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -38,6 +58,10 @@ export function CancelSessionModal({ session, onClose, onSuccess }: CancelSessio
     }
     if (withMakeup && (!makeupDate || !makeupStart || !makeupEnd || makeupEnd <= makeupStart)) {
       setError('Thông tin buổi học bù chưa hợp lệ (giờ kết thúc phải sau giờ bắt đầu).');
+      return;
+    }
+    if (farMakeupWarning && !confirmFarMakeupDate) {
+      setError('Vui lòng tích xác nhận ngày học bù nằm xa lịch dự kiến trước khi lưu.');
       return;
     }
 
@@ -66,7 +90,11 @@ export function CancelSessionModal({ session, onClose, onSuccess }: CancelSessio
   return (
     <BaseDialog
       eyebrow={`HỦY BUỔI HỌC · ${session.classCode}`}
-      title={session.sessionNumber ? `Hủy Buổi ${session.sessionNumber} (${session.sessionDate})` : 'Hủy buổi học'}
+      title={
+        session.sessionNumber
+          ? `Hủy Buổi ${session.sessionNumber} (${formatDateDdMmYyyy(session.sessionDate)})`
+          : 'Hủy buổi học'
+      }
       onClose={onClose}
       busy={submitting}
       maxWidthClass="max-w-md"
@@ -114,7 +142,10 @@ export function CancelSessionModal({ session, onClose, onSuccess }: CancelSessio
           <input
             type="checkbox"
             checked={withMakeup}
-            onChange={(e) => setWithMakeup(e.target.checked)}
+            onChange={(e) => {
+              setWithMakeup(e.target.checked);
+              setConfirmFarMakeupDate(false);
+            }}
             className="h-4 w-4 accent-[var(--red)]"
           />
           Tạo buổi học bù ngay sau khi hủy
@@ -124,17 +155,28 @@ export function CancelSessionModal({ session, onClose, onSuccess }: CancelSessio
           <div className="space-y-3 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3.5">
             <div>
               <label htmlFor="cancel-mk-date" className="mb-1 block text-xs font-semibold text-[var(--ink)]">
-                Ngày học bù
+                Ngày học bù ({formatDateDdMmYyyy(makeupDate)})
               </label>
               <input
                 id="cancel-mk-date"
                 type="date"
                 required
                 value={makeupDate}
-                onChange={(e) => setMakeupDate(e.target.value)}
+                onChange={(e) => {
+                  setMakeupDate(e.target.value);
+                  setConfirmFarMakeupDate(false);
+                }}
                 className="w-full rounded-lg border border-[var(--line-2)] bg-white px-3 py-1.5 text-sm"
               />
             </div>
+            {farMakeupWarning ? (
+              <FarSessionDateWarning
+                warning={farMakeupWarning}
+                sessionDate={makeupDate}
+                checked={confirmFarMakeupDate}
+                onChangeChecked={setConfirmFarMakeupDate}
+              />
+            ) : null}
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label htmlFor="cancel-mk-start" className="mb-1 block text-xs font-semibold text-[var(--ink)]">

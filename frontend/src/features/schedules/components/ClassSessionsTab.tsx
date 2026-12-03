@@ -12,7 +12,8 @@ import {
 } from '@/features/schedules/api/schedules.api';
 import { ClassSessionFilterBar } from '@/features/schedules/components/ClassSessionFilterBar';
 import { ClassSessionModals, type SessionTabModal } from '@/features/schedules/components/ClassSessionModals';
-import { formatShortDdMm, SessionStatusBadge } from '@/features/schedules/components/SessionStatusBadge';
+import { SessionStatusBadge } from '@/features/schedules/components/SessionStatusBadge';
+import { formatDateDdMmYyyy } from '@/lib/utils/date';
 import { formatTimeRangeVietnamese } from '@/lib/utils/time';
 import { extractErrorMessage } from '@/lib/api-client';
 
@@ -185,7 +186,7 @@ export function ClassSessionsTab({
                   </td>
                   <td className="num px-4 py-3">
                     <div>
-                      {s.weekdayLabel}, {formatShortDdMm(s.sessionDate)} · {formatTimeRangeVietnamese(s.startTime, s.endTime)}
+                      {s.weekdayLabel}, {formatDateDdMmYyyy(s.sessionDate)} · {formatTimeRangeVietnamese(s.startTime, s.endTime)}
                     </div>
                     {s.previousScheduleText ? <div className="text-[11px] text-[var(--amber)]">Cũ: {s.previousScheduleText}</div> : null}
                   </td>
@@ -234,7 +235,7 @@ export function ClassSessionsTab({
                   {log.previousText ? `${log.previousText} → ` : ''}
                   {log.newText} ({log.reason})
                 </div>
-                <span className="num text-[11px] text-[var(--ink-3)]">{log.createdAt.slice(0, 10)}</span>
+                <span className="num text-[11px] text-[var(--ink-3)]">{formatDateDdMmYyyy(log.createdAt)}</span>
               </li>
             ))}
           </ul>

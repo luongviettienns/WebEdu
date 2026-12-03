@@ -16,6 +16,7 @@ import {
 import {
   MAX_CLASS_TOTAL_SESSIONS,
   getTodayVnIsoDate,
+  hasClassScheduleRuleChanged,
   resolveOpenClassStatusByStartDate,
   validateClassFormInput,
 } from '@/features/classes/utils/schedule.util';
@@ -98,18 +99,28 @@ export function useClassForm({ mode, initialData, onSuccess }: UseClassFormArgs)
     parsedSessions >= 1 &&
     parsedSessions <= MAX_CLASS_TOTAL_SESSIONS;
 
-  const expectedEndDatePreview = isScheduleComplete
-    ? previewResult.expectedEndDate
-    : null;
-  const scheduleTextPreview = isScheduleComplete
-    ? previewResult.scheduleText
-    : 'Chưa chọn đầy đủ lịch học';
+  const isUnchangedEditRule =
+    mode === 'edit' &&
+    Boolean(
+      initialData &&
+        !hasClassScheduleRuleChanged(initialData, {
+          startDate: startDate.trim(),
+          parsedSessions,
+          scheduleDays,
+          scheduleStartTime,
+          scheduleEndTime,
+        }),
+    );
+
+  const expectedEndDatePreview = !isScheduleComplete
+    ? null
+    : isUnchangedEditRule ? (initialData?.expectedEndDate ?? null) : previewResult.expectedEndDate;
+  const scheduleTextPreview = !isScheduleComplete
+    ? 'Chưa chọn đầy đủ lịch học'
+    : isUnchangedEditRule ? (initialData?.scheduleText ?? previewResult.scheduleText) : previewResult.scheduleText;
 
   useEffect(() => {
-    if (!isScheduleComplete) {
-      return;
-    }
-
+    if (!isScheduleComplete || isUnchangedEditRule) return;
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
@@ -126,35 +137,16 @@ export function useClassForm({ mode, initialData, onSuccess }: UseClassFormArgs)
           { signal: controller.signal },
         );
         if (!controller.signal.aborted) {
-          setPreviewResult({
-            expectedEndDate: preview.expectedEndDate,
-            scheduleText: preview.scheduleText,
-          });
+          setPreviewResult({ expectedEndDate: preview.expectedEndDate, scheduleText: preview.scheduleText });
         }
       } catch {
         if (!controller.signal.aborted) {
-          setPreviewResult({
-            expectedEndDate: null,
-            scheduleText: 'Không thể tải xem trước lịch học',
-          });
+          setPreviewResult({ expectedEndDate: null, scheduleText: 'Không thể tải xem trước lịch học' });
         }
       }
     }, 80);
-
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [
-    isScheduleComplete,
-    parsedSessions,
-    scheduleDays,
-    scheduleStartTime,
-    scheduleEndTime,
-    startDate,
-    teacher?.id,
-    initialData?.id,
-  ]);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [isScheduleComplete, isUnchangedEditRule, initialData?.id, parsedSessions, scheduleDays, scheduleStartTime, scheduleEndTime, startDate, teacher?.id]);
 
   const setGrading = (patch: Partial<ClassGradingFormValues>) =>
     setGradingState((prev) => ({ ...prev, ...patch }));

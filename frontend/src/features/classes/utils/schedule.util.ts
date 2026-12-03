@@ -51,6 +51,36 @@ export function resolveOpenClassStatusByStartDate(
   return 'ACTIVE';
 }
 
+export function hasClassScheduleRuleChanged(
+  initial: {
+    startDate: string;
+    totalSessions: number;
+    scheduleDays: readonly number[];
+    scheduleStartTime: string;
+    scheduleEndTime: string;
+  },
+  current: {
+    startDate: string;
+    parsedSessions: number;
+    scheduleDays: readonly number[];
+    scheduleStartTime: string;
+    scheduleEndTime: string;
+  },
+): boolean {
+  if (
+    initial.startDate !== current.startDate ||
+    initial.totalSessions !== current.parsedSessions ||
+    initial.scheduleStartTime !== current.scheduleStartTime ||
+    initial.scheduleEndTime !== current.scheduleEndTime ||
+    initial.scheduleDays.length !== current.scheduleDays.length
+  ) {
+    return true;
+  }
+  const initDays = [...initial.scheduleDays].sort((a, b) => a - b);
+  const currDays = [...current.scheduleDays].sort((a, b) => a - b);
+  return initDays.some((day, idx) => day !== currDays[idx]);
+}
+
 export function validateClassFormInput(input: {
   code: string;
   level: string;

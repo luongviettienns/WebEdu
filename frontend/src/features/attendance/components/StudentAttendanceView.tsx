@@ -10,10 +10,10 @@ import { StudentSessionsListTable } from '@/features/attendance/components/Stude
 import { BaseDialog } from '@/features/common/components/BaseDialog';
 import { useWindowEventRefreshTick } from '@/features/common/hooks/useWindowEventRefreshTick';
 import { NOTIFICATIONS_CHANGED_EVENT } from '@/features/notifications/utils/notification-time.util';
-import { formatShortDdMm, SessionStatusBadge } from '@/features/schedules/components/SessionStatusBadge';
+import { SessionStatusBadge } from '@/features/schedules/components/SessionStatusBadge';
 import { getMonthGridBounds } from '@/features/schedules/hooks/useCalendarSchedule';
 import { extractErrorMessage, peekPortalCache } from '@/lib/api-client';
-import { getTodayVnIsoDate } from '@/lib/utils/date';
+import { formatDateDdMmYyyy, getTodayVnIsoDate } from '@/lib/utils/date';
 
 const STUDENT_ATTENDANCE_REFRESH_EVENTS = [NOTIFICATIONS_CHANGED_EVENT] as const;
 
@@ -256,7 +256,7 @@ export function StudentAttendanceView() {
               <div className="flex justify-between">
                 <span className="text-[var(--ink-2)]">Thời gian</span>
                 <strong className="num text-[var(--ink)]">
-                  {selectedSession.weekdayLabel}, {formatShortDdMm(selectedSession.sessionDate)} · {selectedSession.startTime}–
+                  {selectedSession.weekdayLabel}, {formatDateDdMmYyyy(selectedSession.sessionDate)} · {selectedSession.startTime}–
                   {selectedSession.endTime}
                 </strong>
               </div>

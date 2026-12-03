@@ -369,7 +369,7 @@ test.describe('Phase 6 — Assignment delivery, interactive exam runner & reopen
       `student-assignments-${testInfo.project.name}`,
     );
 
-    const studentCard = page.locator('article', { hasText: assessmentTitle });
+    const studentCard = page.locator('tr, article', { hasText: assessmentTitle });
     await expect(studentCard).toBeVisible();
     await studentCard.getByRole('link', { name: 'Làm bài' }).click();
     await expect(page).toHaveURL(/\/student\/assignments\/[^/?]+$/);
@@ -479,7 +479,7 @@ test.describe('Phase 6 — Assignment delivery, interactive exam runner & reopen
     await expect(page.getByLabel('Bài viết tự luận')).toBeDisabled();
 
     await page.goto('/student/assignments');
-    const submittedCard = page.locator('article', { hasText: assessmentTitle });
+    const submittedCard = page.locator('tr, article', { hasText: assessmentTitle });
     await expect(submittedCard.getByRole('link', { name: 'Xem bài nộp' })).toBeVisible();
     await expect(submittedCard.getByRole('button', { name: /Làm lại/i })).toHaveCount(0);
     await expect(submittedCard.getByRole('link', { name: /Làm lại/i })).toHaveCount(0);
@@ -525,12 +525,12 @@ test.describe('Phase 6 — Assignment delivery, interactive exam runner & reopen
     await logoutViaApi(page);
     await loginThroughUi(page, 'active.student@webedu.vn');
     await page.goto('/student/assignments');
-    const reopenedCard = page.locator('article', { hasText: assessmentTitle });
+    const reopenedCard = page.locator('tr, article', { hasText: assessmentTitle });
     await expect(reopenedCard.getByText('Đang làm dở')).toBeVisible();
-    await expect(reopenedCard.getByText(/Lần làm 2/)).toBeVisible();
-    await expect(reopenedCard.getByRole('link', { name: 'Tiếp tục làm bài' })).toBeVisible();
+    await expect(reopenedCard.getByText(/Lần 2/)).toBeVisible();
+    await expect(reopenedCard.getByRole('link', { name: 'Tiếp tục' })).toBeVisible();
     await expect(reopenedCard.getByText(/Học viên rớt mạng giữa chừng E2E/)).toHaveCount(0);
-    await reopenedCard.getByRole('link', { name: 'Tiếp tục làm bài' }).click();
+    await reopenedCard.getByRole('link', { name: 'Tiếp tục' }).click();
 
     await expect(page.getByText(/Lần làm 2/).first()).toBeVisible();
     await expect(page.getByText(/Học viên rớt mạng giữa chừng E2E/)).toHaveCount(0);
@@ -557,8 +557,8 @@ test.describe('Phase 6 — Assignment delivery, interactive exam runner & reopen
     await loginThroughUi(page, 'active.student@webedu.vn');
     await page.goto('/student/assignments');
     await page
-      .locator('article', { hasText: assessmentTitle })
-      .getByRole('link', { name: 'Tiếp tục làm bài' })
+      .locator('tr, article', { hasText: assessmentTitle })
+      .getByRole('link', { name: 'Tiếp tục' })
       .click();
     await page.getByRole('button', { name: /Câu 2\b/i }).click();
     await expect(page.getByLabel('Câu trả lời điền từ')).toHaveValue('您好');
@@ -666,7 +666,7 @@ test.describe('Phase 6 — Assignment delivery, interactive exam runner & reopen
     await logoutViaApi(page);
     await loginThroughUi(page, 'active.student@webedu.vn');
     await page.goto('/student/assignments');
-    const listeningCard = page.locator('article', { hasText: assessmentTitle });
+    const listeningCard = page.locator('tr, article', { hasText: assessmentTitle });
     await expect(listeningCard).toBeVisible();
     await listeningCard.getByRole('link', { name: 'Làm bài' }).click();
 

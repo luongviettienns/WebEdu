@@ -5,6 +5,7 @@ import { getSessionAttendanceSheet, saveSessionAttendance, type AttendanceStatus
 import { SessionAttendanceRosterList, type AttendanceDraft } from '@/features/attendance/components/SessionAttendanceRosterList';
 import { BaseDialog } from '@/features/common/components/BaseDialog';
 import { extractErrorMessage } from '@/lib/api-client';
+import { formatDateDdMmYyyy } from '@/lib/utils/date';
 
 export interface SessionAttendanceModalProps {
   sessionId: string;
@@ -141,7 +142,7 @@ export function SessionAttendanceModal({ sessionId, onClose, onSaved }: SessionA
                 {sheet.session.teacherName}
               </div>
               <div className="num">
-                {sheet.session.weekdayLabel}, {sheet.session.sessionDate} · {sheet.session.startTime}–
+                {sheet.session.weekdayLabel}, {formatDateDdMmYyyy(sheet.session.sessionDate)} · {sheet.session.startTime}–
                 {sheet.session.endTime} · Hạn GV sửa:{' '}
                 <strong>{sheet.session.teacherEditDeadline} (GMT+7)</strong>
               </div>

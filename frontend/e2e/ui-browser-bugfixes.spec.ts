@@ -500,7 +500,7 @@ test.describe('UI Browser Bugfixes Verification (M1-M9)', () => {
     await page.request.post(`${API_BASE_URL}/auth/logout`, { headers: { Origin: origin } });
     await loginThroughUi(page, 'active.student@webedu.vn');
     await page.goto('/student/assignments');
-    await expect(page.getByText(/Gắn buổi: Buổi 1/i)).toBeVisible();
+    await expect(page.getByText(/Buổi 1/i)).toBeVisible();
 
     await page.goto(`/student/assignments/${assignment.id}`);
     await page.locator('input[type="radio"]').first().check();

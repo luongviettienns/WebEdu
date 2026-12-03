@@ -34,9 +34,3 @@ export function getCalendarEventClassName(displayStatus: SessionDisplayStatus): 
       return 'ev plan';
   }
 }
-
-export function formatShortDdMm(ymd: string): string {
-  const parts = ymd.split('-');
-  if (parts.length !== 3) return ymd;
-  return `${parts[2]}/${parts[1]}`;
-}

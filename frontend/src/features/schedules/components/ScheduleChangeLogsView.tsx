@@ -10,6 +10,7 @@ import {
   type SessionChangeLogItem,
 } from '@/features/schedules/api/schedules.api';
 import { extractErrorMessage, peekPortalCache } from '@/lib/api-client';
+import { formatDateTimeVn } from '@/lib/utils/date';
 
 const ACTION_OPTIONS: Array<{ value: '' | SessionChangeAction; label: string }> = [
   { value: '', label: 'Tất cả hành động' },
@@ -187,7 +188,7 @@ export function ScheduleChangeLogsView({
               ) : (
                 items.map((log) => (
                   <tr key={log.id} className="hover:bg-[var(--hover)]">
-                    <td className="num px-4 py-3 text-[var(--ink-2)]">{log.createdAt.replace('T', ' ').slice(0, 16)}</td>
+                    <td className="num px-4 py-3 text-[var(--ink-2)]">{formatDateTimeVn(log.createdAt)}</td>
                     <td className="px-4 py-3 font-semibold text-[var(--red)]">
                       {log.classCode}
                       {log.sessionNumber ? ` · B${log.sessionNumber}` : ''}

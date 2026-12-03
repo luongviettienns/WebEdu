@@ -7,8 +7,8 @@ import {
   type ClassAttendanceMatrix,
 } from '@/features/attendance/api/attendance.api';
 import { SessionAttendanceModal } from '@/features/attendance/components/SessionAttendanceModal';
-import { formatShortDdMm } from '@/features/schedules/components/SessionStatusBadge';
 import { extractErrorMessage } from '@/lib/api-client';
+import { formatDateDdMmYyyy } from '@/lib/utils/date';
 
 export interface ClassAttendanceMatrixTabProps {
   classId: string;
@@ -118,16 +118,16 @@ export function ClassAttendanceMatrixTab({
                       <button
                         type="button"
                         onClick={() => setActiveSessionId(s.id)}
-                        title={`Mở điểm danh ${s.sessionNumber ? `Buổi ${s.sessionNumber}` : ''} (${s.sessionDate})`}
+                        title={`Mở điểm danh ${s.sessionNumber ? `Buổi ${s.sessionNumber}` : ''} (${formatDateDdMmYyyy(s.sessionDate)})`}
                         className="rounded px-1 py-0.5 hover:bg-[var(--hover)] hover:text-[var(--red)]"
                       >
                         <div className="num font-bold">{s.sessionNumber ? `B${s.sessionNumber}` : 'Hủy'}</div>
-                        <div className="num text-[10px] font-normal text-[var(--ink-3)]">{formatShortDdMm(s.sessionDate)}</div>
+                        <div className="num whitespace-nowrap text-[10px] font-normal text-[var(--ink-3)]">{formatDateDdMmYyyy(s.sessionDate)}</div>
                       </button>
                     ) : (
                       <div>
                         <div className="num font-bold">{s.sessionNumber ? `B${s.sessionNumber}` : 'Hủy'}</div>
-                        <div className="num text-[10px] font-normal text-[var(--ink-3)]">{formatShortDdMm(s.sessionDate)}</div>
+                        <div className="num whitespace-nowrap text-[10px] font-normal text-[var(--ink-3)]">{formatDateDdMmYyyy(s.sessionDate)}</div>
                       </div>
                     )}
                   </th>

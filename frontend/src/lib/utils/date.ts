@@ -71,6 +71,10 @@ export function formatDateDdMmYyyy(isoDateOrTimestamp?: string | null): string {
     return '—';
   }
   const trimmed = isoDateOrTimestamp.trim();
+  const dmyMatch = /^(\d{2}\/\d{2}\/\d{4})(?:$|\s)/.exec(trimmed);
+  if (dmyMatch) {
+    return dmyMatch[1]!;
+  }
   if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
     const [yyyy, mm, dd] = trimmed.split('-');
     return `${dd}/${mm}/${yyyy}`;
@@ -97,7 +101,11 @@ export function formatDateTimeVn(
   if (!isoTimestamp) {
     return '—';
   }
-  const dateObj = new Date(isoTimestamp);
+  const trimmed = isoTimestamp.trim();
+  if (/^\d{2}\/\d{2}\/\d{4}\s+\d{2}:\d{2}(?::\d{2})?$/.test(trimmed)) {
+    return includeSeconds ? trimmed : trimmed.slice(0, 16);
+  }
+  const dateObj = new Date(trimmed);
   if (Number.isNaN(dateObj.getTime())) {
     return isoTimestamp;
   }

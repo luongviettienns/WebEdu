@@ -10,11 +10,16 @@ import {
   type SessionMutationResult,
 } from '@/features/schedules/api/schedules.api';
 import { extractErrorMessage } from '@/lib/api-client';
+import { formatDateDdMmYyyy } from '@/lib/utils/date';
+import { getFarSessionDateWarning } from '@/features/schedules/utils/session-date-guard.util';
+import { FarSessionDateWarning } from '@/features/schedules/components/FarSessionDateWarning';
 
 export interface MakeupAndManualSessionModalProps {
   mode: 'manual' | 'makeup';
   classId: string;
   classCode: string;
+  classStartDate?: string | null;
+  classExpectedEndDate?: string | null;
   defaultDate: string;
   defaultStartTime: string;
   defaultEndTime: string;
@@ -27,6 +32,8 @@ export function MakeupAndManualSessionModal({
   mode,
   classId,
   classCode,
+  classStartDate,
+  classExpectedEndDate,
   defaultDate,
   defaultStartTime,
   defaultEndTime,
@@ -39,15 +46,25 @@ export function MakeupAndManualSessionModal({
   const [endTime, setEndTime] = useState(cancelledSession?.endTime ?? defaultEndTime);
   const [topic, setTopic] = useState(cancelledSession?.topic ?? '');
   const [reason, setReason] = useState('');
+  const [confirmFarDate, setConfirmFarDate] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
   const isMakeup = mode === 'makeup';
+  const farDateWarning = getFarSessionDateWarning(sessionDate, {
+    startDate: classStartDate,
+    expectedEndDate: classExpectedEndDate,
+    originalSessionDate: cancelledSession?.sessionDate,
+  });
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (!sessionDate || !startTime || !endTime || endTime <= startTime) {
       setError('Vui lòng chọn ngày và khung giờ hợp lệ (giờ kết thúc phải sau giờ bắt đầu).');
+      return;
+    }
+    if (farDateWarning && !confirmFarDate) {
+      setError('Vui lòng tích xác nhận ngày học nằm xa lịch dự kiến trước khi lưu.');
       return;
     }
 
@@ -88,24 +105,36 @@ export function MakeupAndManualSessionModal({
       <form onSubmit={handleSubmit} className="space-y-4 text-sm">
         {isMakeup && cancelledSession ? (
           <div className="rounded-lg border border-[var(--blue)]/30 bg-[var(--blue-soft)] px-3.5 py-2.5 text-xs text-[var(--blue)]">
-            Bù cho buổi đã hủy ngày <strong className="num">{cancelledSession.sessionDate}</strong> (
+            Bù cho buổi đã hủy ngày <strong className="num">{formatDateDdMmYyyy(cancelledSession.sessionDate)}</strong> (
             {cancelledSession.cancelReason || 'Không có ghi chú'})
           </div>
         ) : null}
 
         <div>
           <label htmlFor="session-slot-date" className="mb-1 block text-xs font-semibold text-[var(--ink)]">
-            Ngày học <span className="text-[var(--red)]">*</span>
+            Ngày học ({formatDateDdMmYyyy(sessionDate)}) <span className="text-[var(--red)]">*</span>
           </label>
           <input
             id="session-slot-date"
             type="date"
             required
             value={sessionDate}
-            onChange={(e) => setSessionDate(e.target.value)}
+            onChange={(e) => {
+              setSessionDate(e.target.value);
+              setConfirmFarDate(false);
+            }}
             className="w-full rounded-lg border border-[var(--line-2)] bg-white px-3 py-2 text-sm text-[var(--ink)]"
           />
         </div>
+
+        {farDateWarning ? (
+          <FarSessionDateWarning
+            warning={farDateWarning}
+            sessionDate={sessionDate}
+            checked={confirmFarDate}
+            onChangeChecked={setConfirmFarDate}
+          />
+        ) : null}
 
         <div className="grid grid-cols-2 gap-3">
           <div>

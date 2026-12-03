@@ -10,21 +10,39 @@ import {
   type SessionMutationResult,
 } from '@/features/schedules/api/schedules.api';
 import { extractErrorMessage } from '@/lib/api-client';
+import { formatDateDdMmYyyy } from '@/lib/utils/date';
+import { getFarSessionDateWarning } from '@/features/schedules/utils/session-date-guard.util';
+import { FarSessionDateWarning } from '@/features/schedules/components/FarSessionDateWarning';
 
 export interface RescheduleSessionModalProps {
   session: LessonSessionItem;
+  classStartDate?: string | null;
+  classExpectedEndDate?: string | null;
   onClose: () => void;
   onSuccess: (result: SessionMutationResult) => void;
 }
 
-export function RescheduleSessionModal({ session, onClose, onSuccess }: RescheduleSessionModalProps) {
+export function RescheduleSessionModal({
+  session,
+  classStartDate,
+  classExpectedEndDate,
+  onClose,
+  onSuccess,
+}: RescheduleSessionModalProps) {
   const [sessionDate, setSessionDate] = useState(session.sessionDate);
   const [startTime, setStartTime] = useState(session.startTime);
   const [endTime, setEndTime] = useState(session.endTime);
   const [topic, setTopic] = useState(session.topic ?? '');
   const [reason, setReason] = useState('');
+  const [confirmFarDate, setConfirmFarDate] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  const farDateWarning = getFarSessionDateWarning(sessionDate, {
+    startDate: classStartDate,
+    expectedEndDate: classExpectedEndDate,
+    originalSessionDate: session.sessionDate,
+  });
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -38,6 +56,10 @@ export function RescheduleSessionModal({ session, onClose, onSuccess }: Reschedu
     }
     if (!reason.trim()) {
       setError('Vui lòng nhập lý do đổi lịch để lưu nhật ký kiểm toán.');
+      return;
+    }
+    if (farDateWarning && !confirmFarDate) {
+      setError('Vui lòng tích xác nhận ngày học nằm xa lịch dự kiến trước khi lưu.');
       return;
     }
 
@@ -71,23 +93,35 @@ export function RescheduleSessionModal({ session, onClose, onSuccess }: Reschedu
         <div className="rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3.5 py-2.5 text-xs text-[var(--ink-2)]">
           Lịch hiện tại:{' '}
           <strong className="num text-[var(--ink)]">
-            {session.weekdayLabel}, {session.sessionDate} · {formatTimeRangeVietnamese(session.startTime, session.endTime)}
+            {session.weekdayLabel}, {formatDateDdMmYyyy(session.sessionDate)} · {formatTimeRangeVietnamese(session.startTime, session.endTime)}
           </strong>
         </div>
 
         <div>
           <label htmlFor="reschedule-date" className="mb-1 block text-xs font-semibold text-[var(--ink)]">
-            Ngày học mới <span className="text-[var(--red)]">*</span>
+            Ngày học mới ({formatDateDdMmYyyy(sessionDate)}) <span className="text-[var(--red)]">*</span>
           </label>
           <input
             id="reschedule-date"
             type="date"
             required
             value={sessionDate}
-            onChange={(e) => setSessionDate(e.target.value)}
+            onChange={(e) => {
+              setSessionDate(e.target.value);
+              setConfirmFarDate(false);
+            }}
             className="w-full rounded-lg border border-[var(--line-2)] bg-white px-3 py-2 text-sm text-[var(--ink)]"
           />
         </div>
+
+        {farDateWarning ? (
+          <FarSessionDateWarning
+            warning={farDateWarning}
+            sessionDate={sessionDate}
+            checked={confirmFarDate}
+            onChangeChecked={setConfirmFarDate}
+          />
+        ) : null}
 
         <div className="grid grid-cols-2 gap-3">
           <div>

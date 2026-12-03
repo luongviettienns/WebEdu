@@ -1,7 +1,12 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { ClassStatus, Prisma, SessionChangeAction, SessionStatus, SessionType } from '@prisma/client';
 import type { AuthenticatedUser } from '../../../common/auth/auth.types.js';
-import { formatIsoDateUtc, resolveVnCalendarDateForDb, resolveVnToday } from '../../../common/utils/timezone.util.js';
+import {
+  formatDateVn,
+  formatIsoDateUtc,
+  resolveVnCalendarDateForDb,
+  resolveVnToday,
+} from '../../../common/utils/timezone.util.js';
 import { assertValidTimeRange } from '../../classes/policies/class-schedule.util.js';
 import type { PrismaService } from '../../../common/prisma/prisma.service.js';
 import type { SessionDisplayStatus } from '../schedules.types.js';
@@ -97,7 +102,7 @@ export async function assertNoSameClassSessionConflict(
   if (clash) {
     const label = clash.sessionNumber ? `Buổi ${clash.sessionNumber}` : 'buổi học khác';
     throw new ConflictException(
-      `Trùng lịch với ${label} (${clash.startTime}–${clash.endTime} ngày ${formatIsoDateUtc(sessionDate)})`,
+      `Trùng lịch với ${label} (${clash.startTime}–${clash.endTime} ngày ${formatDateVn(sessionDate)})`,
     );
   }
 }
@@ -206,7 +211,7 @@ export async function insertMakeupSessionInsideTx(
       newEndTime: endTime,
       reason:
         customReason?.trim() ||
-        `Tạo buổi học bù thay thế buổi hủy ngày ${formatIsoDateUtc(cancelledTarget.sessionDate)}`,
+        `Tạo buổi học bù thay thế buổi hủy ngày ${formatDateVn(cancelledTarget.sessionDate)}`,
     },
   });
 

@@ -97,8 +97,8 @@ const ACTION_LABELS: Record<SessionChangeAction, string> = {
 function formatSlotText(date: Date | null, start: string | null, end: string | null): string | null {
   if (!date) return null;
   const wd = getWeekdayVnLabel(date);
-  const ddmm = formatDateVn(date).slice(0, 5);
-  return start && end ? `${wd} ${ddmm} ${start}–${end}` : `${wd} ${ddmm}`;
+  const dateText = formatDateVn(date);
+  return start && end ? `${wd} ${dateText} ${start}–${end}` : `${wd} ${dateText}`;
 }
 
 export function toLessonSessionItemDto(

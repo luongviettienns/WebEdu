@@ -52,6 +52,8 @@ export function ClassSessionModals({
     return (
       <RescheduleSessionModal
         session={modal.session}
+        classStartDate={detail.startDate}
+        classExpectedEndDate={detail.expectedEndDate}
         onClose={close}
         onSuccess={(res) => onSuccess('Đã đổi lịch buổi học thành công.', res)}
       />
@@ -61,6 +63,8 @@ export function ClassSessionModals({
     return (
       <CancelSessionModal
         session={modal.session}
+        classStartDate={detail.startDate}
+        classExpectedEndDate={detail.expectedEndDate}
         onClose={close}
         onSuccess={(res) => onSuccess('Đã hủy buổi học thành công.', res)}
       />
@@ -72,6 +76,8 @@ export function ClassSessionModals({
         mode="makeup"
         classId={detail.id}
         classCode={detail.code}
+        classStartDate={detail.startDate}
+        classExpectedEndDate={detail.expectedEndDate}
         defaultDate={modal.session.sessionDate}
         defaultStartTime={modal.session.startTime}
         defaultEndTime={modal.session.endTime}
@@ -87,6 +93,8 @@ export function ClassSessionModals({
         mode="manual"
         classId={detail.id}
         classCode={detail.code}
+        classStartDate={detail.startDate}
+        classExpectedEndDate={detail.expectedEndDate}
         defaultDate={detail.expectedEndDate ?? detail.startDate}
         defaultStartTime={detail.scheduleStartTime}
         defaultEndTime={detail.scheduleEndTime}

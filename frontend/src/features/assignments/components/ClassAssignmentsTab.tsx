@@ -97,8 +97,8 @@ export function ClassAssignmentsTab({
               <th className="px-4 py-3">Tên bài</th>
               <th className="px-4 py-3">Loại</th>
               <th className="px-4 py-3">Hạn nộp</th>
-              <th className="px-4 py-3">Thời lượng</th>
-              <th className="px-4 py-3">Quy mô</th>
+              <th className="px-4 py-3">Thời gian làm bài</th>
+              <th className="px-4 py-3">Điểm tối đa</th>
               <th className="px-4 py-3">Tiến độ lớp</th>
               <th className="px-4 py-3 text-right">Thao tác</th>
             </tr>
@@ -145,7 +145,7 @@ export function ClassAssignmentsTab({
                         : 'Không giới hạn'}
                     </td>
                     <td className="num px-4 py-3 text-xs text-[var(--ink-2)]">
-                      {item.questionCount} câu · {item.totalPoints} điểm
+                      {item.totalPoints} điểm
                     </td>
                     <td className="px-4 py-3">
                       {stats ? (
