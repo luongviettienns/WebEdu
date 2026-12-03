@@ -44,6 +44,7 @@ const TEACHER_ASSESSMENT_ITEM: NavItem = {
 
 interface AdminSectionOptions {
   pendingCount: number;
+  openSupportCount: number;
   includeSuperadmin: boolean;
   includeAdminOnly: boolean;
   includeAssessments: boolean;
@@ -53,6 +54,7 @@ interface AdminSectionOptions {
 /** Builds the shared admin/superadmin primary section without duplicating item definitions. */
 function buildAdminSectionItems({
   pendingCount,
+  openSupportCount,
   includeSuperadmin,
   includeAdminOnly,
   includeAssessments,
@@ -78,6 +80,12 @@ function buildAdminSectionItems({
       : []),
     { href: '/admin/schedule-logs', label: 'Nhật ký đổi lịch', han: '日志' },
     { href: '/admin/teachers', label: 'Giáo viên', han: '教师' },
+    {
+      href: '/admin/support',
+      label: 'Hộp thư hỗ trợ',
+      han: '支持',
+      badge: openSupportCount,
+    },
     ...(includeAssessments ? [TEACHER_ASSESSMENT_ITEM] : []),
     ...(includeTeacherPersonal ? [TEACHER_OVERVIEW_ITEM, TEACHER_CLASS_ITEM, TEACHER_SCHEDULE_ITEM] : []),
   ];
@@ -95,10 +103,13 @@ function createStudentStudyGroup(): NavGroup {
   };
 }
 
-function createAccountGroup(): NavGroup {
+function createAccountGroup(includeSupport: boolean): NavGroup {
   return {
     title: 'TÀI KHOẢN',
-    items: [{ href: '/profile', label: 'Hồ sơ cá nhân', han: '个人' }],
+    items: [
+      { href: '/profile', label: 'Hồ sơ cá nhân', han: '个人' },
+      ...(includeSupport ? [{ href: '/support', label: 'Gửi thư hỗ trợ', han: '支持' }] : []),
+    ],
   };
 }
 
@@ -106,11 +117,12 @@ function createAccountGroup(): NavGroup {
 function appendStudentAndAccountGroups(
   primaryGroups: NavGroup[],
   includeStudentGroup: boolean,
+  includeSupportLink: boolean,
 ): NavGroup[] {
   return [
     ...primaryGroups,
     ...(includeStudentGroup ? [createStudentStudyGroup()] : []),
-    createAccountGroup(),
+    createAccountGroup(includeSupportLink),
   ];
 }
 
@@ -128,10 +140,12 @@ export function getGroupedNavLinks(
   role: Role | undefined,
   assignedRoles: readonly Role[] | undefined,
   pendingCount: number,
+  openSupportCount = 0,
 ): NavGroup[] {
   const hasAdminRole = Boolean(assignedRoles?.includes('ADMIN'));
   const hasTeacherRole = Boolean(assignedRoles?.includes('TEACHER'));
   const hasStudentRole = Boolean(assignedRoles?.includes('STUDENT'));
+  const canSendSupport = hasStudentRole || hasTeacherRole;
 
   switch (role) {
     case 'SUPERADMIN':
@@ -141,6 +155,7 @@ export function getGroupedNavLinks(
             title: 'HỆ THỐNG',
             items: buildAdminSectionItems({
               pendingCount,
+              openSupportCount,
               includeSuperadmin: true,
               includeAdminOnly: hasAdminRole,
               includeAssessments: hasAdminRole || hasTeacherRole,
@@ -149,6 +164,7 @@ export function getGroupedNavLinks(
           },
         ],
         hasStudentRole,
+        canSendSupport,
       );
 
     case 'ADMIN':
@@ -158,6 +174,7 @@ export function getGroupedNavLinks(
             title: 'VẬN HÀNH & DANH MỤC',
             items: buildAdminSectionItems({
               pendingCount,
+              openSupportCount,
               includeSuperadmin: false,
               includeAdminOnly: true,
               includeAssessments: true,
@@ -165,6 +182,7 @@ export function getGroupedNavLinks(
             }),
           },
         ],
+        hasStudentRole,
         hasStudentRole,
       );
 
@@ -177,11 +195,12 @@ export function getGroupedNavLinks(
           },
         ],
         hasStudentRole,
+        true,
       );
 
     case 'STUDENT':
     default:
-      return appendStudentAndAccountGroups([], true);
+      return appendStudentAndAccountGroups([], true, true);
   }
 }
 

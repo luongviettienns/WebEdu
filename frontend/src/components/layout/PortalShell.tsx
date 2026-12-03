@@ -14,6 +14,7 @@ import { PortalSessionContext, usePortalIdentity, type PortalSessionState } from
 import { IdleTimeoutWarningModal } from '@/features/auth/components/IdleTimeoutWarningModal';
 import { useIdleTimeout } from '@/features/auth/hooks/useIdleTimeout';
 import { usePendingEnrollmentCount } from '@/features/students/hooks/usePendingEnrollmentCount';
+import { useOpenSupportCount } from '@/features/support/hooks/useOpenSupportCount';
 import { PortalSidebar } from './PortalSidebar';
 import { PortalTopbar } from './PortalTopbar';
 import { MobileNavDrawer } from './MobileNavDrawer';
@@ -125,10 +126,12 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
         };
 
   const hasAdminRole = Boolean(user?.roles?.includes('ADMIN'));
+  const hasSuperadminRole = Boolean(user?.roles?.includes('SUPERADMIN'));
   const hasAdminTeacherSwitch = Boolean(
     hasAdminRole && user?.roles?.includes('TEACHER') && user?.effectiveRole !== 'SUPERADMIN',
   );
   const pendingCount = usePendingEnrollmentCount(hasAdminRole && canRenderChildren);
+  const openSupportCount = useOpenSupportCount((hasAdminRole || hasSuperadminRole) && canRenderChildren);
 
   const handleSwitchRoleView = useCallback(
     (nextRole: 'ADMIN' | 'TEACHER') => {
@@ -146,6 +149,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
           <PortalSidebar
             user={user}
             pendingCount={pendingCount}
+            openSupportCount={openSupportCount}
             preferredRoleView={preferredRoleView}
             onSwitchRoleView={hasAdminTeacherSwitch ? handleSwitchRoleView : undefined}
             onLogout={handleManualLogout}
@@ -156,6 +160,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
             onClose={() => setMobileMenuOpen(false)}
             user={user}
             pendingCount={pendingCount}
+            openSupportCount={openSupportCount}
             preferredRoleView={preferredRoleView}
             onSwitchRoleView={hasAdminTeacherSwitch ? handleSwitchRoleView : undefined}
             onLogout={handleManualLogout}

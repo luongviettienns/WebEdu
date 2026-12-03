@@ -23,6 +23,7 @@ import { AssignmentsModule } from './modules/assignments/assignments.module.js';
 import { GradingModule } from './modules/grading/grading.module.js';
 import { ProgressModule } from './modules/progress/progress.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
+import { SupportModule } from './modules/support/support.module.js';
 
 @Module({
   imports: [
@@ -54,6 +55,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
     GradingModule,
     ProgressModule,
     NotificationsModule,
+    SupportModule,
   ],
   providers: [
     {

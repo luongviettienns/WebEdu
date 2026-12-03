@@ -90,6 +90,12 @@ export function getNotificationCategoryMeta(
         label: 'Tài khoản',
         pillClassName: 'bg-[var(--blue-soft)] text-[var(--blue)]',
       };
+    case 'SUPPORT_TICKET_RECEIVED':
+    case 'SUPPORT_REPLY_RECEIVED':
+      return {
+        label: 'Hỗ trợ',
+        pillClassName: 'bg-[var(--blue-soft)] text-[var(--blue)]',
+      };
     default:
       return {
         label: 'Học vụ',

@@ -147,5 +147,22 @@ describe('notification-message.util', () => {
     });
     expect(rolesUpdated.title).toContain('Phân quyền');
     expect(rolesUpdated.body).toContain('Admin, Giáo viên');
+
+    const supportNew = buildNotificationContent({
+      type: NotificationType.SUPPORT_TICKET_RECEIVED,
+      senderName: 'Lê Quốc Anh',
+      subject: 'Nhờ hỗ trợ đổi email',
+      isFollowUp: false,
+    });
+    expect(supportNew.title).toBe('Thư hỗ trợ mới');
+    expect(supportNew.body).toContain('Lê Quốc Anh');
+
+    const supportReply = buildNotificationContent({
+      type: NotificationType.SUPPORT_REPLY_RECEIVED,
+      responderName: 'Quản trị viên',
+      subject: 'Nhờ hỗ trợ đổi email',
+    });
+    expect(supportReply.title).toBe('Phản hồi thư hỗ trợ');
+    expect(supportReply.body).toContain('Quản trị viên');
   });
 });

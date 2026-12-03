@@ -103,6 +103,17 @@ export type BuildNotificationContentInput =
   | {
       type: typeof NotificationType.USER_ROLES_UPDATED;
       roleLabels: string[];
+    }
+  | {
+      type: typeof NotificationType.SUPPORT_TICKET_RECEIVED;
+      senderName: string;
+      subject: string;
+      isFollowUp?: boolean;
+    }
+  | {
+      type: typeof NotificationType.SUPPORT_REPLY_RECEIVED;
+      responderName: string;
+      subject: string;
     };
 
 export function truncateCopy(text: string, maxLength: number): string {
@@ -253,6 +264,19 @@ export function buildNotificationContent(
         title: 'Phân quyền tài khoản đã thay đổi',
         body: truncateCopy(
           `Vai trò hiện tại của bạn: ${input.roleLabels.join(', ')}.`,
+          500,
+        ),
+      };
+    case NotificationType.SUPPORT_TICKET_RECEIVED:
+      return {
+        title: input.isFollowUp ? 'Phản hồi mới từ người gửi hỗ trợ' : 'Thư hỗ trợ mới',
+        body: truncateCopy(`${input.senderName}: ${input.subject}`, 500),
+      };
+    case NotificationType.SUPPORT_REPLY_RECEIVED:
+      return {
+        title: 'Phản hồi thư hỗ trợ',
+        body: truncateCopy(
+          `${input.responderName} đã phản hồi thư “${input.subject}”.`,
           500,
         ),
       };

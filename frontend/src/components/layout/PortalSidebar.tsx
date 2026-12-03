@@ -12,6 +12,7 @@ import { getGroupedNavLinks, resolveActiveRoleView } from './nav-links';
 interface PortalSidebarProps {
   user: AuthUserDto | null;
   pendingCount: number;
+  openSupportCount?: number;
   preferredRoleView?: 'ADMIN' | 'TEACHER';
   onSwitchRoleView?: (role: 'ADMIN' | 'TEACHER') => void;
   onLogout: () => void;
@@ -21,6 +22,7 @@ interface PortalSidebarProps {
 export function PortalSidebar({
   user,
   pendingCount,
+  openSupportCount = 0,
   preferredRoleView = 'ADMIN',
   onSwitchRoleView,
   onLogout,
@@ -33,7 +35,7 @@ export function PortalSidebar({
     user?.roles,
     preferredRoleView,
   );
-  const groups = getGroupedNavLinks(activeRoleView, user?.roles, pendingCount);
+  const groups = getGroupedNavLinks(activeRoleView, user?.roles, pendingCount, openSupportCount);
 
   return (
     <aside

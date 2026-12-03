@@ -61,6 +61,10 @@ export function resolvePrefetchEndpoints(
       ];
     case '/admin/teachers':
       return ['/teachers?page=1&limit=20'];
+    case '/admin/support':
+      return ['/support/tickets?scope=inbox&page=1&limit=15'];
+    case '/support':
+      return ['/support/tickets?scope=mine&page=1&limit=15'];
     case '/student/overview':
       return [
         '/attendance/me',

@@ -147,6 +147,12 @@ export const DECLARED_PHASE2_API_INVENTORY: ReadonlyArray<{
   { method: 'GET', path: '/api/v1/notifications/unread-count', isPublic: false },
   { method: 'PATCH', path: '/api/v1/notifications/:id/read', isPublic: false },
   { method: 'POST', path: '/api/v1/notifications/read-all', isPublic: false },
+  // SupportController (5 — Two-way Support Inbox)
+  { method: 'POST', path: '/api/v1/support/tickets', isPublic: false },
+  { method: 'GET', path: '/api/v1/support/tickets', isPublic: false },
+  { method: 'GET', path: '/api/v1/support/tickets/:id', isPublic: false },
+  { method: 'POST', path: '/api/v1/support/tickets/:id/messages', isPublic: false },
+  { method: 'PATCH', path: '/api/v1/support/tickets/:id/status', isPublic: false },
 ];
 
 interface ExpressRouteLayer {
@@ -240,7 +246,7 @@ describe('API Inventory Self-Check, Full RBAC Matrix & Contract Hardening (Real 
     );
 
     expect(actualRoutes).toEqual(declaredRoutes);
-    expect(actualRoutes).toHaveLength(107);
+    expect(actualRoutes).toHaveLength(112);
   });
 
   it('Step 3.A: Enforces complete RBAC × Data-State matrix across all protected endpoints (Unauthenticated, Revoked, INACTIVE, STUDENT, TEACHER 4 states, ADMIN, pure SUPERADMIN, Multi-Role)', async () => {

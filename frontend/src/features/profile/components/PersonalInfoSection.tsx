@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import React from 'react';
 import { PasswordInput } from '@/components/ui/PasswordInput';
 import type { UserProfileDto } from '@/features/profile/api/profile.api';
@@ -75,7 +76,11 @@ export function PersonalInfoSection({
       />
       {form.isUnder16EmailLocked ? (
         <p id="profile-email-lock-note" className="text-xs text-[var(--ink-2)]">
-          Học viên dưới 16 tuổi không thể tự thay đổi email; vui lòng nhờ Admin hỗ trợ.
+          Học viên dưới 16 tuổi không thể tự thay đổi email; vui lòng nhờ Admin hỗ trợ qua mục{' '}
+          <Link href="/support" className="font-semibold text-[var(--red)] underline">
+            Gửi thư hỗ trợ
+          </Link>
+          .
         </p>
       ) : null}
     </div>

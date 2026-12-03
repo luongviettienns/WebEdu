@@ -61,5 +61,7 @@ export const config = {
     '/superadmin/:path*',
     '/profile',
     '/profile/:path*',
+    '/support',
+    '/support/:path*',
   ],
 };

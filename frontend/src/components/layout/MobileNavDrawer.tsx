@@ -15,6 +15,7 @@ interface MobileNavDrawerProps {
   onClose: () => void;
   user: AuthUserDto | null;
   pendingCount: number;
+  openSupportCount?: number;
   preferredRoleView?: 'ADMIN' | 'TEACHER';
   onSwitchRoleView?: (role: 'ADMIN' | 'TEACHER') => void;
   onLogout: () => void;
@@ -26,6 +27,7 @@ export function MobileNavDrawer({
   onClose,
   user,
   pendingCount,
+  openSupportCount = 0,
   preferredRoleView = 'ADMIN',
   onSwitchRoleView,
   onLogout,
@@ -38,7 +40,7 @@ export function MobileNavDrawer({
     user?.roles,
     preferredRoleView,
   );
-  const groups = getGroupedNavLinks(activeRoleView, user?.roles, pendingCount);
+  const groups = getGroupedNavLinks(activeRoleView, user?.roles, pendingCount, openSupportCount);
 
   const panelRef = useRef<HTMLDivElement>(null);
   useDialogFocusTrap(panelRef, onClose, false, open);

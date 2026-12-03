@@ -139,6 +139,13 @@ enum NotificationType {
   GRADE_PUBLISHED
   GRADE_UPDATED
   USER_ROLES_UPDATED
+  SUPPORT_TICKET_RECEIVED
+  SUPPORT_REPLY_RECEIVED
+}
+
+enum SupportTicketStatus {
+  OPEN
+  RESOLVED
 }
 
 model User {
@@ -180,6 +187,9 @@ model User {
   reopenedSubmissions       SubmissionReopenLog[]    @relation("SubmissionReopener")
   actedGradeAuditLogs       GradeAuditLog[]          @relation("GradeAuditActor")
   notifications             Notification[]           @relation("UserNotifications")
+  sentSupportTickets        SupportTicket[]          @relation("SupportTicketSender")
+  resolvedSupportTickets    SupportTicket[]          @relation("SupportTicketResolver")
+  supportMessages           SupportMessage[]         @relation("SupportMessageAuthor")
 
   @@index([status])
   @@index([createdAt(sort: Desc)])
@@ -743,4 +753,42 @@ model Notification {
   @@index([recipientId, createdAt(sort: Desc)])
   @@index([createdAt])
   @@map("notifications")
+}
+
+model SupportTicket {
+  id                 String              @id @default(uuid())
+  senderId           String              @map("sender_id")
+  senderRole         Role                @map("sender_role")
+  subject            String              @db.VarChar(180)
+  status             SupportTicketStatus @default(OPEN)
+  lastMessageAt      DateTime            @default(now()) @map("last_message_at") @db.Timestamptz(3)
+  lastMessagePreview String              @map("last_message_preview") @db.VarChar(240)
+  lastRepliedByRole  Role?               @map("last_replied_by_role")
+  resolvedAt         DateTime?           @map("resolved_at") @db.Timestamptz(3)
+  resolvedById       String?             @map("resolved_by_id")
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  sender     User             @relation("SupportTicketSender", fields: [senderId], references: [id], onDelete: Restrict)
+  resolvedBy User?            @relation("SupportTicketResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  messages   SupportMessage[]
+
+  @@index([senderId, lastMessageAt(sort: Desc)])
+  @@index([status, lastMessageAt(sort: Desc)])
+  @@map("support_tickets")
+}
+
+model SupportMessage {
+  id         String   @id @default(uuid())
+  ticketId   String   @map("ticket_id")
+  authorId   String   @map("author_id")
+  authorRole Role     @map("author_role")
+  body       String   @db.Text
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author User          @relation("SupportMessageAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([ticketId, createdAt])
+  @@map("support_messages")
 }

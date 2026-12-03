@@ -38,6 +38,8 @@ const STATIC_ROUTE_LABELS: Record<string, string> = {
   '/admin/students/pending': 'Chờ xếp lớp',
   '/admin/teachers': 'Quản lý giáo viên',
   '/superadmin/settings': 'Cấu hình hệ thống & Kiểm toán',
+  '/admin/support': 'Hộp thư hỗ trợ',
+  '/support': 'Gửi thư hỗ trợ',
   '/profile': 'Hồ sơ cá nhân & Bảo mật',
 };
 
