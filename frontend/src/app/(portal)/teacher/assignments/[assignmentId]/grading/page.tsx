@@ -182,6 +182,8 @@ function TeacherGradingWorkspace({
       <GradingTrackerTable
         filter={filter}
         students={tracker?.students ?? []}
+        summary={tracker?.summary ?? null}
+        hasSubjectiveQuestions={tracker?.assignment.hasSubjectiveQuestions ?? false}
         totalPoints={tracker?.assignment.totalPoints ?? 0}
         loading={loading}
         busyAction={busyAction}
