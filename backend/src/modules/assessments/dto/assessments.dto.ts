@@ -109,6 +109,10 @@ export class CreateQuestionDto {
 
 export class UpdateQuestionDto {
   @IsOptional()
+  @IsEnum(QuestionType)
+  type?: QuestionType;
+
+  @IsOptional()
   @ValidateIf((_, value) => value !== null && value !== undefined)
   @IsUUID('4', { message: 'sectionId không hợp lệ' })
   sectionId?: string | null;

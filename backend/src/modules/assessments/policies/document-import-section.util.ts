@@ -50,6 +50,21 @@ export function inferSectionTypeHint(foldedLine: string): QuestionType | 'SKIP' 
   return null;
 }
 
+const DASH_HEADING_RE = /^[-=]{2,}\s*(.+?)\s*[-=]{2,}$/;
+
+export function parseDashTypeHeading(
+  line: string,
+  foldFn: (v: string) => string,
+): QuestionType | 'SKIP' | null | undefined {
+  const m = line.trim().match(DASH_HEADING_RE);
+  if (!m) return undefined;
+  const inner = (m[1] ?? '').trim();
+  if (!inner) return undefined;
+  const n = foldFn(inner);
+  if (/^(?:doc|doc hieu|reading)$/.test(n)) return null;
+  return parseImportedQuestionType(inner, foldFn) ?? undefined;
+}
+
 export function parseImportedQuestionType(raw: string, foldFn: (v: string) => string): QuestionType | 'SKIP' | null {
   const exact = raw.trim().toUpperCase().replace(/\s+/g, '_');
   if (exact === 'SPEAKING') return 'SKIP';

@@ -1,35 +1,21 @@
 import { QuestionType } from '@prisma/client';
 import { flushDraft, fold, splitTokens, type ImportDraft } from './document-import-flush.util.js';
 import {
-  appendSectionInstruction,
-  inferSectionTypeHint,
-  isExplicitSectionHeading,
-  isSectionInstructionCandidate,
-  parseImportedQuestionType,
+  appendSectionInstruction, inferSectionTypeHint, isExplicitSectionHeading,
+  isSectionInstructionCandidate, parseDashTypeHeading, parseImportedQuestionType,
   type ParsedImportedSection,
 } from './document-import-section.util.js';
 
 export type { ParsedImportedSection };
-
 export type ParsedDraftQuestion = {
-  type: QuestionType;
-  prompt: string;
-  payload: Record<string, unknown>;
-  points: number;
-  needsReview: boolean;
-  sectionIndex?: number;
+  type: QuestionType; prompt: string; payload: Record<string, unknown>; points: number; needsReview: boolean; sectionIndex?: number;
 };
-
-export type ParsedImportedDocument = {
-  sections: ParsedImportedSection[];
-  questions: ParsedDraftQuestion[];
-};
-
+export type ParsedImportedDocument = { sections: ParsedImportedSection[]; questions: ParsedDraftQuestion[]; };
 export type ExtractedImage = { mime: string; bytes: Buffer };
 
 const QUESTION_RE = /^(?:#\s*)?(?:câu\s+)?(\d+)\s*[.)、．:：]\s*(.*)$/i;
-const OPTION_LINE_RE = /^(?:\(([A-D])\)|([A-D])\s*[.)、．:：])\s*(.+)$/i;
-const INLINE_OPTION_RE = /(?:\(([A-D])\)|([A-D])\s*[.)、．:：])\s*/gi;
+const OPTION_LINE_RE = /^(?:\(([A-H])\)|([A-H])\s*[.)、．:：])\s*(.+)$/i;
+const INLINE_OPTION_RE = /(?<=^|\s)(?:\(([A-H])\)|([A-H])\s*[.)、．:：])\s*/g;
 const ANSWER_RE = /^(?:đáp\s*án(?:\s*(?:đúng|mẫu))?|answer|答案)\s*[:：]\s*(.+)$/i;
 const ANSWER_KEY_HEADER_RE = /^(?:đáp\s*án(?:\s*(?:đúng|mẫu))?|keys?|答案)\s*$/i;
 const TYPE_RE = /^(?:loại|type|dạng)\s*[:：]\s*(.+)$/i;
@@ -82,6 +68,15 @@ export function parseImportedDocument(text: string): ParsedImportedDocument {
       });
       activeSectionIndex = sections.length - 1;
       acceptingInstructions = true;
+      continue;
+    }
+
+    const dashType = !keyMode ? parseDashTypeHeading(line, fold) : undefined;
+    if (dashType !== undefined) {
+      if (current) drafts.push(current);
+      current = null;
+      sectionHint = dashType;
+      acceptingInstructions = false;
       continue;
     }
 

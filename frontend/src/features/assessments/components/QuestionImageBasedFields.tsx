@@ -3,6 +3,7 @@
 import React from 'react';
 import { MediaAttach, type MediaItem } from '@/features/assessments/components/MediaAttach';
 import {
+  MAX_CHOICE_OPTIONS,
   addBlankOption,
   asOptions,
   asStrings,
@@ -122,7 +123,7 @@ export function QuestionImageBasedFields({
           ))}
         </div>
       ) : null}
-      {!locked && options.length < 4 ? (
+      {!locked && options.length < MAX_CHOICE_OPTIONS ? (
         <button
           type="button"
           className="text-xs font-semibold text-[var(--blue)]"

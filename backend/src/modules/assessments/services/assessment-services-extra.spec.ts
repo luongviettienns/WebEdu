@@ -198,6 +198,58 @@ describe('Assessment & Question services extended coverage', () => {
     prisma.tx.question.findUnique.mockResolvedValueOnce({ id: 'q-1', assessmentId: 'asm-1', type: QuestionType.ESSAY, payload: {} } as never);
     await expect(svc.update('asm-1', 'q-1', { prompt: 'Sửa', payload: { rubric: 'Tốt' }, points: 2 }, owner)).resolves.toMatchObject({ id: 'q-1' });
 
+    prisma.tx.question.findUnique.mockResolvedValue({
+      id: 'q-switch',
+      assessmentId: 'asm-1',
+      type: QuestionType.SINGLE_CHOICE,
+      prompt: 'Chọn',
+      points: 1,
+      needsReview: true,
+      payload: { options: [{ id: 'a', text: 'A' }, { id: 'b', text: 'B' }], correctOptionIds: [] },
+    } as never);
+    await expect(svc.update('asm-1', 'q-switch', { type: QuestionType.MULTIPLE_CHOICE }, owner)).rejects.toThrow(BadRequestException);
+    await expect(
+      svc.update(
+        'asm-1',
+        'q-switch',
+        {
+          type: QuestionType.MULTIPLE_CHOICE,
+          payload: { options: [{ id: 'a', text: 'A' }, { id: 'b', text: 'B' }], correctOptionIds: ['a'] },
+        },
+        owner,
+      ),
+    ).rejects.toThrow(BadRequestException);
+    await expect(
+      svc.update(
+        'asm-1',
+        'q-switch',
+        {
+          type: QuestionType.MULTIPLE_CHOICE,
+          payload: { options: [{ id: 'a', text: 'A' }, { id: 'b', text: 'B' }], correctOptionIds: ['a', 'b'] },
+          needsReview: false,
+        },
+        owner,
+      ),
+    ).resolves.toBeDefined();
+    expect(prisma.tx.question.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ type: QuestionType.MULTIPLE_CHOICE, needsReview: false }),
+      }),
+    );
+    prisma.tx.assessment.findUnique.mockResolvedValueOnce({ ...baseRow, status: AssessmentStatus.PUBLISHED } as never);
+    await expect(
+      svc.update(
+        'asm-1',
+        'q-switch',
+        {
+          type: QuestionType.MULTIPLE_CHOICE,
+          payload: { options: [{ id: 'a', text: 'A' }, { id: 'b', text: 'B' }], correctOptionIds: ['a', 'b'] },
+        },
+        owner,
+      ),
+    ).rejects.toThrow(ConflictException);
+    prisma.tx.question.findUnique.mockResolvedValue(null as never);
+
     await expect(svc.remove('asm-1', 'q-missing', owner)).rejects.toThrow(NotFoundException);
     prisma.tx.question.findUnique.mockResolvedValueOnce({ id: 'q-1', assessmentId: 'asm-1' } as never);
     prisma.tx.question.findMany.mockResolvedValueOnce([{ id: 'q-2' }] as never);

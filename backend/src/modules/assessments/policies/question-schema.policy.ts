@@ -178,8 +178,8 @@ export class QuestionSchemaPolicy {
     minCorrect: number,
     requireContent: boolean,
   ): void {
-    if (options.length < 2 || options.length > 4) {
-      throw new BadRequestException('Trắc nghiệm cần 2–4 phương án');
+    if (options.length < 2 || options.length > 8) {
+      throw new BadRequestException('Trắc nghiệm cần 2–8 phương án');
     }
     if (requireContent && options.some((o) => !trimmed(o.text) && !trimmed(o.imageMediaId))) {
       throw new BadRequestException('Mỗi phương án cần có nội dung hoặc ảnh');

@@ -59,7 +59,7 @@ export function resolveCorrectIds(
     .trim()
     .replace(/\s*(và|and)\s*/gi, '')
     .replace(/[\s,;+/]+/g, '');
-  if (/^[a-d]+$/i.test(letterOnly)) {
+  if (/^[a-h]+$/i.test(letterOnly)) {
     const ids = letterOnly
       .toLowerCase()
       .split('')
@@ -95,24 +95,45 @@ export function deduplicateImportedOptions(
   return { options, hadDuplicateIds };
 }
 
+function hasExplicitOrderingPrompt(prompt: string, folded: string): boolean {
+  if (/sap xep|连词成句/.test(folded)) return true;
+  return /\s\/\s/.test(prompt) && tokensFrom(prompt).length >= 2;
+}
+
 export function inferType(draft: ImportDraft): QuestionType | 'SKIP' {
   if (draft.typeHint) return draft.typeHint;
   const prompt = draft.promptLines.join('\n');
   const folded = fold(prompt);
-  if (draft.tokens.length >= 2 || tokensFrom(prompt).length >= 2 || /sap xep|连词成句/.test(folded)) {
+  const hasOptions = draft.options.length >= 2;
+  if (draft.tokens.length >= 2) return QuestionType.ORDERING;
+  if (!hasOptions && (hasExplicitOrderingPrompt(prompt, folded) || draft.sectionHint === QuestionType.ORDERING)) {
     return QuestionType.ORDERING;
   }
-  if (/_{3,}/.test(prompt)) return QuestionType.FILL_BLANK;
-  if (draft.options.length >= 2) {
+  if (!hasOptions && (/_{3,}/.test(prompt) || draft.sectionHint === QuestionType.FILL_BLANK)) {
+    return QuestionType.FILL_BLANK;
+  }
+  if (hasOptions) {
     if (draft.sectionHint === QuestionType.LISTENING || /(^nghe\b|\bnghe va chon\b|\blisten\b)/.test(folded)) {
       return QuestionType.LISTENING;
     }
-    if (/nhin tranh|xem hinh|chon tranh|看图/.test(folded)) return QuestionType.IMAGE_BASED;
+    if (draft.sectionHint === QuestionType.IMAGE_BASED || /nhin tranh|xem hinh|chon tranh|看图/.test(folded)) {
+      return QuestionType.IMAGE_BASED;
+    }
+    if (draft.sectionHint === QuestionType.MULTIPLE_CHOICE) {
+      return QuestionType.MULTIPLE_CHOICE;
+    }
     return resolveCorrectIds(draft.options, draft.answerRaw).length >= 2
       ? QuestionType.MULTIPLE_CHOICE
       : QuestionType.SINGLE_CHOICE;
   }
   if (draft.sectionHint === 'SKIP') return 'SKIP';
+  if (
+    draft.sectionHint === QuestionType.LISTENING ||
+    /(^nghe\b|\bnghe va (?:viet|chep|dien)\b|\blisten\b)/.test(folded)
+  ) {
+    return QuestionType.LISTENING;
+  }
+  if (draft.sectionHint === QuestionType.IMAGE_BASED) return QuestionType.IMAGE_BASED;
   return QuestionType.ESSAY;
 }
 
@@ -165,8 +186,25 @@ export function flushDraft(draft: ImportDraft | null): ParsedDraftQuestion | nul
     };
   }
 
+  if (type === QuestionType.LISTENING && draft.options.length === 0) {
+    const acceptedAnswers = draft.answerRaw
+      ? draft.answerRaw.split(/\s*[|;]\s*/).map((s) => s.trim()).filter(Boolean)
+      : [];
+    const payload: Record<string, unknown> = {};
+    if (acceptedAnswers.length > 0) payload.acceptedAnswers = acceptedAnswers;
+    if (draft.maxListens) payload.maxListens = draft.maxListens;
+    if (draft.pinyinSensitive !== null) payload.pinyinSensitive = draft.pinyinSensitive;
+    return {
+      type,
+      prompt: promptText,
+      payload,
+      points,
+      needsReview: true,
+    };
+  }
+
   const { options, hadDuplicateIds } = deduplicateImportedOptions(draft.options);
-  const optionCountOk = options.length >= 2 && options.length <= 4;
+  const optionCountOk = options.length >= 2 && options.length <= 8;
   const correctOptionIds = resolveCorrectIds(options, draft.answerRaw);
   const minCorrect = type === QuestionType.MULTIPLE_CHOICE ? 2 : 1;
   const hasAnswer =
@@ -178,6 +216,9 @@ export function flushDraft(draft: ImportDraft | null): ParsedDraftQuestion | nul
   };
   if (type === QuestionType.LISTENING && draft.maxListens) {
     payload.maxListens = draft.maxListens;
+  }
+  if (type === QuestionType.LISTENING && hasAnswer && correctOptionIds.length >= 2) {
+    payload.multiple = true;
   }
   const mediaMissing = type === QuestionType.LISTENING || type === QuestionType.IMAGE_BASED;
   return {

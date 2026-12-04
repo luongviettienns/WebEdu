@@ -3,6 +3,7 @@
 import React, { useRef, useState } from 'react';
 import {
   QUESTION_TYPE_LABELS,
+  type QuestionType,
   type TeacherQuestionDto,
 } from '@/features/assessments/api/assessments.api';
 import type { MediaItem } from '@/features/assessments/components/MediaAttach';
@@ -11,6 +12,7 @@ import { getNeedsReviewHint } from '@/features/assessments/utils/review-hints';
 import {
   buildConfirmQuestionPatch,
   buildDirtyQuestionPatch,
+  convertPayloadForType,
   type QuestionDraft,
   type QuestionUpdatePatch,
 } from '@/features/assessments/utils/question-payload';
@@ -62,6 +64,7 @@ export function AssessmentQuestionCard({
   const pointsRef = useRef<HTMLInputElement | null>(null);
 
   const isDirty =
+    draft.type !== question.type ||
     draft.prompt !== question.prompt ||
     draft.points !== String(question.points) ||
     JSON.stringify(draft.payload) !== JSON.stringify(question.payload);
@@ -116,9 +119,27 @@ export function AssessmentQuestionCard({
             <span className="sr-only">
               {index + 1}. {draft.prompt}
             </span>
-            <span className="rounded border border-[var(--line-2)] bg-white px-2 py-0.5 text-xs text-[var(--ink-2)]">
-              {QUESTION_TYPE_LABELS[question.type]}
-            </span>
+            <select
+              aria-label={`Loại câu hỏi câu ${index + 1}`}
+              value={draft.type}
+              disabled={disabled || saving}
+              onChange={(e) => {
+                const nextType = e.target.value as QuestionType;
+                setCardError(null);
+                onDraftChange(question.id, {
+                  ...draft,
+                  type: nextType,
+                  payload: convertPayloadForType(draft.type, nextType, draft.payload),
+                });
+              }}
+              className="rounded border border-[var(--line-2)] bg-white px-2 py-0.5 text-xs font-medium text-[var(--ink-2)] focus:border-[var(--blue)] focus:outline-none disabled:bg-[var(--surface-2)]"
+            >
+              {(Object.entries(QUESTION_TYPE_LABELS) as Array<[QuestionType, string]>).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
             {question.needsReview ? (
               <span className="rounded bg-[var(--surface)] px-2 py-0.5 text-xs font-semibold text-[var(--amber)]">
                 Cần kiểm tra
@@ -134,7 +155,7 @@ export function AssessmentQuestionCard({
           {preview ? (
             <>
               <span className="rounded bg-[var(--surface-2)] px-2 py-0.5 text-[var(--ink-2)]">
-                {QUESTION_TYPE_LABELS[question.type]}
+                {QUESTION_TYPE_LABELS[draft.type]}
               </span>
               {question.needsReview ? (
                 <span className="rounded bg-[var(--surface)] px-2 py-0.5 font-semibold text-[var(--amber)]">
@@ -187,7 +208,7 @@ export function AssessmentQuestionCard({
       ) : null}
 
       <QuestionTypeFields
-        type={question.type}
+        type={draft.type}
         payload={draft.payload}
         groupId={question.id}
         hideAnswer={preview}

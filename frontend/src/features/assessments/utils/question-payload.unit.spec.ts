@@ -2,8 +2,11 @@ import { expect, test } from '@playwright/test';
 import { deterministicShuffleTokens } from '../components/QuestionPreviewFields';
 import {
   addBlankOption,
+  buildConfirmQuestionPatch,
+  buildDirtyQuestionPatch,
   canAutoMatchMediaSlots,
   computeAutoMatchedMediaUpdates,
+  convertPayloadForType,
   removeOptionAt,
   splitTeacherLines,
   validateExtraFile,
@@ -59,10 +62,11 @@ test('auto-match media attaches mediaId for both LISTENING and IMAGE_BASED quest
   expect(canAutoMatchMediaSlots(questions, {}, library)).toBe(true);
   const updates = computeAutoMatchedMediaUpdates(questions, {}, library);
   expect(updates).toEqual([
-    { id: 'q1', draft: { prompt: 'Nghe 1', points: '1', payload: { mediaId: 'aud-1' } } },
+    { id: 'q1', draft: { type: 'LISTENING', prompt: 'Nghe 1', points: '1', payload: { mediaId: 'aud-1' } } },
     {
       id: 'q2',
       draft: {
+        type: 'IMAGE_BASED',
         prompt: 'Ảnh 1',
         points: '1',
         payload: { options: [{ id: 'a', text: 'A' }, { id: 'b', text: 'B' }], mediaId: 'img-1' },
@@ -94,4 +98,64 @@ test('distributePointsQuarter splits evenly in 0.25 steps and sums accurately', 
   expect(sumQuestionPoints([{ points: 3.25 }, { points: 3.25 }, { points: 3.5 }])).toBe(10);
   expect(() => distributePointsQuarter(0.5, 3)).toThrow();
   expect(() => distributePointsQuarter(10.1, 2)).toThrow();
+});
+
+test('convertPayloadForType preserves compatible data and builds dirty/confirm patches with type', () => {
+  const singlePayload = {
+    options: [
+      { id: 'a', text: 'A' },
+      { id: 'b', text: 'B' },
+      { id: 'e', text: 'E' },
+    ],
+    correctOptionIds: ['b', 'e'],
+    explanation: 'Giải thích',
+  };
+  expect(convertPayloadForType('SINGLE_CHOICE', 'MULTIPLE_CHOICE', singlePayload)).toEqual(singlePayload);
+  expect(convertPayloadForType('MULTIPLE_CHOICE', 'SINGLE_CHOICE', singlePayload)).toEqual({
+    ...singlePayload,
+    correctOptionIds: ['b'],
+  });
+  expect(convertPayloadForType('MULTIPLE_CHOICE', 'LISTENING', singlePayload)).toEqual({
+    mediaId: '',
+    multiple: true,
+    ...singlePayload,
+  });
+  expect(
+    convertPayloadForType('ESSAY', 'LISTENING', { sampleAnswer: 'kuài jì', mediaId: 'aud-1', maxListens: 2 }),
+  ).toEqual({
+    mediaId: 'aud-1',
+    maxListens: 2,
+    acceptedAnswers: ['kuài jì'],
+  });
+  expect(convertPayloadForType('SINGLE_CHOICE', 'ORDERING', singlePayload)).toEqual({
+    tokens: ['', ''],
+    correctSentence: '',
+    explanation: 'Giải thích',
+  });
+
+  const baseQuestion = {
+    type: 'SINGLE_CHOICE' as const,
+    prompt: 'Câu 2',
+    points: 1,
+    needsReview: true,
+    payload: singlePayload,
+  };
+  const switchedDraft = {
+    type: 'MULTIPLE_CHOICE' as const,
+    prompt: 'Câu 2',
+    points: '1',
+    payload: singlePayload,
+  };
+  expect(buildDirtyQuestionPatch(baseQuestion, switchedDraft, true)).toEqual({
+    type: 'MULTIPLE_CHOICE',
+    payload: singlePayload,
+    needsReview: true,
+  });
+  expect(buildConfirmQuestionPatch(switchedDraft)).toEqual({
+    type: 'MULTIPLE_CHOICE',
+    prompt: 'Câu 2',
+    points: 1,
+    payload: singlePayload,
+    needsReview: false,
+  });
 });

@@ -73,34 +73,40 @@ export class QuestionCrudService {
       if (!existing || existing.assessmentId !== assessmentId) {
         throw new NotFoundException('Không tìm thấy câu hỏi');
       }
+      const nextType = dto.type ?? existing.type;
+      const typeChanged = dto.type !== undefined && dto.type !== existing.type;
+      if (typeChanged && dto.payload === undefined) {
+        throw new BadRequestException('Cần gửi kèm payload mới khi đổi loại câu hỏi');
+      }
       const nextSectionId = dto.sectionId !== undefined ? dto.sectionId : existing.sectionId;
       const sectionInfo = await this.assertSectionOwned(tx, assessmentId, nextSectionId);
       const payload = (dto.payload ?? existing.payload) as Record<string, unknown>;
       const sectionChanged = dto.sectionId !== undefined && dto.sectionId !== existing.sectionId;
       const allowMissingAudioMove =
+        !typeChanged &&
         sectionChanged &&
         dto.payload === undefined &&
         dto.needsReview !== false &&
-        existing.type === QuestionType.LISTENING &&
+        nextType === QuestionType.LISTENING &&
         !sectionInfo.hasAudio &&
         !this.schemaPolicy.hasOwnMediaId(payload);
-      this.schemaPolicy.validatePayload(existing.type, payload, {
+      this.schemaPolicy.validatePayload(nextType, payload, {
         hasSectionAudio: sectionInfo.hasAudio || allowMissingAudioMove,
       });
-      await this.assertMediaOwned(tx, assessmentId, existing.type, payload);
+      await this.assertMediaOwned(tx, assessmentId, nextType, payload);
       let nextNeedsReview =
         dto.needsReview !== undefined
           ? dto.needsReview
           : dto.payload !== undefined
             ? false
             : existing.needsReview;
-      if (dto.needsReview === undefined && sectionChanged && existing.type === QuestionType.LISTENING) {
+      if (dto.needsReview === undefined && sectionChanged && nextType === QuestionType.LISTENING) {
         if (allowMissingAudioMove) {
           nextNeedsReview = true;
         } else if (
           sectionInfo.hasAudio &&
           this.schemaPolicy.canClearListeningReviewWithSectionAudio({
-            type: existing.type,
+            type: nextType,
             prompt: prompt ?? existing.prompt,
             points: dto.points ?? existing.points,
             payload,
@@ -112,6 +118,7 @@ export class QuestionCrudService {
       const updated = await tx.question.update({
         where: { id: questionId },
         data: {
+          ...(typeChanged ? { type: nextType } : {}),
           ...(dto.sectionId !== undefined ? { sectionId: dto.sectionId } : {}),
           ...(prompt !== undefined ? { prompt } : {}),
           ...(dto.payload !== undefined ? { payload: dto.payload as Prisma.InputJsonValue } : {}),

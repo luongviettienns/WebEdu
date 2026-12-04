@@ -305,4 +305,91 @@ Gợi ý: Tự luận
     expect(imported.questions[0]?.type).toBe(QuestionType.LISTENING);
     expect(imported.questions[1]?.type).toBe(QuestionType.ESSAY);
   });
+
+  it('honors --- <Type> --- headings, 5-8 options (A-H), /pinyin/ inside choices, and listening dictation', () => {
+    const parsed = parseImportedQuestions(`
+--- Trắc nghiệm nhiều đáp án ---
+Câu 1. Từ nào dưới đây chứa âm tiết có kết hợp không đúng?
+A. xiang jiao
+B. ja ting
+C. kun nan
+D. zhu rou
+E. xan zai
+Đáp án: B, E
+
+Câu 2. Những phát biểu nào dưới đây là đúng?
+A. Phát biểu A
+B. Phát biểu B
+C. Phát biểu C
+D. Phát biểu D
+E. Phát biểu E
+F. Phát biểu F
+G. Phát biểu G
+Đáp án: A, C, D, F, G
+
+Câu 3. Câu nhiều đáp án chưa ghi đáp án?
+A. Một
+B. Hai
+
+--- Trắc nghiệm 1 đáp án ---
+Câu 4. Chữ“入”/rù/ được tạo thành bởi những nét nào?
+A. Nét chấm
+B. Nét mác
+C. Nét phẩy, nét mác
+D. Nét móc
+Đáp án: C
+
+--- Nghe ---
+Câu 5. Nghe và chọn thanh mẫu
+A. c - g
+B. sh - q
+Đáp án: A
+
+Câu 6: Nghe và viết âm tiết nghe được
+Đáp án: kuài jì
+`);
+    expect(parsed).toHaveLength(6);
+    expect(parsed[0]).toMatchObject({
+      type: QuestionType.MULTIPLE_CHOICE,
+      needsReview: false,
+      payload: { correctOptionIds: ['b', 'e'] },
+    });
+    expect(((parsed[0]?.payload.options ?? []) as Array<{ id: string }>).map((o) => o.id)).toEqual(['a', 'b', 'c', 'd', 'e']);
+    expect(parsed[1]).toMatchObject({
+      type: QuestionType.MULTIPLE_CHOICE,
+      needsReview: false,
+      payload: { correctOptionIds: ['a', 'c', 'd', 'f', 'g'] },
+    });
+    expect(((parsed[1]?.payload.options ?? []) as Array<{ id: string }>).length).toBe(7);
+    expect(parsed[2]).toMatchObject({
+      type: QuestionType.MULTIPLE_CHOICE,
+      needsReview: true,
+      payload: { correctOptionIds: [] },
+    });
+    expect(parsed[3]).toMatchObject({
+      type: QuestionType.SINGLE_CHOICE,
+      needsReview: false,
+      payload: { correctOptionIds: ['c'] },
+    });
+    expect(parsed[4]).toMatchObject({
+      type: QuestionType.LISTENING,
+      needsReview: true,
+      payload: { correctOptionIds: ['a'] },
+    });
+    expect(parsed[5]).toMatchObject({
+      type: QuestionType.LISTENING,
+      needsReview: true,
+      payload: { acceptedAnswers: ['kuài jì'] },
+    });
+  });
+
+  it('flags choices with more than 8 options for review', () => {
+    const lines = [
+      ...Array.from({ length: 8 }, (_, i) => `${String.fromCharCode(65 + i)}. Phương án ${i + 1}`),
+      'A. Phương án 9',
+    ].join('\n');
+    const [q] = parseImportedQuestions(`Câu 1. Nhiều hơn 8 phương án\n${lines}\nĐáp án: A`);
+    expect(q?.needsReview).toBe(true);
+    expect(((q?.payload.options ?? []) as Array<{ id: string }>).length).toBe(9);
+  });
 });

@@ -1,37 +1,38 @@
 import type { TeacherQuestionDto } from '@/features/assessments/api/assessments.types';
-import { asOptions, asStrings, type QuestionDraft } from './question-payload';
+import { MAX_CHOICE_OPTIONS, asOptions, asStrings, type QuestionDraft } from './question-payload';
 
 export function getNeedsReviewHint(
-  question: TeacherQuestionDto,
+  _question: TeacherQuestionDto,
   draft: QuestionDraft,
   hasSectionAudio = false,
 ): string {
+  const type = draft.type;
   if (!draft.prompt.trim()) {
     return 'Chưa có nội dung câu hỏi — hãy nhập đề bài vào ô bên dưới.';
   }
   const opts = asOptions(draft.payload);
   if (
-    (question.type === 'SINGLE_CHOICE' ||
-      question.type === 'MULTIPLE_CHOICE' ||
-      question.type === 'LISTENING' ||
-      question.type === 'IMAGE_BASED') &&
-    opts.length > 4
+    (type === 'SINGLE_CHOICE' ||
+      type === 'MULTIPLE_CHOICE' ||
+      type === 'LISTENING' ||
+      type === 'IMAGE_BASED') &&
+    opts.length > MAX_CHOICE_OPTIONS
   ) {
-    return 'Số phương án đang vượt quá 4 — hãy xóa bớt phương án thừa còn 2–4 phương án rồi chọn đáp án đúng.';
+    return `Số phương án đang vượt quá ${MAX_CHOICE_OPTIONS} — hãy xóa bớt phương án thừa còn 2–${MAX_CHOICE_OPTIONS} phương án rồi chọn đáp án đúng.`;
   }
-  if (
-    (question.type === 'SINGLE_CHOICE' || question.type === 'MULTIPLE_CHOICE') &&
-    asStrings(draft.payload, 'correctOptionIds').length === 0
-  ) {
-    return 'Chưa chọn đáp án đúng — hãy tích chọn phương án đúng (A/B/C/D) bên dưới rồi bấm "Lưu & xác nhận".';
+  if (type === 'SINGLE_CHOICE' && asStrings(draft.payload, 'correctOptionIds').length === 0) {
+    return 'Chưa chọn đáp án đúng — hãy tích chọn phương án đúng (A, B, C...) bên dưới rồi bấm "Lưu & xác nhận".';
   }
-  if (question.type === 'FILL_BLANK' && asStrings(draft.payload, 'acceptedAnswers').length === 0) {
+  if (type === 'MULTIPLE_CHOICE' && asStrings(draft.payload, 'correctOptionIds').length < 2) {
+    return 'Câu nhiều đáp án cần chọn ít nhất 2 phương án đúng — hãy tích chọn các đáp án đúng (A, B, C...) bên dưới rồi bấm "Lưu & xác nhận".';
+  }
+  if (type === 'FILL_BLANK' && asStrings(draft.payload, 'acceptedAnswers').length === 0) {
     return 'Chưa có đáp án điền khuyết — hãy gõ ít nhất 1 đáp án đúng bên dưới rồi bấm "Lưu & xác nhận".';
   }
-  if (question.type === 'ORDERING' && !String(draft.payload.correctSentence ?? '').trim()) {
+  if (type === 'ORDERING' && !String(draft.payload.correctSentence ?? '').trim()) {
     return 'Chưa có câu hoàn chỉnh — hãy kiểm tra các mảnh từ và nhập câu đúng sau khi sắp xếp.';
   }
-  if (question.type === 'LISTENING') {
+  if (type === 'LISTENING') {
     if (!hasSectionAudio && !String(draft.payload.mediaId ?? '').trim()) {
       return 'Câu nghe chưa có file âm thanh — hãy chọn hoặc tải lên file MP3/WAV bên dưới.';
     }
@@ -39,7 +40,7 @@ export function getNeedsReviewHint(
       return 'Câu nghe đã có phương án trắc nghiệm nhưng chưa chọn đáp án đúng — hãy tích chọn đáp án đúng bên dưới rồi bấm "Lưu & xác nhận".';
     }
   }
-  if (question.type === 'IMAGE_BASED') {
+  if (type === 'IMAGE_BASED') {
     const hasStemImage = Boolean(String(draft.payload.mediaId ?? '').trim());
     const optionImageCount = opts.filter((o) => Boolean(o.imageMediaId?.trim())).length;
     if (!hasStemImage && optionImageCount < 2) {

@@ -46,6 +46,8 @@ describe('SessionWorkflowService & ScheduleAccessPolicy (TDD Slice 4.2)', () => 
   let workflow: SessionWorkflowService;
 
   beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-20T03:00:00.000Z'));
     accessPolicy = new ScheduleAccessPolicy();
     changeLogs = [];
     sessionsStore = new Map([
@@ -275,6 +277,10 @@ describe('SessionWorkflowService & ScheduleAccessPolicy (TDD Slice 4.2)', () => 
       accessPolicy,
       generatorMock as unknown as SessionGeneratorService,
     );
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('enforces DEC-024 / DEC-025 / DEC-031 access rules across roles', async () => {

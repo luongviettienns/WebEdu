@@ -2,6 +2,7 @@
 
 import React from 'react';
 import {
+  MAX_CHOICE_OPTIONS,
   addBlankOption,
   asOptions,
   asStrings,
@@ -64,7 +65,7 @@ export function ChoiceOptionsBlock({
           ) : null}
         </label>
       ))}
-      {!disabled && options.length < 4 ? (
+      {!disabled && options.length < MAX_CHOICE_OPTIONS ? (
         <button
           type="button"
           className="text-xs font-semibold text-[var(--blue)]"

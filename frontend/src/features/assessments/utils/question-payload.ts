@@ -1,5 +1,7 @@
 import type { QuestionType } from '@/features/assessments/api/assessments.types';
 
+export const MAX_CHOICE_OPTIONS = 8;
+
 export type QuestionOption = {
   id: string;
   text: string;
@@ -7,12 +9,14 @@ export type QuestionOption = {
 };
 
 export type QuestionDraft = {
+  type: QuestionType;
   prompt: string;
   points: string;
   payload: Record<string, unknown>;
 };
 
 export type QuestionUpdatePatch = {
+  type?: QuestionType;
   sectionId?: string | null;
   prompt?: string;
   payload?: Record<string, unknown>;
@@ -121,11 +125,120 @@ export function setMultipleChoiceMode(
 }
 
 export function draftFromQuestion(q: {
+  type: QuestionType;
   prompt: string;
   points: number;
   payload: Record<string, unknown>;
 }): QuestionDraft {
-  return { prompt: q.prompt, points: String(q.points), payload: q.payload };
+  return { type: q.type, prompt: q.prompt, points: String(q.points), payload: q.payload };
+}
+
+function readExplanation(payload: Record<string, unknown>): Record<string, string> {
+  return typeof payload.explanation === 'string' && payload.explanation.trim()
+    ? { explanation: payload.explanation }
+    : {};
+}
+
+function readValidChoiceData(payload: Record<string, unknown>, multiple: boolean): {
+  options: QuestionOption[];
+  correctOptionIds: string[];
+} {
+  const existing = asOptions(payload).slice(0, MAX_CHOICE_OPTIONS);
+  const options =
+    existing.length >= 2
+      ? existing
+      : [
+          { id: 'a', text: '' },
+          { id: 'b', text: '' },
+        ];
+  const validIds = new Set(options.map((o) => o.id));
+  const correct = asStrings(payload, 'correctOptionIds').filter((id) => validIds.has(id));
+  return { options, correctOptionIds: multiple ? correct : correct.slice(0, 1) };
+}
+
+function readTextAnswers(payload: Record<string, unknown>): string[] {
+  const list = asStrings(payload, 'acceptedAnswers').filter((s) => s.trim());
+  if (list.length > 0) return list;
+  const sample = typeof payload.sampleAnswer === 'string' ? payload.sampleAnswer.trim() : '';
+  return sample ? [sample] : [];
+}
+
+/** Preserves compatible options, answers, audio media, and explanation when switching a question type in-place. */
+export function convertPayloadForType(
+  fromType: QuestionType,
+  toType: QuestionType,
+  currentPayload: Record<string, unknown>,
+): Record<string, unknown> {
+  if (fromType === toType) return currentPayload;
+  const extra = readExplanation(currentPayload);
+  const hasOptions = asOptions(currentPayload).length >= 2;
+  const keepAudio = fromType === 'LISTENING' || fromType === 'ESSAY';
+  const mediaId = keepAudio && typeof currentPayload.mediaId === 'string' ? currentPayload.mediaId : '';
+  const maxListens =
+    keepAudio && mediaId && typeof currentPayload.maxListens === 'number'
+      ? { maxListens: currentPayload.maxListens }
+      : {};
+
+  if (toType === 'SINGLE_CHOICE' || toType === 'MULTIPLE_CHOICE') {
+    return { ...readValidChoiceData(currentPayload, toType === 'MULTIPLE_CHOICE'), ...extra };
+  }
+  if (toType === 'LISTENING') {
+    if (hasOptions) {
+      const multiple = fromType === 'MULTIPLE_CHOICE' || Boolean(currentPayload.multiple);
+      return {
+        mediaId,
+        ...maxListens,
+        ...(multiple ? { multiple: true } : {}),
+        ...readValidChoiceData(currentPayload, multiple),
+        ...extra,
+      };
+    }
+    const acceptedAnswers = readTextAnswers(currentPayload);
+    return {
+      mediaId,
+      ...maxListens,
+      ...(acceptedAnswers.length > 0 ? { acceptedAnswers } : {}),
+      ...(typeof currentPayload.pinyinSensitive === 'boolean'
+        ? { pinyinSensitive: currentPayload.pinyinSensitive }
+        : {}),
+      ...extra,
+    };
+  }
+  if (toType === 'IMAGE_BASED') {
+    if (hasOptions) {
+      const multiple = fromType === 'MULTIPLE_CHOICE' || Boolean(currentPayload.multiple);
+      return {
+        mediaId: '',
+        ...(multiple ? { multiple: true } : {}),
+        ...readValidChoiceData(currentPayload, multiple),
+        ...extra,
+      };
+    }
+    return { ...emptyPayload('IMAGE_BASED'), ...extra };
+  }
+  if (toType === 'FILL_BLANK') {
+    const answers = readTextAnswers(currentPayload);
+    return {
+      acceptedAnswers: answers.length > 0 ? answers : [''],
+      ...(typeof currentPayload.pinyinSensitive === 'boolean'
+        ? { pinyinSensitive: currentPayload.pinyinSensitive }
+        : {}),
+      ...extra,
+    };
+  }
+  if (toType === 'ESSAY') {
+    const sample =
+      typeof currentPayload.sampleAnswer === 'string' && currentPayload.sampleAnswer.trim()
+        ? currentPayload.sampleAnswer
+        : readTextAnswers(currentPayload)[0] ?? '';
+    return {
+      sampleAnswer: sample,
+      rubric: typeof currentPayload.rubric === 'string' ? currentPayload.rubric : '',
+      ...(mediaId ? { mediaId, ...maxListens } : {}),
+      ...extra,
+    };
+  }
+  return { ...emptyPayload('ORDERING'), ...extra };
 }
 
 function validateDraftValues(draft: QuestionDraft): { prompt: string; points: number } {
@@ -144,20 +257,22 @@ function validateDraftValues(draft: QuestionDraft): { prompt: string; points: nu
 }
 
 export function buildDirtyQuestionPatch(
-  q: { prompt: string; points: number; payload: Record<string, unknown>; needsReview: boolean },
+  q: { type: QuestionType; prompt: string; points: number; payload: Record<string, unknown>; needsReview: boolean },
   draft: QuestionDraft,
   preserveNeedsReview: boolean,
 ): QuestionUpdatePatch | null {
   const { prompt, points } = validateDraftValues(draft);
+  const typeChanged = draft.type !== q.type;
   const promptChanged = prompt !== q.prompt;
   const pointsChanged = points !== q.points;
   const payloadChanged = JSON.stringify(draft.payload) !== JSON.stringify(q.payload);
-  if (!promptChanged && !pointsChanged && !payloadChanged) return null;
+  if (!typeChanged && !promptChanged && !pointsChanged && !payloadChanged) return null;
 
   const patch: QuestionUpdatePatch = {};
+  if (typeChanged) patch.type = draft.type;
   if (promptChanged) patch.prompt = prompt;
   if (pointsChanged) patch.points = points;
-  if (payloadChanged) {
+  if (typeChanged || payloadChanged) {
     patch.payload = draft.payload;
     if (preserveNeedsReview && q.needsReview) {
       patch.needsReview = true;
@@ -168,12 +283,13 @@ export function buildDirtyQuestionPatch(
 
 export function buildConfirmQuestionPatch(draft: QuestionDraft): QuestionUpdatePatch {
   const { prompt, points } = validateDraftValues(draft);
-  return { prompt, payload: draft.payload, points, needsReview: false };
+  return { type: draft.type, prompt, payload: draft.payload, points, needsReview: false };
 }
 
 export function assertValidQuestionDrafts(
   questions: ReadonlyArray<{
     id: string;
+    type: QuestionType;
     prompt: string;
     points: number;
     payload: Record<string, unknown>;
@@ -238,7 +354,7 @@ export function withQuestionList<
   };
 }
 
-type MediaQuestionLike = { id: string; type: string; prompt: string; points: number; payload: Record<string, unknown> };
+type MediaQuestionLike = { id: string; type: QuestionType | (string & {}); prompt: string; points: number; payload: Record<string, unknown> };
 type MediaLibraryLike = { id: string; kind: string };
 
 function getMediaFieldKey(type: string): 'mediaId' | null {
@@ -247,16 +363,20 @@ function getMediaFieldKey(type: string): 'mediaId' | null {
 }
 
 function needsAutoMatchedStemMedia(
-  q: MediaQuestionLike,
+  type: string,
   payload: Record<string, unknown>,
 ): boolean {
-  if (!getMediaFieldKey(q.type)) return false;
+  if (!getMediaFieldKey(type)) return false;
   if (String(payload.mediaId ?? '').trim()) return false;
-  if (q.type === 'IMAGE_BASED') {
+  if (type === 'IMAGE_BASED') {
     const optionImages = asOptions(payload).filter((o) => Boolean(o.imageMediaId?.trim())).length;
     if (optionImages >= 2) return false;
   }
   return true;
+}
+
+function toTypedQuestion(q: MediaQuestionLike) {
+  return { ...q, type: q.type as QuestionType };
 }
 
 export function canAutoMatchMediaSlots(
@@ -267,9 +387,9 @@ export function canAutoMatchMediaSlots(
   const audioCount = library.filter((m) => m.kind === 'AUDIO').length;
   const imageCount = library.filter((m) => m.kind === 'IMAGE').length;
   return questions.some((q) => {
-    const current = drafts[q.id] ?? draftFromQuestion(q);
-    if (!needsAutoMatchedStemMedia(q, current.payload)) return false;
-    return q.type === 'LISTENING' ? audioCount > 0 : imageCount > 0;
+    const current = drafts[q.id] ?? draftFromQuestion(toTypedQuestion(q));
+    if (!needsAutoMatchedStemMedia(current.type, current.payload)) return false;
+    return current.type === 'LISTENING' ? audioCount > 0 : imageCount > 0;
   });
 }
 
@@ -280,9 +400,10 @@ export function computeAutoMatchedMediaUpdates(
 ): Array<{ id: string; draft: QuestionDraft }> {
   const usedIds = new Set<string>();
   for (const q of questions) {
-    const key = getMediaFieldKey(q.type);
+    const current = drafts[q.id] ?? draftFromQuestion(toTypedQuestion(q));
+    const key = getMediaFieldKey(current.type);
     if (!key) continue;
-    const val = String((drafts[q.id] ?? draftFromQuestion(q)).payload[key] ?? '').trim();
+    const val = String(current.payload[key] ?? '').trim();
     if (val) usedIds.add(val);
   }
   const freeAudios = library.filter((m) => m.kind === 'AUDIO' && !usedIds.has(m.id));
@@ -292,9 +413,9 @@ export function computeAutoMatchedMediaUpdates(
   const updates: Array<{ id: string; draft: QuestionDraft }> = [];
 
   for (const q of questions) {
-    const current = drafts[q.id] ?? draftFromQuestion(q);
-    if (!needsAutoMatchedStemMedia(q, current.payload)) continue;
-    const nextMedia = q.type === 'LISTENING' ? freeAudios[audioIdx++] : freeImages[imageIdx++];
+    const current = drafts[q.id] ?? draftFromQuestion(toTypedQuestion(q));
+    if (!needsAutoMatchedStemMedia(current.type, current.payload)) continue;
+    const nextMedia = current.type === 'LISTENING' ? freeAudios[audioIdx++] : freeImages[imageIdx++];
     if (!nextMedia) continue;
     updates.push({
       id: q.id,

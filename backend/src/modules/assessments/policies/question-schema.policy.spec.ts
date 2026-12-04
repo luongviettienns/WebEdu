@@ -224,4 +224,27 @@ describe('QuestionSchemaPolicy (Task 5.2 TDD)', () => {
       ),
     ).toThrow(BadRequestException);
   });
+
+  it('allows 2 to 8 options and rejects 9 options', () => {
+    const makeOpts = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({ id: String.fromCharCode(97 + i), text: `Opt ${i + 1}` }));
+    expect(() =>
+      policy.validatePayload(QuestionType.MULTIPLE_CHOICE, {
+        options: makeOpts(5),
+        correctOptionIds: ['b', 'e'],
+      }),
+    ).not.toThrow();
+    expect(() =>
+      policy.validatePayload(QuestionType.MULTIPLE_CHOICE, {
+        options: makeOpts(8),
+        correctOptionIds: ['a', 'h'],
+      }),
+    ).not.toThrow();
+    expect(() =>
+      policy.validatePayload(QuestionType.SINGLE_CHOICE, {
+        options: makeOpts(9),
+        correctOptionIds: ['a'],
+      }),
+    ).toThrow(BadRequestException);
+  });
 });
