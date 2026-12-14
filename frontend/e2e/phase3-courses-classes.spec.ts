@@ -66,6 +66,7 @@ async function selectTeacher(dialog: Locator, name: string) {
 }
 
 async function loginThroughUi(page: Page, email: string, password = 'Password@123'): Promise<void> {
+  await page.context().clearCookies();
   await page.goto('/login');
   await page.getByLabel(/Email đăng nhập/i).fill(email);
   await page.locator('#login-password').fill(password);

@@ -34,4 +34,5 @@ export interface AuthUserDto {
   effectiveRole: Role;
   status: UserStatus;
   dateOfBirth?: string;
+  rememberMe?: boolean;
 }

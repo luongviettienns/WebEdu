@@ -9,7 +9,6 @@ import { UserStatus } from '@prisma/client';
 import type { AuthUserDto } from '../../../common/auth/auth.types.js';
 import { assertRateLimitNotBlocked, assertRateLimitNotExceeded } from '../../../common/auth/auth-rate-limit.util.js';
 import { comparePassword } from '../../../common/auth/password-hash.util.js';
-import { IDLE_TIMEOUT_MS } from '../../../common/guards/jwt-auth.guard.js';
 import { PrismaService } from '../../../common/prisma/prisma.service.js';
 import { RedisService } from '../../../common/redis/redis.service.js';
 import { EMAIL_REGEX } from '../../../common/utils/contact-validation.util.js';
@@ -142,10 +141,6 @@ export class AuthLoginService {
         return { kind: 'INACTIVE' as const };
       }
 
-      const wasIdleExpired =
-        freshUser.lastActivityAt !== null &&
-        txNow.getTime() - freshUser.lastActivityAt.getTime() > IDLE_TIMEOUT_MS;
-
       const updatedUser = await tx.user.update({
         where: { id: freshUser.id },
         data: {
@@ -153,7 +148,6 @@ export class AuthLoginService {
           lockedUntil: null,
           lastLoginAt: txNow,
           lastActivityAt: txNow,
-          ...(wasIdleExpired ? { tokenVersion: { increment: 1 } } : {}),
         },
         include: { studentProfile: true },
       });

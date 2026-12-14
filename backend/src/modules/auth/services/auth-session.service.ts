@@ -75,7 +75,7 @@ export class AuthSessionService {
     };
   }
 
-  async getMe(userId: string): Promise<AuthUserDto> {
+  async getMe(userId: string, rememberMe = false): Promise<AuthUserDto> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       include: { studentProfile: true },
@@ -85,7 +85,10 @@ export class AuthSessionService {
       throw new NotFoundException('Tài khoản không tồn tại');
     }
 
-    return this.toAuthUserDto(user);
+    return {
+      ...this.toAuthUserDto(user),
+      rememberMe,
+    };
   }
 
   async logout(userId: string, tokenVersion: number): Promise<{ message: string }> {

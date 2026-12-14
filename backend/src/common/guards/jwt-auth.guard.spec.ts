@@ -391,7 +391,6 @@ describe('JwtAuthGuard', () => {
       sub: 'u-idle',
       email: 'idle@webedu.vn',
       tokenVersion: 1,
-      rememberMe: true,
     });
 
     // 1. Expired idle session (> 60m by 1ms)
@@ -530,8 +529,60 @@ describe('JwtAuthGuard', () => {
       effectiveRole: Role.ADMIN,
       status: UserStatus.ACTIVE,
       tokenVersion: 1,
+      rememberMe: false,
+    });
+  });
+
+  it('skips 60-minute idle expiry for rememberMe=true tokens while still enforcing tokenVersion and INACTIVE status', async () => {
+    const fixedNow = new Date('2026-04-06T12:00:00.000Z');
+    vi.useFakeTimers();
+    vi.setSystemTime(fixedNow);
+
+    const rememberToken = await jwtService.signAsync({
+      sub: 'u-remember',
+      email: 'remember@webedu.vn',
+      tokenVersion: 2,
       rememberMe: true,
     });
+
+    prismaMock.user.findUnique.mockResolvedValueOnce({
+      id: 'u-remember',
+      email: 'remember@webedu.vn',
+      fullName: 'Remember User',
+      phone: '0901234570',
+      roles: [Role.STUDENT],
+      status: UserStatus.ACTIVE,
+      tokenVersion: 2,
+      lastActivityAt: new Date(fixedNow.getTime() - 2 * 24 * 60 * 60 * 1000),
+    });
+
+    const okCtx = createHttpContext({
+      cookies: { [AUTH_COOKIE_NAME]: rememberToken },
+    });
+    await expect(guard.canActivate(okCtx.context)).resolves.toBe(true);
+    expect(prismaMock.user.updateMany).not.toHaveBeenCalled();
+    expect(okCtx.clearCookie).not.toHaveBeenCalled();
+    expect(okCtx.request.user).toMatchObject({ rememberMe: true });
+
+    // Revoked tokenVersion must still reject rememberMe=true sessions immediately
+    prismaMock.user.findUnique.mockResolvedValueOnce({
+      id: 'u-remember',
+      email: 'remember@webedu.vn',
+      fullName: 'Remember User',
+      phone: '0901234570',
+      roles: [Role.STUDENT],
+      status: UserStatus.ACTIVE,
+      tokenVersion: 3,
+      lastActivityAt: fixedNow,
+    });
+    const revokedCtx = createHttpContext({
+      cookies: { [AUTH_COOKIE_NAME]: rememberToken },
+    });
+    await expect(guard.canActivate(revokedCtx.context)).rejects.toThrow(
+      UnauthorizedException,
+    );
+    expect(revokedCtx.clearCookie).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
   });
 
   it('does NOT clear the auth cookie when session validation fails due to a transient DB error (LOW-01)', async () => {

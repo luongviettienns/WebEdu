@@ -171,7 +171,7 @@ export function LoginFormCard({
               onChange={(e) => setRememberMe(e.target.checked)}
               className="h-4 w-4 rounded border-[var(--line-2)] text-[var(--red)] focus:ring-[var(--red)]"
             />
-            <span>Ghi nhớ đăng nhập</span>
+            <span>Ghi nhớ đăng nhập (7 ngày)</span>
           </label>
 
           <Link

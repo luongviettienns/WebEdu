@@ -99,7 +99,7 @@ export function PortalShell({ children }: { children: React.ReactNode }) {
     }
   }, [handleApiAuthError]);
   const { checkingIdle, remainingSeconds, markActive, continuing, continueFailed } = useIdleTimeout(
-    session.status === 'authorized' ? user?.id : undefined,
+    session.status === 'authorized' && !user?.rememberMe ? user?.id : undefined,
     handleIdleExpire,
     keepAlive,
   );

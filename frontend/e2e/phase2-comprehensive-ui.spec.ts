@@ -247,7 +247,7 @@ test.describe('Phase 2 Comprehensive UI Hardening — Accessibility, Error Resil
     const sessionRoute = '**/api/v1/auth/me';
     const profileHeading = 'Hồ Sơ Cá Nhân & Bảo Mật Tài Khoản';
     await context.clock.install({ time: start });
-    await loginThroughUi(page, 'active.student@webedu.vn', 'Password@123', true);
+    await loginThroughUi(page, 'active.student@webedu.vn', 'Password@123', false);
     await page.goto('/profile');
     await expect(page.getByRole('heading', { name: profileHeading })).toBeVisible();
 

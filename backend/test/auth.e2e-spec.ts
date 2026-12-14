@@ -584,7 +584,7 @@ describe('Authentication Flows (e2e — Real PostgreSQL & SMTP FUNC-001..005, FU
     expect(updatedBody.canSelfChangeEmail).toBe(false);
   });
 
-  it('FUNC-004 E2E: enforces 60-minute Idle Timeout in PostgreSQL even when rememberMe=true 7-day cookie is used', async () => {
+  it('FUNC-004 E2E: enforces 60m Idle Timeout for standard sessions while persisting rememberMe=true 7-day sessions across inactivity and multi-device login', async () => {
     await registerStudentViaHttpWithOtp(harness.app, harness.smtpServer, {
       fullName: 'Học Viên Idle Timeout',
       dateOfBirth: '2000-07-07',
@@ -593,22 +593,24 @@ describe('Authentication Flows (e2e — Real PostgreSQL & SMTP FUNC-001..005, FU
       password: 'Password@123',
     }).then((res) => expect(res.status).toBe(201));
 
-    const loginRes = await request(harness.app.getHttpServer())
+    // 1. Standard session (rememberMe=false): enforces 60m idle timeout & clears cookie
+    const shortLoginRes = await request(harness.app.getHttpServer())
       .post('/api/v1/auth/login')
       .send({
         email: 'idle.timeout@example.com',
         password: 'Password@123',
-        rememberMe: true,
+        rememberMe: false,
       })
       .expect(200);
 
-    expect((loginRes.body as LoginSuccessBody).expiresIn).toBe(7 * 24 * 60 * 60);
-    const { cookiePair } = extractAuthCookie(loginRes);
+    expect((shortLoginRes.body as LoginSuccessBody).expiresIn).toBe(3600);
+    const { cookiePair: shortCookiePair } = extractAuthCookie(shortLoginRes);
 
-    await request(harness.app.getHttpServer())
-      .get('/api/v1/profile/me')
-      .set('Cookie', cookiePair)
+    const shortMeRes = await request(harness.app.getHttpServer())
+      .get('/api/v1/auth/me')
+      .set('Cookie', shortCookiePair)
       .expect(200);
+    expect((shortMeRes.body as { rememberMe?: boolean }).rememberMe).toBe(false);
 
     await harness.prisma.user.update({
       where: { email: 'idle.timeout@example.com' },
@@ -619,20 +621,19 @@ describe('Authentication Flows (e2e — Real PostgreSQL & SMTP FUNC-001..005, FU
 
     const expiredRes = await request(harness.app.getHttpServer())
       .get('/api/v1/profile/me')
-      .set('Cookie', cookiePair)
+      .set('Cookie', shortCookiePair)
       .expect(401);
 
     expect((expiredRes.body as ProblemBody).detail).toBe(
       'Phiên đăng nhập đã hết hạn do không hoạt động quá 60 phút',
     );
-    // SEC-NEW-02: Expired response explicitly clears HttpOnly cookie
     const setCookies = expiredRes.headers['set-cookie'];
     const rawClearCookie = Array.isArray(setCookies)
       ? setCookies.join('; ')
       : String(setCookies ?? '');
     expect(rawClearCookie).toMatch(/webedu_access_token=;/);
 
-    // SEC-NEW-02 anti-resurrection: If user has an untouched 7-day rememberMe cookie on PC #1 and logs in on PC #2 after 61m idle, PC #1's stale cookie is permanently invalidated!
+    // 2. Remember-me session (rememberMe=true): stays valid after >60m inactivity and across PC #2 login, revoked immediately on logout
     const pc1Login = await request(harness.app.getHttpServer())
       .post('/api/v1/auth/login')
       .send({
@@ -641,7 +642,14 @@ describe('Authentication Flows (e2e — Real PostgreSQL & SMTP FUNC-001..005, FU
         rememberMe: true,
       })
       .expect(200);
+    expect((pc1Login.body as LoginSuccessBody).expiresIn).toBe(7 * 24 * 60 * 60);
     const pc1Cookie = extractAuthCookie(pc1Login).cookiePair;
+
+    const pc1MeRes = await request(harness.app.getHttpServer())
+      .get('/api/v1/auth/me')
+      .set('Cookie', pc1Cookie)
+      .expect(200);
+    expect((pc1MeRes.body as { rememberMe?: boolean }).rememberMe).toBe(true);
 
     await harness.prisma.user.update({
       where: { email: 'idle.timeout@example.com' },
@@ -650,7 +658,18 @@ describe('Authentication Flows (e2e — Real PostgreSQL & SMTP FUNC-001..005, FU
       },
     });
 
-    // User logs in fresh on PC #2 (refreshes lastActivityAt AND increments tokenVersion because previous activity was >60m idle)
+    await request(harness.app.getHttpServer())
+      .get('/api/v1/profile/me')
+      .set('Cookie', pc1Cookie)
+      .expect(200);
+
+    // Logging in on PC #2 after inactivity must NOT invalidate PC #1's valid rememberMe session
+    await harness.prisma.user.update({
+      where: { email: 'idle.timeout@example.com' },
+      data: {
+        lastActivityAt: new Date(Date.now() - 61 * 60 * 1000),
+      },
+    });
     const pc2Login = await request(harness.app.getHttpServer())
       .post('/api/v1/auth/login')
       .send({
@@ -660,17 +679,25 @@ describe('Authentication Flows (e2e — Real PostgreSQL & SMTP FUNC-001..005, FU
       .expect(200);
     const pc2Cookie = extractAuthCookie(pc2Login).cookiePair;
 
-    // Untouched PC #1 7-day cookie MUST NOT resurrect!
     await request(harness.app.getHttpServer())
       .get('/api/v1/profile/me')
       .set('Cookie', pc1Cookie)
-      .expect(401);
-
-    // PC #2 cookie works normally
+      .expect(200);
     await request(harness.app.getHttpServer())
       .get('/api/v1/profile/me')
       .set('Cookie', pc2Cookie)
       .expect(200);
+
+    // Explicit logout revokes tokenVersion immediately for rememberMe sessions as well
+    await request(harness.app.getHttpServer())
+      .post('/api/v1/auth/logout')
+      .set('Cookie', pc1Cookie)
+      .set('Origin', 'http://localhost:3000')
+      .expect(200);
+    await request(harness.app.getHttpServer())
+      .get('/api/v1/profile/me')
+      .set('Cookie', pc1Cookie)
+      .expect(401);
   });
 
   it('Cookie & Login CSRF E2E: blocks cross-origin & form-urlencoded @Public() POSTs and blocks Cookie-only mutations lacking trusted Origin (SEC-NEW-03)', async () => {

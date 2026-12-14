@@ -19,6 +19,7 @@ export interface AuthUserDto {
   status: UserStatus;
   dateOfBirth?: string;
   assignedClass?: string;
+  rememberMe?: boolean;
 }
 
 export interface RegisterStudentPayload {

@@ -941,6 +941,16 @@ describe('Auth Services (FUNC-001..005 — Hardened Lockout & Mail Abstraction)'
         expect.objectContaining({ email: 'remember@example.com', rememberMe: true }),
         expect.objectContaining({ expiresIn: '7d' }),
       );
+
+      // Logging in again after >60m idle must NOT increment tokenVersion (preserves active rememberMe sessions on other devices)
+      const persistedUser = usersStore.get(rememberLogin.user.id)!;
+      persistedUser.lastActivityAt = new Date(Date.now() - 2 * 60 * 60 * 1000);
+      const tokenVersionBefore = persistedUser.tokenVersion;
+      await service.login({
+        email: 'remember@example.com',
+        password: 'CorrectPassword123',
+      });
+      expect(usersStore.get(rememberLogin.user.id)?.tokenVersion).toBe(tokenVersionBefore);
     });
 
     it('commits failedLoginAttempts & lockedUntil BEFORE throwing on 6 concurrent wrong logins (P0-B1)', async () => {
@@ -1183,6 +1193,10 @@ describe('Auth Services (FUNC-001..005 — Hardened Lockout & Mail Abstraction)'
       const me = await service.getMe(reg.user.id);
       expect(me.email).toBe('session@example.com');
       expect(me.effectiveRole).toBe(Role.STUDENT);
+      expect(me.rememberMe).toBe(false);
+
+      const meRemember = await service.getMe(reg.user.id, true);
+      expect(meRemember.rememberMe).toBe(true);
 
       await expect(service.getMe('nonexistent-id')).rejects.toThrowError(
         'Tài khoản không tồn tại',

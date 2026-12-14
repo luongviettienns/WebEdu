@@ -89,6 +89,7 @@ export class SessionValidatorService {
 
     const now = new Date();
     if (
+      !payload.rememberMe &&
       userRecord.lastActivityAt &&
       now.getTime() - userRecord.lastActivityAt.getTime() > IDLE_TIMEOUT_MS
     ) {

@@ -97,7 +97,7 @@ export class AuthController {
   @Header('Cache-Control', 'private, no-store')
   @ApiOperation({ summary: 'Lấy thông tin người dùng hiện tại' })
   async getMe(@CurrentUser() user: AuthenticatedUser) {
-    return this.sessionService.getMe(user.id);
+    return this.sessionService.getMe(user.id, user.rememberMe === true);
   }
 
   @AuthenticatedOnly()
