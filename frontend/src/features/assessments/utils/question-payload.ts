@@ -33,10 +33,13 @@ export function asStrings(payload: Record<string, unknown>, key: string): string
 }
 
 export function splitTeacherLines(raw: string, delim: '|' | '/'): string[] {
-  if (!raw.includes('\n') && raw.includes(delim)) {
-    return raw.split(delim).map((part) => part.trim()).filter(Boolean);
-  }
-  return raw.split('\n').map((part) => part.trim());
+  return raw
+    .split('\n')
+    .flatMap((line) =>
+      line.includes(delim)
+        ? line.split(delim).map((part) => part.trim()).filter(Boolean)
+        : [line.trim()],
+    );
 }
 
 export function nextOptionId(options: Array<{ id: string }>): string {

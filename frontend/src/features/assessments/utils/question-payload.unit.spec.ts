@@ -18,6 +18,15 @@ test('splitTeacherLines accepts Word-template delimiters and line breaks', () =>
   expect(splitTeacherLines('我 / 姓 / 王 / 。', '/')).toEqual(['我', '姓', '王', '。']);
   expect(splitTeacherLines(' 您好 \n 你好 ', '|')).toEqual(['您好', '你好']);
   expect(splitTeacherLines('một dòng', '|')).toEqual(['một dòng']);
+  expect(splitTeacherLines('是 / 你的 / 人 / 女朋友 / 哪国\n', '/')).toEqual([
+    '是',
+    '你的',
+    '人',
+    '女朋友',
+    '哪国',
+    '',
+  ]);
+  expect(splitTeacherLines('是 / 你的\n人 / 女朋友', '/')).toEqual(['是', '你的', '人', '女朋友']);
 });
 
 test('addBlankOption keeps option IDs sorted alphabetically after removing first or middle option (BUG-M6-05)', () => {

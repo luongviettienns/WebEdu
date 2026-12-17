@@ -2,12 +2,12 @@
 
 import React from 'react';
 import { ChoiceOptionsBlock } from '@/features/assessments/components/ChoiceOptionsBlock';
+import { LinesTextarea } from '@/features/assessments/components/LinesTextarea';
 import { MediaAttach, type MediaItem } from '@/features/assessments/components/MediaAttach';
 import {
   asOptions,
   asStrings,
   setMultipleChoiceMode,
-  splitTeacherLines,
   withOptionalPositiveInt,
 } from '@/features/assessments/utils/question-payload';
 
@@ -142,14 +142,14 @@ export function QuestionListeningFields({
           <p className="text-xs text-[var(--ink-2)]">
             Nhập đáp án đúng (mỗi dòng 1 đáp án hoặc cách nhau bằng dấu |) để chấm tự động; để trống nếu giáo viên chấm thủ công.
           </p>
-          <textarea
+          <LinesTextarea
+            key="listeningAcceptedAnswers"
             className={FIELD}
             rows={2}
-            value={acceptedAnswers.join('\n')}
+            values={acceptedAnswers}
+            delim="|"
             readOnly={disabled}
-            onChange={(e) =>
-              onChange({ ...payload, acceptedAnswers: splitTeacherLines(e.target.value, '|') })
-            }
+            onValuesChange={(nextAnswers) => onChange({ ...payload, acceptedAnswers: nextAnswers })}
             placeholder="Ví dụ: 你好 | 您好 (hoặc để trống để chấm tay)"
             aria-label="Đáp án chấp nhận phần nghe"
           />

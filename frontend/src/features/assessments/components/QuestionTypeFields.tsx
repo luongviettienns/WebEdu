@@ -3,13 +3,13 @@
 import React from 'react';
 import type { QuestionType } from '@/features/assessments/api/assessments.api';
 import { ChoiceOptionsBlock } from '@/features/assessments/components/ChoiceOptionsBlock';
+import { LinesTextarea } from '@/features/assessments/components/LinesTextarea';
 import { MediaAttach, type MediaItem } from '@/features/assessments/components/MediaAttach';
 import { QuestionImageBasedFields } from '@/features/assessments/components/QuestionImageBasedFields';
 import { QuestionListeningFields } from '@/features/assessments/components/QuestionListeningFields';
 import { QuestionPreviewFields } from '@/features/assessments/components/QuestionPreviewFields';
 import {
   asStrings,
-  splitTeacherLines,
   withOptionalPositiveInt,
 } from '@/features/assessments/utils/question-payload';
 
@@ -85,12 +85,14 @@ export function QuestionTypeFields({
         <p className="text-xs text-[var(--ink-2)]">
           Mỗi dòng 1 đáp án đúng, hoặc ngăn cách bằng dấu | (ví dụ: 您好 | 你好)
         </p>
-        <textarea
+        <LinesTextarea
+          key="acceptedAnswers"
           className={FIELD}
           rows={3}
-          value={answers.join('\n')}
+          values={answers}
+          delim="|"
           readOnly={disabled}
-          onChange={(e) => onChange({ ...payload, acceptedAnswers: splitTeacherLines(e.target.value, '|') })}
+          onValuesChange={(acceptedAnswers) => onChange({ ...payload, acceptedAnswers })}
           placeholder="Mỗi dòng một đáp án chấp nhận"
           aria-label="Đáp án chấp nhận"
         />
@@ -115,11 +117,13 @@ export function QuestionTypeFields({
         <p className="text-xs text-[var(--ink-2)]">
           Mỗi dòng 1 từ/cụm từ, hoặc ngăn cách bằng dấu / (ví dụ: 我 / 姓 / 王)
         </p>
-        <textarea
+        <LinesTextarea
+          key="tokens"
           className={FIELD}
           rows={3}
-          value={tokens.join('\n')}
-          onChange={(e) => onChange({ ...payload, tokens: splitTeacherLines(e.target.value, '/') })}
+          values={tokens}
+          delim="/"
+          onValuesChange={(nextTokens) => onChange({ ...payload, tokens: nextTokens })}
           placeholder="Mỗi dòng một mảnh từ"
           aria-label="Mảnh từ"
           readOnly={disabled}
